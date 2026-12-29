@@ -21,7 +21,7 @@ BASE_SHA = "0" * 40
 GIT_BASE = [
     "git",
     "-c", "user.name=test-bot",
-    "-c", "user.email=test-bot@example.test",
+    "-c", "user.email=test-bot@example.com",
     "-c", "commit.gpgsign=false",
     "-c", "core.autocrlf=false",
 ]
@@ -121,7 +121,7 @@ class CodingStageTests(unittest.TestCase):
             ex.git.diff_summary.return_value = "a.py | 1 +"
             with mock.patch.object(gitlab_ops, "wait_branch_pipeline",
                                    return_value={"found": True, "status": "success",
-                                                 "url": "https://gl/p/3"}) as wp, \
+                                                 "url": "https://gl.example.com/p/3"}) as wp, \
                     mock.patch.object(gitlab_ops, "wait_preview") as prev:
                 result, summary, _ = ex.coding(self._ctx(cfg))
             self.assertTrue(result["changed"])
@@ -223,7 +223,7 @@ class CodingStageTests(unittest.TestCase):
             with mock.patch.object(stages, "run_claude", side_effect=fake_run_claude) as rc, \
                     mock.patch.object(gitlab_ops, "wait_branch_pipeline",
                                       return_value={"found": True, "status": "success",
-                                                    "url": "https://gl/p/3"}), \
+                                                    "url": "https://gl.example.com/p/3"}), \
                     mock.patch.object(gitlab_ops, "wait_preview"):
                 result, summary, _ = ex.coding(ctx)
 

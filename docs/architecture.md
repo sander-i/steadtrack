@@ -2997,6 +2997,9 @@ docker compose exec postgres dropdb -U steadtrack steadtrack_restore_test
 | `JWT_SECRET` | 是 | 随机 64 字节 Base64 | HS256 密钥，≥ 32 字节 |
 | `ADMIN_PASSWORD_HASH` | 首次 | `$2a$12$...` | 初始管理员 BCrypt 哈希 |
 | `TAG` | 否 | `v1.0.0` | 镜像标签 |
+| `STEADTRACK_PUBLIC_BASE_URL` | 否 | `https://steadtrack.example.com` | 站点公开访问基址；执行器接入链接未取到请求 Host 时回退使用 |
+| `STEADTRACK_DOCMOST_BASE_URL` | 否 | `https://docmost.example.com` | Docmost 外链来源基址（白名单源） |
+| `STEADTRACK_DOCMOST_TOKEN` | 否 | 空 | Docmost 只读 Token；仅通过环境变量注入 |
 | `STEADTRACK_STATS_REBUILD_MONTHS` | 否 | `24` | 统计回溯月数 |
 | `BACKUP_KEEP_DAYS` | 否 | `14` | 日备份保留天数 |
 | `SPRING_PROFILES_ACTIVE` | 否 | `prod` | — |

@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,13 +71,16 @@ public class AiExecutorEnrollService {
     private final AiRepository repository;
     private final AiRuntimeSettings runtimeSettings;
     private final AiAuditService auditService;
+    private final String publicBaseUrl;
 
     public AiExecutorEnrollService(AiConfigService configService, AiRepository repository,
-            AiRuntimeSettings runtimeSettings, AiAuditService auditService) {
+            AiRuntimeSettings runtimeSettings, AiAuditService auditService,
+            @Value("${steadtrack.public-base-url}") String publicBaseUrl) {
         this.configService = configService;
         this.repository = repository;
         this.runtimeSettings = runtimeSettings;
         this.auditService = auditService;
+        this.publicBaseUrl = stripTrailingSlashes(publicBaseUrl);
     }
 
     /** 生成新的随机接入码（仅系统管理员）；明文码与 promptText 仅此次返回。 */
@@ -410,11 +414,15 @@ public class AiExecutorEnrollService {
         return trimmed.length() <= maxLen ? trimmed : trimmed.substring(0, maxLen);
     }
 
-    private static String normalizeBaseUrl(String baseUrl) {
+    private String normalizeBaseUrl(String baseUrl) {
         if (baseUrl == null || baseUrl.isBlank()) {
-            return "https://steadtrack.example.com";
+            return publicBaseUrl;
         }
-        String trimmed = baseUrl.trim();
+        return stripTrailingSlashes(baseUrl);
+    }
+
+    private static String stripTrailingSlashes(String baseUrl) {
+        String trimmed = baseUrl == null ? "" : baseUrl.trim();
         while (trimmed.endsWith("/")) {
             trimmed = trimmed.substring(0, trimmed.length() - 1);
         }

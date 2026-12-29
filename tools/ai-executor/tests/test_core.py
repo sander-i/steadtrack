@@ -328,7 +328,7 @@ class ContextTests(unittest.TestCase):
                 "phase",
                 {"phase": "claude_tool",
                  "command": "curl -H 'token: exec-secret-123'",
-                 "nested": [{"url": "https://oauth2:glpat-xyz@x"}, "dev-secret-456"]},
+                 "nested": [{"url": "https://oauth2:glpat-xyz@gitlab.example.com"}, "dev-secret-456"]},
             )
             message = api.event.call_args[0][2]
             payload = api.event.call_args[0][3]
@@ -420,8 +420,8 @@ class GitlabOpsTests(unittest.TestCase):
             ctx = JobContext(cfg, mock.MagicMock(), {"id": 1, "stage": "CODING", "payload": {}})
             api = mock.MagicMock()
             api.get.side_effect = [
-                [{"id": 7, "sha": "abc", "status": "running", "web_url": "https://gl/p/7"}],
-                {"id": 7, "status": "success", "web_url": "https://gl/p/7"},
+                [{"id": 7, "sha": "abc", "status": "running", "web_url": "https://gl.example.com/p/7"}],
+                {"id": 7, "status": "success", "web_url": "https://gl.example.com/p/7"},
             ]
             with mock.patch.object(gitlab_ops, "gitlab_client", return_value=api), \
                     mock.patch.object(gitlab_ops, "_sleep", return_value=None):
@@ -429,7 +429,7 @@ class GitlabOpsTests(unittest.TestCase):
             self.assertEqual(out["status"], "success")
             self.assertTrue(out["found"])
             api.get.side_effect = [
-                [{"id": 8, "sha": "abc", "status": "failed", "web_url": "https://gl/p/8"}],
+                [{"id": 8, "sha": "abc", "status": "failed", "web_url": "https://gl.example.com/p/8"}],
             ]
             with mock.patch.object(gitlab_ops, "gitlab_client", return_value=api), \
                     mock.patch.object(gitlab_ops, "_sleep", return_value=None):
@@ -800,7 +800,7 @@ class MergeConflictFailFastTests(unittest.TestCase):
     def test_approve_and_merge_pre_has_conflicts_raises_immediately(self):
         ctx = self._ctx()
         pre = {"state": "opened", "has_conflicts": True,
-               "conflict_files": ["a.py"], "web_url": "https://gl/mr/3"}
+               "conflict_files": ["a.py"], "web_url": "https://gl.example.com/mr/3"}
         api = _ScriptedGitLabApi([{}, pre])
         with self.assertRaises(StageFailure) as cm:
             gitlab_ops.approve_and_merge(ctx, api, api, 6, 3, wait_pipeline=True)
@@ -811,13 +811,13 @@ class MergeConflictFailFastTests(unittest.TestCase):
         self.assertIn("has_conflicts=true", exc.message)
         self.assertEqual(exc.data["conflictFiles"], ["a.py"])
         self.assertEqual(exc.data["mrIid"], 3)
-        self.assertEqual(exc.data["mrUrl"], "https://gl/mr/3")
+        self.assertEqual(exc.data["mrUrl"], "https://gl.example.com/mr/3")
         self.assertEqual([c[0] for c in api.calls], ["POST", "GET"])
 
     def test_approve_and_merge_pre_detailed_conflict_fetches_changes(self):
         ctx = self._ctx()
         pre = {"state": "opened", "detailed_merge_status": "conflict",
-               "web_url": "https://gl/mr/3"}
+               "web_url": "https://gl.example.com/mr/3"}
         changes = {"changes": [
             {"conflict": True, "new_path": "x.py"},
             {"conflict": False, "new_path": "y.py"},
@@ -839,7 +839,7 @@ class MergeConflictFailFastTests(unittest.TestCase):
     def test_approve_and_merge_pre_merge_error_raises(self):
         ctx = self._ctx()
         pre = {"state": "opened", "merge_error": "Conflicts detected",
-               "web_url": "https://gl/mr/3"}
+               "web_url": "https://gl.example.com/mr/3"}
         api = _ScriptedGitLabApi([{}, pre, {"changes": []}])
         with self.assertRaises(StageFailure) as cm:
             gitlab_ops.approve_and_merge(ctx, api, api, 6, 3, wait_pipeline=True)
@@ -854,10 +854,10 @@ class MergeConflictFailFastTests(unittest.TestCase):
     def test_approve_and_merge_put_response_conflict_raises(self):
         ctx = self._ctx()
         pre = {"state": "opened", "detailed_merge_status": "mergeable",
-               "web_url": "https://gl/mr/3"}
+               "web_url": "https://gl.example.com/mr/3"}
         response = {"state": "opened", "has_conflicts": True,
                     "detailed_merge_status": "conflict",
-                    "conflict_files": ["q.py"], "web_url": "https://gl/mr/3"}
+                    "conflict_files": ["q.py"], "web_url": "https://gl.example.com/mr/3"}
         api = _ScriptedGitLabApi([{}, pre, response])
         with self.assertRaises(StageFailure) as cm:
             gitlab_ops.approve_and_merge(ctx, api, api, 6, 3, wait_pipeline=False)
@@ -872,9 +872,9 @@ class MergeConflictFailFastTests(unittest.TestCase):
     def test_approve_and_merge_406_reread_conflict_raises(self):
         ctx = self._ctx()
         pre = {"state": "opened", "detailed_merge_status": "mergeable",
-               "web_url": "https://gl/mr/3"}
+               "web_url": "https://gl.example.com/mr/3"}
         after = {"state": "opened", "has_conflicts": True,
-                 "conflict_files": ["c.py"], "web_url": "https://gl/mr/3"}
+                 "conflict_files": ["c.py"], "web_url": "https://gl.example.com/mr/3"}
         api = _ScriptedGitLabApi([
             {}, pre, ApiError(406, "PUT", self.MERGE_PATH, "conflict"), after,
         ])
@@ -894,7 +894,7 @@ class MergeConflictFailFastTests(unittest.TestCase):
         api.get.return_value = {
             "state": "opened", "has_conflicts": True,
             "detailed_merge_status": "conflict", "merge_error": "boom",
-            "conflict_files": ["a.py"], "web_url": "https://gl/mr/11",
+            "conflict_files": ["a.py"], "web_url": "https://gl.example.com/mr/11",
         }
         with mock.patch.object(gitlab_ops, "_sleep", return_value=None) as sleep:
             with self.assertRaises(StageFailure) as cm:
@@ -948,9 +948,9 @@ class MergeConflictFailFastTests(unittest.TestCase):
         api = _ScriptedGitLabApi([
             {},
             {"state": "opened", "detailed_merge_status": "mergeable",
-             "web_url": "https://gl/mr/3"},
+             "web_url": "https://gl.example.com/mr/3"},
             {"state": "merged", "merge_commit_sha": "abc",
-             "web_url": "https://gl/mr/3"},
+             "web_url": "https://gl.example.com/mr/3"},
         ])
         result = gitlab_ops.approve_and_merge(ctx, api, api, 6, 3, wait_pipeline=False)
         self.assertEqual(result["status"], gitlab_ops.STATUS_MERGED)
@@ -962,7 +962,7 @@ class MergeConflictFailFastTests(unittest.TestCase):
         api = _ScriptedGitLabApi([
             {},
             {"state": "opened", "detailed_merge_status": "ci_still_running",
-             "web_url": "https://gl/mr/3"},
+             "web_url": "https://gl.example.com/mr/3"},
         ])
         result = gitlab_ops.approve_and_merge(ctx, api, api, 6, 3, wait_pipeline=False)
         self.assertEqual(result["status"], gitlab_ops.STATUS_PIPELINE_PENDING)

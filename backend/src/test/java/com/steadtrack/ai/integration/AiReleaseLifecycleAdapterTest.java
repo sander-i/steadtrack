@@ -119,10 +119,10 @@ class AiReleaseLifecycleAdapterTest {
         when(jointIterationRepository.listMembersByRevision(550L)).thenReturn(List.of(m1, m2));
 
         when(gitLabGateway.findMergeRequest(projectId, "agent/STEADTRACK-101", "main"))
-                .thenReturn(new MrInfo(77L, "https://gitlab/mr/77", "opened",
+                .thenReturn(new MrInfo(77L, "https://gitlab.example.com/mr/77", "opened",
                         "agent/STEADTRACK-101", "main", "a".repeat(40), false, "mergeable"));
         when(gitLabGateway.findMergeRequest(projectId, "feat/STEADTRACK-102-manual", "main"))
-                .thenReturn(new MrInfo(88L, "https://gitlab/mr/88", "merged",
+                .thenReturn(new MrInfo(88L, "https://gitlab.example.com/mr/88", "merged",
                         "feat/STEADTRACK-102-manual", "main", "b".repeat(40), false, "merged"));
 
         PublishedEvent event = new PublishedEvent(
@@ -176,7 +176,7 @@ class AiReleaseLifecycleAdapterTest {
         when(gitLabGateway.findMergeRequest(projectId, "agent/STEADTRACK-201", "main"))
                 .thenThrow(new RuntimeException("gitlab timeout"));
         when(gitLabGateway.findMergeRequest(projectId, "agent/STEADTRACK-202", "main"))
-                .thenReturn(new MrInfo(99L, "https://gitlab/mr/99", "opened",
+                .thenReturn(new MrInfo(99L, "https://gitlab.example.com/mr/99", "opened",
                         "agent/STEADTRACK-202", "main", "e".repeat(40), false, "mergeable"));
 
         PublishedEvent event = new PublishedEvent(
@@ -367,7 +367,7 @@ class AiReleaseLifecycleAdapterTest {
         when(jointIterationRepository.findRevision(61L, 1)).thenReturn(Optional.of(rev));
         when(jointIterationRepository.listMembersByRevision(610L)).thenReturn(List.of(m));
         when(gitLabGateway.findMergeRequest(projectId, "agent/STEADTRACK-501", "main"))
-                .thenReturn(new MrInfo(188L, "https://gitlab/mr/188", "opened",
+                .thenReturn(new MrInfo(188L, "https://gitlab.example.com/mr/188", "opened",
                         "agent/STEADTRACK-501", "main", "a".repeat(40), false, "mergeable"));
 
         PublishedEvent event = new PublishedEvent(

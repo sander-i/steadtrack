@@ -472,7 +472,7 @@ class IterationFlowIT extends ApiTestSupport {
 
     private static String nextKey() {
         int n = SEQ.incrementAndGet();
-        return "I" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
+        return "J" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
     }
 
     private static char letter(int index) {
@@ -480,6 +480,6 @@ class IterationFlowIT extends ApiTestSupport {
     }
 
     private static String uniqueUsername() {
-        return "i" + nextKey().toLowerCase(Locale.ROOT);
+        return "j" + nextKey().toLowerCase(Locale.ROOT);
     }
 }

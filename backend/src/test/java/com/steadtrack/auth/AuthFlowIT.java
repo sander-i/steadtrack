@@ -243,13 +243,13 @@ class AuthFlowIT extends ApiTestSupport {
         String token = loginAccessToken("profile-user", "Secret@12345");
 
         ResponseEntity<String> updated = exchange("/api/v1/me", HttpMethod.PATCH,
-                jsonEntity(Map.of("displayName", "新昵称", "email", "new@steadtrack.local"), token));
+                jsonEntity(Map.of("displayName", "新昵称", "email", "new@example.com"), token));
         assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(body(updated).path("data").path("displayName").asText()).isEqualTo("新昵称");
 
         ResponseEntity<String> me = exchange("/api/v1/me", HttpMethod.GET, emptyEntity(token));
         assertThat(body(me).path("data").path("displayName").asText()).isEqualTo("新昵称");
-        assertThat(body(me).path("data").path("email").asText()).isEqualTo("new@steadtrack.local");
+        assertThat(body(me).path("data").path("email").asText()).isEqualTo("new@example.com");
     }
 
     /** FR-USER-02：头像 URL 可写、可在 /me 与用户列表读回；空串清空。 */

@@ -11,7 +11,13 @@ import org.junit.jupiter.api.Test;
  */
 class DocmostLinkExtractorTest {
 
-    private final DocmostLinkExtractor extractor = new DocmostLinkExtractor();
+    private final DocmostLinkExtractor extractor = configuredExtractor("https://docmost.example.com");
+
+    private static DocmostLinkExtractor configuredExtractor(String baseUrl) {
+        DocmostProperties properties = new DocmostProperties();
+        properties.setBaseUrl(baseUrl);
+        return new DocmostLinkExtractor(properties);
+    }
 
     @Test
     void extractsMarkdownAutolinkBareAndSchemalessInOrder() {
@@ -152,9 +158,25 @@ class DocmostLinkExtractorTest {
     @Test
     void customBaseUrlWhitelistsOnlyConfiguredHost() {
         List<DocmostLinkExtractor.ExtractedLink> links = extractor.extract(
-                "https://docs.example.test/s/a/p/x-12345678 and https://docmost.example.com/p/y-12345678",
-                "https://docs.example.test", 50);
+                "https://docs.example.com/s/a/p/x-12345678 and https://docmost.example.com/p/y-12345678",
+                "https://docs.example.com", 50);
         assertThat(links).hasSize(1);
-        assertThat(links.get(0).url()).isEqualTo("https://docs.example.test/s/a/p/x-12345678");
+        assertThat(links.get(0).url()).isEqualTo("https://docs.example.com/s/a/p/x-12345678");
+    }
+
+    @Test
+    void blankBaseUrlDisablesExtraction() {
+        DocmostLinkExtractor unconfigured = new DocmostLinkExtractor();
+        assertThat(unconfigured.extract("https://docmost.example.com/p/x-12345678")).isEmpty();
+    }
+
+    @Test
+    void customLocalhostBaseUrlDetectsConfiguredHostAnchorTextAsUrl() {
+        List<DocmostLinkExtractor.ExtractedLink> links = extractor.extract(
+                "[localhost:8080/p/x-12345678](http://localhost:8080/p/x-12345678)",
+                "http://localhost:8080", 50);
+        assertThat(links).hasSize(1);
+        assertThat(links.get(0).anchorText()).isNull();
+        assertThat(links.get(0).url()).isEqualTo("http://localhost:8080/p/x-12345678");
     }
 }

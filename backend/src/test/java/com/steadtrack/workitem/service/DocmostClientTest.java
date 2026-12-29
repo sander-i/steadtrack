@@ -154,7 +154,7 @@ class DocmostClientTest {
             respond(exchange, 200, "{\"title\":\"重定向后的标题\"}");
         });
         server.createContext("/evil", exchange -> redirect(exchange,
-                "https://docmost.example.com.evil.example/steal"));
+                "https://docmost.example.com.evil.example.com/steal"));
         server.start();
 
         DocmostClient client = client("token", "/same", Duration.ofSeconds(2), 65536);

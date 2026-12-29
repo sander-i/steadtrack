@@ -31,7 +31,7 @@ import org.springframework.stereotype.Component;
  * {@code POST /api/pages/info}，请求体 {@code {"pageId":"..."}}，使用 Bearer Token；
  * 三部分均可通过 {@code steadtrack.docmost.*} 配置覆盖，变化被隔离在本类内部。</p>
  *
- * <p>安全约束：只向配置基址（默认 https://docmost.example.com）发请求，不请求用户提供的
+ * <p>安全约束：只向配置基址（由 {@code steadtrack.docmost.base-url} 注入）发请求，不请求用户提供的
  * URL；禁止重定向到非同源地址；仅 http/https；限制 2 秒超时与响应体上限；Token 不写入
  * 日志、异常或响应。</p>
  */

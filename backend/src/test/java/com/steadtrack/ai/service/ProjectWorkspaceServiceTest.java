@@ -88,8 +88,8 @@ class ProjectWorkspaceServiceTest {
     void getWorkspaceMapsStoredFieldsAndUpdatedByName() {
         OffsetDateTime now = OffsetDateTime.parse("2026-12-20T10:15:30+08:00");
         when(repository.findProjectWorkspace(10L)).thenReturn(Optional.of(new ProjectWorkspace(
-                5L, 10L, "主工作区", "/srv/ws", "https://gitlab.example/g/r.git", "42",
-                "develop", "https://preview.example/{itemKey}", 2L, 7L, now)));
+                5L, 10L, "主工作区", "/srv/ws", "https://gitlab.example.com/g/r.git", "42",
+                "develop", "https://preview.example.com/{itemKey}", 2L, 7L, now)));
         when(auditService.displayName(7L)).thenReturn("张三");
 
         ProjectWorkspaceResponse response = service.getWorkspace("PRJ");
@@ -97,10 +97,10 @@ class ProjectWorkspaceServiceTest {
         assertThat(response.projectId()).isEqualTo(10L);
         assertThat(response.name()).isEqualTo("主工作区");
         assertThat(response.workspacePath()).isEqualTo("/srv/ws");
-        assertThat(response.repositoryUrl()).isEqualTo("https://gitlab.example/g/r.git");
+        assertThat(response.repositoryUrl()).isEqualTo("https://gitlab.example.com/g/r.git");
         assertThat(response.gitlabProjectId()).isEqualTo("42");
         assertThat(response.defaultBranch()).isEqualTo("develop");
-        assertThat(response.previewUrlTemplate()).isEqualTo("https://preview.example/{itemKey}");
+        assertThat(response.previewUrlTemplate()).isEqualTo("https://preview.example.com/{itemKey}");
         assertThat(response.hasRepositoryLink()).isTrue();
         assertThat(response.hasPreviewTemplate()).isTrue();
         assertThat(response.repositoryMappingComplete()).isTrue();
@@ -116,8 +116,8 @@ class ProjectWorkspaceServiceTest {
         OffsetDateTime now = OffsetDateTime.parse("2026-12-20T11:00:00+08:00");
         ProjectWorkspace before = new ProjectWorkspace(5L, 10L, "旧名", "", "", "", "", "", 1L,
                 7L, now.minusDays(1));
-        ProjectWorkspace saved = new ProjectWorkspace(5L, 10L, "新名称", "/ws", "https://gitlab/g/r",
-                "42", "develop", "https://preview/{itemKey}", 2L, 1L, now);
+        ProjectWorkspace saved = new ProjectWorkspace(5L, 10L, "新名称", "/ws", "https://gitlab.example.com/g/r",
+                "42", "develop", "https://preview.example.com/{itemKey}", 2L, 1L, now);
         when(repository.findProjectWorkspace(10L))
                 .thenReturn(Optional.of(before), Optional.of(saved));
         when(repository.upsertProjectWorkspace(any(ProjectWorkspace.class), eq(1L)))
@@ -125,8 +125,8 @@ class ProjectWorkspaceServiceTest {
         when(auditService.displayName(1L)).thenReturn("管理员");
 
         ProjectWorkspaceResponse response = service.updateWorkspace("PRJ", 1L,
-                new ProjectWorkspaceUpdateRequest("  新名称  ", " /ws ", " https://gitlab/g/r ",
-                        " 42 ", " develop ", " https://preview/{itemKey} "),
+                new ProjectWorkspaceUpdateRequest("  新名称  ", " /ws ", " https://gitlab.example.com/g/r ",
+                        " 42 ", " develop ", " https://preview.example.com/{itemKey} "),
                 ADMIN);
 
         verifyNoInteractions(permissionService);
@@ -137,10 +137,10 @@ class ProjectWorkspaceServiceTest {
         assertThat(desired.projectId()).isEqualTo(10L);
         assertThat(desired.name()).isEqualTo("新名称");
         assertThat(desired.workspacePath()).isEqualTo("/ws");
-        assertThat(desired.repositoryUrl()).isEqualTo("https://gitlab/g/r");
+        assertThat(desired.repositoryUrl()).isEqualTo("https://gitlab.example.com/g/r");
         assertThat(desired.gitlabProjectId()).isEqualTo("42");
         assertThat(desired.defaultBranch()).isEqualTo("develop");
-        assertThat(desired.previewUrlTemplate()).isEqualTo("https://preview/{itemKey}");
+        assertThat(desired.previewUrlTemplate()).isEqualTo("https://preview.example.com/{itemKey}");
         assertThat(desired.version()).isZero();
         assertThat(desired.updatedBy()).isEqualTo(1L);
 
@@ -161,10 +161,10 @@ class ProjectWorkspaceServiceTest {
         Map<String, Object> snapshot = (Map<String, Object>) data.get("workspace");
         assertThat(snapshot).containsEntry("name", "新名称")
                 .containsEntry("workspacePath", "/ws")
-                .containsEntry("repositoryUrl", "https://gitlab/g/r")
+                .containsEntry("repositoryUrl", "https://gitlab.example.com/g/r")
                 .containsEntry("gitlabProjectId", "42")
                 .containsEntry("defaultBranch", "develop")
-                .containsEntry("previewUrlTemplate", "https://preview/{itemKey}")
+                .containsEntry("previewUrlTemplate", "https://preview.example.com/{itemKey}")
                 .containsEntry("version", 2L);
         assertThat(data).containsKey("before");
     }
@@ -245,20 +245,20 @@ class ProjectWorkspaceServiceTest {
 
     @Test
     void updateWorkspaceValidatesRepositoryPairUrlPrefixAndNumericGitlabId() {
-        assertBadUpdate(req("w", "", "https://gitlab/g/r", "", "", ""), "同时填写");
+        assertBadUpdate(req("w", "", "https://gitlab.example.com/g/r", "", "", ""), "同时填写");
         assertBadUpdate(req("w", "", "", "42", "", ""), "同时填写");
-        assertBadUpdate(req("w", "", "ftp://gitlab/g/r", "42", "", ""), "http://");
-        assertBadUpdate(req("w", "", "ssh://gitlab/g/r", "42", "", ""), "http://");
-        assertBadUpdate(req("w", "", "https://gitlab/g/r", "42a", "", ""), "纯数字");
-        assertBadUpdate(req("w", "", "https://gitlab/g/r", "4 2", "", ""), "纯数字");
+        assertBadUpdate(req("w", "", "ftp://gitlab.example.com/g/r", "42", "", ""), "http://");
+        assertBadUpdate(req("w", "", "ssh://gitlab.example.com/g/r", "42", "", ""), "http://");
+        assertBadUpdate(req("w", "", "https://gitlab.example.com/g/r", "42a", "", ""), "纯数字");
+        assertBadUpdate(req("w", "", "https://gitlab.example.com/g/r", "4 2", "", ""), "纯数字");
         verify(repository, never()).upsertProjectWorkspace(any(), anyLong());
 
         when(repository.findProjectWorkspace(10L))
                 .thenReturn(Optional.empty(), Optional.of(new ProjectWorkspace(5L, 10L, "w",
-                        "", "http://gitlab/g/r", "42", "", "", 1L, 1L, OffsetDateTime.now())));
+                        "", "http://gitlab.example.com/g/r", "42", "", "", 1L, 1L, OffsetDateTime.now())));
         when(repository.upsertProjectWorkspace(any(), eq(0L))).thenReturn(true);
         service.updateWorkspace("PRJ", 0L,
-                req("w", "", "http://gitlab/g/r", "42", "", ""), ADMIN);
+                req("w", "", "http://gitlab.example.com/g/r", "42", "", ""), ADMIN);
 
         when(repository.findProjectWorkspace(10L))
                 .thenReturn(Optional.empty(), Optional.of(new ProjectWorkspace(5L, 10L, "w",
@@ -313,7 +313,7 @@ class ProjectWorkspaceServiceTest {
         OffsetDateTime now = OffsetDateTime.now();
         ProjectWorkspaceResponse partial = ProjectWorkspaceService.toResponse(
                 new ProjectWorkspaceRow(10L, "PRJ", "项目一", new ProjectWorkspace(1L, 10L,
-                        "", "", "https://git/x.git", "7", "", "", 4L, 9L, now), "李四"));
+                        "", "", "https://git.example.com/x.git", "7", "", "", 4L, 9L, now), "李四"));
         assertThat(partial.name()).isEqualTo("项目一");
         assertThat(partial.hasRepositoryLink()).isTrue();
         assertThat(partial.hasPreviewTemplate()).isFalse();
@@ -323,7 +323,7 @@ class ProjectWorkspaceServiceTest {
 
         ProjectWorkspaceResponse previewOnly = ProjectWorkspaceService.toResponse(
                 new ProjectWorkspaceRow(10L, "PRJ", "项目一", new ProjectWorkspace(1L, 10L, "w",
-                        "", "", "7", "main", "https://pv/{itemKey}", 5L, null, now), null));
+                        "", "", "7", "main", "https://pv.example.com/{itemKey}", 5L, null, now), null));
         assertThat(previewOnly.hasRepositoryLink()).isFalse();
         assertThat(previewOnly.hasPreviewTemplate()).isTrue();
         assertThat(previewOnly.repositoryMappingComplete()).isFalse();

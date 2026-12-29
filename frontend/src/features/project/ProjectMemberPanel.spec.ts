@@ -251,7 +251,7 @@ describe('ProjectMemberPanel 邀请成员', () => {
       }),
     )
     mocks.listInviteCandidates.mockResolvedValue([
-      candidate({ avatarUrl: 'https://cdn.example/a.png' }),
+      candidate({ avatarUrl: 'https://cdn.example.com/a.png' }),
       candidate({ userId: 'u3', username: 'lisi', displayName: '李四' }),
     ])
   })
@@ -286,7 +286,7 @@ describe('ProjectMemberPanel 邀请成员', () => {
     expect(selected.text()).toContain('张三')
     expect(selected.text()).toContain('zhangsan')
     expect(selected.find('.el-avatar-stub').attributes('data-src')).toBe(
-      'https://cdn.example/a.png',
+      'https://cdn.example.com/a.png',
     )
 
     const inviteButton = wrapper.findAll('button').find((button) => button.text() === '邀请')

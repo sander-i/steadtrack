@@ -21,6 +21,7 @@ import com.steadtrack.ai.service.AiJobService;
 import com.steadtrack.common.api.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,20 +41,23 @@ public class AiExecutorController {
     private final AiExecutorRegistry executorRegistry;
     private final AiJobService jobService;
     private final AiExecutorEnrollService enrollService;
+    private final String publicBaseUrl;
 
     public AiExecutorController(AiConfigService configService, AiExecutorRegistry executorRegistry,
-            AiJobService jobService, AiExecutorEnrollService enrollService) {
+            AiJobService jobService, AiExecutorEnrollService enrollService,
+            @Value("${steadtrack.public-base-url}") String publicBaseUrl) {
         this.configService = configService;
         this.executorRegistry = executorRegistry;
         this.jobService = jobService;
         this.enrollService = enrollService;
+        this.publicBaseUrl = publicBaseUrl;
     }
 
     /** 公开自助接入指南（无需 Token），供 Agent 工具了解接入协议。 */
     @GetMapping("/api/v1/ai/executor/enroll/guide")
     public ApiResponse<ExecutorEnrollGuideResponse> enrollGuide(HttpServletRequest servletRequest) {
         return ApiResponse.ok(enrollService.buildGuide(
-                AiConfigController.resolveBaseUrl(servletRequest)));
+                AiConfigController.resolveBaseUrl(servletRequest, publicBaseUrl)));
     }
 
     /** 公开自助接入入口（免 JWT，凭随机接入码换取长期节点 Token）。 */
@@ -62,7 +66,7 @@ public class AiExecutorController {
             @RequestBody(required = false) ExecutorEnrollRequest request,
             HttpServletRequest servletRequest) {
         return ApiResponse.ok(enrollService.enroll(
-                request, AiConfigController.resolveBaseUrl(servletRequest)));
+                request, AiConfigController.resolveBaseUrl(servletRequest, publicBaseUrl)));
     }
 
     /** 下载轻量后台心跳守护脚本（Linux / macOS）。 */

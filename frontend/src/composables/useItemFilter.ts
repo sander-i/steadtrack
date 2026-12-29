@@ -345,7 +345,7 @@ export function resolveItemListBackTarget(
   }
   let url: URL
   try {
-    url = new URL(raw, 'http://steadtrack.local')
+    url = new URL(raw, 'https://example.com')
   } catch {
     return null
   }

@@ -14,7 +14,18 @@ import { getExternalLinks, type ExternalLinkResponse } from '@/api/workitems'
 const DEFAULT_POLL_INTERVAL_MS = 1500
 const DEFAULT_MAX_POLLS = 2
 const DEFAULT_TITLE = 'Docmost 文档'
-const DEFAULT_HOST = 'docmost.example.com'
+
+function configuredDocmostHost(): string {
+  const raw = String(import.meta.env.VITE_DOCMOST_BASE_URL ?? '').trim()
+  if (!raw) {
+    return ''
+  }
+  try {
+    return new URL(raw).hostname
+  } catch {
+    return ''
+  }
+}
 
 const props = withDefaults(
   defineProps<{
@@ -103,7 +114,7 @@ function hostFromLink(link: ExternalLinkResponse): string {
       // 回退到默认站点
     }
   }
-  return DEFAULT_HOST
+  return configuredDocmostHost() || link.system || 'external'
 }
 
 const links = computed<ExternalLinkResponse[]>(() => linksQuery.data.value ?? [])

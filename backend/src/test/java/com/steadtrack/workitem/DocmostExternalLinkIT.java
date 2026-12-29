@@ -147,7 +147,7 @@ class DocmostExternalLinkIT extends ApiTestSupport {
                 "https://docmost.example.com/p/manual-manual-keep-1", "手工文档",
                 "{\"source\":\"MANUAL\"}");
         insertExternalLink(itemId, "github", "pull_request", "pr-42",
-                "https://github.example/o/r/pull/42", "PR 42", "{}");
+                "https://github.example.com/o/r/pull/42", "PR 42", "{}");
 
         // 仅改标题：描述未变，不同步、不写 external_link 事件
         long eventsBeforeTitlePatch = countExternalLinkEvents(itemId);

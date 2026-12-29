@@ -128,7 +128,7 @@ const steadtrackBaseUrl = computed<string>(() => {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin
   }
-  return 'https://steadtrack.example.com'
+  return String(import.meta.env.VITE_PUBLIC_BASE_URL ?? '').trim()
 })
 
 interface NodeFormState {

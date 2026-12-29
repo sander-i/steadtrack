@@ -41,6 +41,15 @@ class LocalMockExecutorTest {
     }
 
     @Test
+    void codingUsesConfiguredMockPreviewFallbackWhenPayloadOmitsTemplate() {
+        properties.getExecutor().setMockPreviewUrlTemplate(
+                "https://preview.example.com/{projectKey}/{itemKey}");
+        StageExecutionResult result = executor.execute(job("CODING", Map.of("branch", "agent/PAY-1")));
+        assertThat(result.result())
+                .containsEntry("previewUrl", "https://preview.example.com/pay/pay-1");
+    }
+
+    @Test
     void testingAndAcceptanceReturnCandidateDeliverables() {
         StageExecutionResult testing = executor.execute(job("TESTING", Map.of()));
         assertThat(testing.success()).isTrue();
