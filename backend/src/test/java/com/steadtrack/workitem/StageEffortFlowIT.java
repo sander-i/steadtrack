@@ -872,7 +872,8 @@ class StageEffortFlowIT extends ApiTestSupport {
         JsonNode totals = effortsData(token, itemKey).path("totals");
         assertHours(totals.path("estimatedHours"), "12.4");
         assertHours(totals.path("actualHours"), "6");
-        assertHours(totals.path("effectiveTotals").path("estimatedHours"), null);
+        assertThat(totals.path("effectiveTotals").isMissingNode())
+                .as("需求级合计不返回 effectiveTotals").isTrue();
         assertHours(totals.path("developmentEffectiveTotals").path("estimatedHours"), "12.4");
         assertHours(totals.path("humanTotals").path("estimatedHours"), "7.2");
         assertHours(totals.path("aiTotals").path("estimatedHours"), "5.2");
