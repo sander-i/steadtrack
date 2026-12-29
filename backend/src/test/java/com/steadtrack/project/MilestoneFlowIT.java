@@ -355,7 +355,7 @@ class MilestoneFlowIT extends ApiTestSupport {
 
     private static String nextKey() {
         int n = SEQ.incrementAndGet();
-        return "M" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
+        return "K" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
     }
 
     private static char letter(int index) {
@@ -363,6 +363,6 @@ class MilestoneFlowIT extends ApiTestSupport {
     }
 
     private static String uniqueUsername() {
-        return "m" + nextKey().toLowerCase(Locale.ROOT);
+        return "k" + nextKey().toLowerCase(Locale.ROOT);
     }
 }

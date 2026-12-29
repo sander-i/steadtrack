@@ -1203,7 +1203,7 @@ class StageEffortFlowIT extends ApiTestSupport {
 
     private static String nextKey() {
         int n = SEQ.incrementAndGet();
-        return "S" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
+        return "Q" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
     }
 
     private static char letter(int index) {
@@ -1211,7 +1211,7 @@ class StageEffortFlowIT extends ApiTestSupport {
     }
 
     private static String uniqueUsername() {
-        return "s" + nextKey().toLowerCase(Locale.ROOT);
+        return "q" + nextKey().toLowerCase(Locale.ROOT);
     }
 
     private static BigDecimal dec(String value) {

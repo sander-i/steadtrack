@@ -243,7 +243,7 @@ class MyWorkApiIT extends ApiTestSupport {
 
     private static String nextKey() {
         int n = SEQ.incrementAndGet();
-        return "M" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
+        return "P" + letter(n / 676 % 26) + letter(n / 26 % 26) + letter(n % 26);
     }
 
     private static char letter(int index) {
