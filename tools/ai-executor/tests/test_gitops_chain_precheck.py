@@ -25,7 +25,7 @@ from tests.test_core import make_cfg
 GIT_BASE = [
     "git",
     "-c", "user.name=test-bot",
-    "-c", "user.email=test-bot@example.test",
+    "-c", "user.email=test-bot@example.com",
     "-c", "commit.gpgsign=false",
     "-c", "core.autocrlf=false",
 ]

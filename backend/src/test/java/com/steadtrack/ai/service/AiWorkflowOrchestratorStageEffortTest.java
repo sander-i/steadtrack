@@ -291,7 +291,7 @@ class AiWorkflowOrchestratorStageEffortTest {
                 Map.of("releaseRequireApproval", true, "mergeApproved", false));
         CompletionOutcome deprecatedComplete = h.orchestrator.onStageComplete(
                 waitingJob, h.project, h.item, "win-gemini",
-                Map.of("merged", false, "mrUrl", "https://gl/mr/1"), "MR 就绪", "log",
+                Map.of("merged", false, "mrUrl", "https://gl.example.com/mr/1"), "MR 就绪", "log",
                 new EffortReport(600L, new BigDecimal("2"), new BigDecimal("0.5"), null));
         assertThat(deprecatedComplete.status()).isEqualTo(JobStatus.FAILED);
 

@@ -104,8 +104,8 @@ class AiPrecheckEvaluatorTest {
 
         Evaluation restricted = evaluator.evaluate(baseInput()
                 .rules(new PrecheckRules(List.of("REQUIREMENT"), BigDecimal.valueOf(16), 5,
-                        List.of("支付"), List.of("ADD_FIELD"), "https://git/repo", "42",
-                        "https://preview/{itemKey}"))
+                        List.of("支付"), List.of("ADD_FIELD"), "https://git.example.com/repo", "42",
+                        "https://preview.example.com/{itemKey}"))
                 .changeCategory("PAGE_ADJUST").build());
         assertThat(blockedKeys(restricted)).contains("change_category");
     }
@@ -212,9 +212,9 @@ class AiPrecheckEvaluatorTest {
                 "estimateThresholdHours", "8",
                 "childThreshold", 3,
                 "allowedTypes", List.of("BUG"),
-                "repositoryUrl", "https://git/repo",
+                "repositoryUrl", "https://git.example.com/repo",
                 "gitlabProjectId", "9",
-                "previewUrlTemplate", "https://preview/{itemKey}"));
+                "previewUrlTemplate", "https://preview.example.com/{itemKey}"));
         assertThat(parsed.mappingConfigured()).isTrue();
         assertThat(parsed.estimateThresholdHours()).isEqualByComparingTo("8");
         assertThat(parsed.childThreshold()).isEqualTo(3);

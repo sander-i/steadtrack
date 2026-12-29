@@ -58,9 +58,8 @@ public class LocalMockExecutor implements AiStageExecutor {
             branch = "agent/" + job.itemKey();
         }
         String previewUrl = resolvePreviewUrl(string(payload.get("previewUrlTemplate")),
+                properties.getExecutor().getMockPreviewUrlTemplate(),
                 job.itemKey(), branch, job.projectKey());
-        String mrUrl = "https://gitlab.example.com/" + safeProjectPath(job.projectKey()) + "/"
-                + safeProjectPath(job.itemKey()) + "/-/merge_requests/" + Math.max(1, job.id());
         String commitSha = sha40(job.id() + "-" + stage + "-" + job.attempt() + "-" + job.itemKey());
         OffsetDateTime now = OffsetDateTime.now(SHANGHAI);
         Map<String, Object> result = new LinkedHashMap<>();
@@ -141,11 +140,14 @@ public class LocalMockExecutor implements AiStageExecutor {
         }
     }
 
-    private static String resolvePreviewUrl(String template, String itemKey, String branch,
-            String projectKey) {
+    private static String resolvePreviewUrl(String template, String defaultTemplate, String itemKey,
+            String branch, String projectKey) {
         String result = template == null || template.isBlank()
-                ? "https://preview.example.com/{projectKey}/{itemKey}"
+                ? defaultTemplate
                 : template;
+        if (result == null) {
+            result = "";
+        }
         String key = itemKey == null ? "item" : itemKey.toLowerCase();
         String project = projectKey == null ? "project" : projectKey.toLowerCase();
         return result.replace("{itemKey}", key)

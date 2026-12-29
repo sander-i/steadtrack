@@ -42,9 +42,9 @@ describe('globalAiConfigForm', () => {
         defaultChangeCategory: 'PAGE_ADJUST',
         precheckRules: {
           ...makeGlobalConfig().precheckRules,
-          repositoryUrl: 'https://ignored.example/repo.git',
+          repositoryUrl: 'https://ignored.example.com/repo.git',
           gitlabProjectId: 'ignored/project',
-          previewUrlTemplate: 'https://ignored/{itemKey}',
+          previewUrlTemplate: 'https://ignored.example.com/{itemKey}',
         },
       }),
     )
@@ -66,9 +66,9 @@ describe('globalAiConfigForm', () => {
   it('globalConfigPayload 不包含 enabled / configMode，仓库三字段始终为空串', () => {
     const form = formFromGlobalConfig(makeGlobalConfig({ maxConcurrency: 4 }))
     form.enabled = true
-    form.precheckRules.repositoryUrl = ' https://repo.git '
+    form.precheckRules.repositoryUrl = ' https://repo.git.example.com '
     form.precheckRules.gitlabProjectId = 'g/p'
-    form.precheckRules.previewUrlTemplate = 'https://pre/{itemKey}'
+    form.precheckRules.previewUrlTemplate = 'https://pre.example.com/{itemKey}'
     form.cronEnabled = true
     form.cronExpression = ' 0 0 2 * * * '
     form.defaultStage = 'TESTING'

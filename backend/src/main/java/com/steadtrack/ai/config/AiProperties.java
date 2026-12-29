@@ -210,6 +210,9 @@ public class AiProperties {
         /** 本地 mock 阶段模拟耗时毫秒。 */
         private long mockDelayMs = 0;
 
+        /** 本地 mock 未收到 previewUrlTemplate 时使用的回退模板（由配置注入）。 */
+        private String mockPreviewUrlTemplate = "";
+
         public String getMode() {
             return mode == null ? "REMOTE_AGENT" : mode.trim().toUpperCase(Locale.ROOT);
         }
@@ -248,6 +251,14 @@ public class AiProperties {
 
         public void setMockDelayMs(long mockDelayMs) {
             this.mockDelayMs = mockDelayMs;
+        }
+
+        public String getMockPreviewUrlTemplate() {
+            return mockPreviewUrlTemplate;
+        }
+
+        public void setMockPreviewUrlTemplate(String mockPreviewUrlTemplate) {
+            this.mockPreviewUrlTemplate = mockPreviewUrlTemplate;
         }
     }
 

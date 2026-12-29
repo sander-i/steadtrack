@@ -61,15 +61,15 @@ class AiConfigServiceWorkspaceEffectiveTest {
                 "0 0 3 * * *", Stage.TESTING, "ADD_FIELD");
         when(repository.findProjectConfig(PROJECT_ID)).thenReturn(Optional.of(saved));
         when(repository.findProjectWorkspace(PROJECT_ID)).thenReturn(Optional.of(
-                new ProjectWorkspace(1L, PROJECT_ID, "w", "/ws", " https://ws/git ", " 88 ",
-                        "main", " https://ws/preview ", 1L, 1L, now)));
+                new ProjectWorkspace(1L, PROJECT_ID, "w", "/ws", " https://ws.example.com/git ", " 88 ",
+                        "main", " https://ws.example.com/preview ", 1L, 1L, now)));
 
         ProjectConfig effective = service.effectiveProjectConfig(PROJECT_ID);
 
         PrecheckRules rules = effective.precheckRules();
-        assertThat(rules.repositoryUrl()).isEqualTo("https://ws/git");
+        assertThat(rules.repositoryUrl()).isEqualTo("https://ws.example.com/git");
         assertThat(rules.gitlabProjectId()).isEqualTo("88");
-        assertThat(rules.previewUrlTemplate()).isEqualTo("https://ws/preview");
+        assertThat(rules.previewUrlTemplate()).isEqualTo("https://ws.example.com/preview");
         assertThat(rules.mappingConfigured()).isTrue();
         assertThat(rules.allowedTypes()).containsExactly("BUG");
         assertThat(rules.estimateThresholdHours()).isEqualByComparingTo("8");
@@ -84,10 +84,10 @@ class AiConfigServiceWorkspaceEffectiveTest {
         assertThat(effective.version()).isEqualTo(4L);
 
         EffectiveConfig resolved = service.effective(PROJECT_ID, 55L);
-        assertThat(resolved.precheckRules().repositoryUrl()).isEqualTo("https://ws/git");
+        assertThat(resolved.precheckRules().repositoryUrl()).isEqualTo("https://ws.example.com/git");
         assertThat(resolved.precheckRules().gitlabProjectId()).isEqualTo("88");
         assertThat(resolved.precheckRules().previewUrlTemplate())
-                .isEqualTo("https://ws/preview");
+                .isEqualTo("https://ws.example.com/preview");
         assertThat(resolved.precheckRules().mappingConfigured()).isTrue();
         assertThat(resolved.source()).isEqualTo(ConfigSource.PROJECT_DEFAULT);
     }

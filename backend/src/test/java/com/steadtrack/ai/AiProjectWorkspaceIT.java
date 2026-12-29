@@ -64,7 +64,7 @@ class AiProjectWorkspaceIT extends AiTestSupport {
             assertThat(getWorkspace(member, key).getStatusCode()).isEqualTo(HttpStatus.OK);
             Map<String, Object> valid = workspacePayload(" 工作区A ", " /srv/ws ",
                     " https://gitlab.example.com/group/ws.git ", " 77 ", " develop ",
-                    " https://preview.example/{projectKey}/{itemKey} ");
+                    " https://preview.example.com/{projectKey}/{itemKey} ");
             ResponseEntity<String> memberPut = putWithIfMatch(
                     "/api/v1/projects/" + key + "/workspace", valid, member, "\"0\"");
             assertThat(memberPut.getStatusCode()).as(memberPut.getBody())
@@ -94,13 +94,13 @@ class AiProjectWorkspaceIT extends AiTestSupport {
 
             // 字段校验：成对、URL 前缀、纯数字、长度
             assertBadWorkspacePut(admin, key, "\"0\"",
-                    workspacePayload("w", "", "https://gitlab/g/r", "", "", ""), "同时填写");
+                    workspacePayload("w", "", "https://gitlab.example.com/g/r", "", "", ""), "同时填写");
             assertBadWorkspacePut(admin, key, "\"0\"",
                     workspacePayload("w", "", "", "42", "", ""), "同时填写");
             assertBadWorkspacePut(admin, key, "\"0\"",
-                    workspacePayload("w", "", "ftp://gitlab/g/r", "42", "", ""), "http://");
+                    workspacePayload("w", "", "ftp://gitlab.example.com/g/r", "42", "", ""), "http://");
             assertBadWorkspacePut(admin, key, "\"0\"",
-                    workspacePayload("w", "", "https://gitlab/g/r", "42a", "", ""), "纯数字");
+                    workspacePayload("w", "", "https://gitlab.example.com/g/r", "42a", "", ""), "纯数字");
             assertBadWorkspacePut(admin, key, "\"0\"",
                     workspacePayload("x".repeat(201), "", "", "", "", ""), "200");
             assertBadWorkspacePut(admin, key, "\"0\"",
@@ -119,7 +119,7 @@ class AiProjectWorkspaceIT extends AiTestSupport {
             assertThat(savedData.path("gitlabProjectId").asText()).isEqualTo("77");
             assertThat(savedData.path("defaultBranch").asText()).isEqualTo("develop");
             assertThat(savedData.path("previewUrlTemplate").asText())
-                    .isEqualTo("https://preview.example/{projectKey}/{itemKey}");
+                    .isEqualTo("https://preview.example.com/{projectKey}/{itemKey}");
             assertThat(savedData.path("hasRepositoryLink").asBoolean()).isTrue();
             assertThat(savedData.path("hasPreviewTemplate").asBoolean()).isTrue();
             assertThat(savedData.path("repositoryMappingComplete").asBoolean()).isTrue();
@@ -164,7 +164,7 @@ class AiProjectWorkspaceIT extends AiTestSupport {
             ResponseEntity<String> projectAdminSaved = putWithIfMatch(
                     "/api/v1/projects/" + key + "/workspace",
                     workspacePayload("工作区B", "", "https://gitlab.example.com/group/b.git", "88",
-                            "release", "https://preview.example/b/{itemKey}"),
+                            "release", "https://preview.example.com/b/{itemKey}"),
                     projectAdmin, "\"1\"");
             assertThat(projectAdminSaved.getStatusCode()).as(projectAdminSaved.getBody())
                     .isEqualTo(HttpStatus.OK);
@@ -211,8 +211,8 @@ class AiProjectWorkspaceIT extends AiTestSupport {
             ResponseEntity<String> savedWorkspace = putWithIfMatch(
                     "/api/v1/projects/" + key + "/workspace",
                     workspacePayload("工作区WS", "/srv/workspace",
-                            "https://workspace.gitlab/group/repo.git", "9901", "release/ws",
-                            "https://ws-preview.example/{projectKey}/{itemKey}"),
+                            "https://workspace.gitlab.example.com/group/repo.git", "9901", "release/ws",
+                            "https://ws-preview.example.com/{projectKey}/{itemKey}"),
                     admin, "\"0\"");
             assertThat(savedWorkspace.getStatusCode()).as(savedWorkspace.getBody())
                     .isEqualTo(HttpStatus.OK);
@@ -263,8 +263,8 @@ class AiProjectWorkspaceIT extends AiTestSupport {
             // 清空工作区 defaultBranch 与 workspacePath；映射字段仍保留
             ResponseEntity<String> clearedWorkspace = putWithIfMatch(
                     "/api/v1/projects/" + key + "/workspace",
-                    workspacePayload("工作区WS", "", "https://workspace.gitlab/group/repo.git",
-                            "9901", "", "https://ws-preview.example/{projectKey}/{itemKey}"),
+                    workspacePayload("工作区WS", "", "https://workspace.gitlab.example.com/group/repo.git",
+                            "9901", "", "https://ws-preview.example.com/{projectKey}/{itemKey}"),
                     admin, savedWorkspace.getHeaders().getETag());
             assertThat(clearedWorkspace.getStatusCode()).as(clearedWorkspace.getBody())
                     .isEqualTo(HttpStatus.OK);
@@ -293,10 +293,10 @@ class AiProjectWorkspaceIT extends AiTestSupport {
             assertThat(retryPayload.path("workspacePath").isNull()
                     || retryPayload.path("workspacePath").isMissingNode()).isTrue();
             assertThat(retryPayload.path("repositoryUrl").asText())
-                    .isEqualTo("https://workspace.gitlab/group/repo.git");
+                    .isEqualTo("https://workspace.gitlab.example.com/group/repo.git");
             assertThat(retryPayload.path("gitlabProjectId").asText()).isEqualTo("9901");
             assertThat(retryPayload.path("previewUrlTemplate").asText())
-                    .isEqualTo("https://ws-preview.example/{projectKey}/{itemKey}");
+                    .isEqualTo("https://ws-preview.example.com/{projectKey}/{itemKey}");
 
             // defaultBranch 为空时新任务 baseBranch 回退 main，workspacePath 不出现
             String secondItemKey = createRequirement(admin, key, "工作区分支回退默认值")
@@ -311,10 +311,10 @@ class AiProjectWorkspaceIT extends AiTestSupport {
             assertThat(secondPayload.path("workspacePath").isNull()
                     || secondPayload.path("workspacePath").isMissingNode()).isTrue();
             assertThat(secondPayload.path("repositoryUrl").asText())
-                    .isEqualTo("https://workspace.gitlab/group/repo.git");
+                    .isEqualTo("https://workspace.gitlab.example.com/group/repo.git");
             assertThat(secondPayload.path("gitlabProjectId").asText()).isEqualTo("9901");
             assertThat(secondPayload.path("previewUrlTemplate").asText())
-                    .isEqualTo("https://ws-preview.example/{projectKey}/{itemKey}");
+                    .isEqualTo("https://ws-preview.example.com/{projectKey}/{itemKey}");
         } finally {
             if (projectId > 0) {
                 jdbcTemplate.update("DELETE FROM ai_job_event WHERE job_id IN "
@@ -332,10 +332,10 @@ class AiProjectWorkspaceIT extends AiTestSupport {
         assertThat(payload.path("baseBranch").asText()).isEqualTo(baseBranch);
         assertThat(payload.path("workspacePath").asText()).isEqualTo(workspacePath);
         assertThat(payload.path("repositoryUrl").asText())
-                .isEqualTo("https://workspace.gitlab/group/repo.git");
+                .isEqualTo("https://workspace.gitlab.example.com/group/repo.git");
         assertThat(payload.path("gitlabProjectId").asText()).isEqualTo("9901");
         assertThat(payload.path("previewUrlTemplate").asText())
-                .isEqualTo("https://ws-preview.example/{projectKey}/{itemKey}");
+                .isEqualTo("https://ws-preview.example.com/{projectKey}/{itemKey}");
     }
 
     private void assertBadWorkspacePut(String token, String key, String etag, Object payload,

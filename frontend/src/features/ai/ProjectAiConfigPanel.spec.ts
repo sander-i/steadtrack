@@ -670,9 +670,9 @@ describe('ProjectAiConfigPanel', () => {
       defaultChangeCategory: 'ADD_FIELD',
       precheckRules: {
         ...global.precheckRules,
-        repositoryUrl: 'https://project.git/repo.git',
+        repositoryUrl: 'https://project.git.example.com/repo.git',
         gitlabProjectId: 'project/repo',
-        previewUrlTemplate: 'https://project.pre/{itemKey}',
+        previewUrlTemplate: 'https://project.pre.example.com/{itemKey}',
       },
     })
     mocks.fetchProjectAiConfig.mockResolvedValueOnce(project)
@@ -682,9 +682,9 @@ describe('ProjectAiConfigPanel', () => {
       enabled: false,
       precheckRules: {
         ...project.precheckRules,
-        repositoryUrl: 'https://edited.git/repo.git',
+        repositoryUrl: 'https://edited.git.example.com/repo.git',
         gitlabProjectId: 'edited/repo',
-        previewUrlTemplate: 'https://edited.pre/{itemKey}',
+        previewUrlTemplate: 'https://edited.pre.example.com/{itemKey}',
       },
     })
     mocks.updateProjectAiConfig.mockResolvedValueOnce(saved)
@@ -724,23 +724,23 @@ describe('ProjectAiConfigPanel', () => {
     ])
     expect(
       (wrapper.get('[data-test="ai-repository-url"]').element as HTMLInputElement).value,
-    ).toBe('https://project.git/repo.git')
+    ).toBe('https://project.git.example.com/repo.git')
     expect(
       (wrapper.get('[data-test="ai-gitlab-project-id"]').element as HTMLInputElement).value,
     ).toBe('project/repo')
     expect(
       (wrapper.get('[data-test="ai-preview-url-template"]').element as HTMLInputElement).value,
-    ).toBe('https://project.pre/{itemKey}')
+    ).toBe('https://project.pre.example.com/{itemKey}')
 
     await wrapper.get('[data-test="ai-keyword-tag"]').trigger('click')
     expect(wrapper.findAll('[data-test="ai-keyword-tag"]')).toHaveLength(1)
 
     await wrapper.get('[data-test="ai-enabled-switch"]').trigger('click')
-    await wrapper.get('[data-test="ai-repository-url"]').setValue('https://edited.git/repo.git')
+    await wrapper.get('[data-test="ai-repository-url"]').setValue('https://edited.git.example.com/repo.git')
     await wrapper.get('[data-test="ai-gitlab-project-id"]').setValue('edited/repo')
     await wrapper
       .get('[data-test="ai-preview-url-template"]')
-      .setValue('https://edited.pre/{itemKey}')
+      .setValue('https://edited.pre.example.com/{itemKey}')
     await wrapper.get('[data-test="ai-config-save"]').trigger('click')
     await settle()
 
@@ -767,9 +767,9 @@ describe('ProjectAiConfigPanel', () => {
         childThreshold: 9,
         highRiskKeywords: ['全局关键词'],
         allowedChangeCategories: ['ADD_FIELD'],
-        repositoryUrl: 'https://edited.git/repo.git',
+        repositoryUrl: 'https://edited.git.example.com/repo.git',
         gitlabProjectId: 'edited/repo',
-        previewUrlTemplate: 'https://edited.pre/{itemKey}',
+        previewUrlTemplate: 'https://edited.pre.example.com/{itemKey}',
       },
     })
     expect(mocks.success).toHaveBeenCalledWith('AI 自动化配置已保存')
@@ -794,9 +794,9 @@ describe('ProjectAiConfigPanel', () => {
         childThreshold: 2,
         highRiskKeywords: ['项目关键词'],
         allowedChangeCategories: ['ADD_FIELD', 'PAGE_ADJUST', 'NEW_FEATURE_LOW_RISK'],
-        repositoryUrl: 'https://custom.git/repo.git',
+        repositoryUrl: 'https://custom.git.example.com/repo.git',
         gitlabProjectId: 'custom/repo',
-        previewUrlTemplate: 'https://custom.pre/{itemKey}',
+        previewUrlTemplate: 'https://custom.pre.example.com/{itemKey}',
       },
     })
     const global = makeGlobalConfig({
@@ -840,9 +840,9 @@ describe('ProjectAiConfigPanel', () => {
       defaultChangeCategory: 'ADD_FIELD',
       precheckRules: {
         ...global.precheckRules,
-        repositoryUrl: 'https://project.git/repo.git',
+        repositoryUrl: 'https://project.git.example.com/repo.git',
         gitlabProjectId: 'project/repo',
-        previewUrlTemplate: 'https://project.pre/{itemKey}',
+        previewUrlTemplate: 'https://project.pre.example.com/{itemKey}',
       },
       customConfig: custom,
     })
@@ -864,9 +864,9 @@ describe('ProjectAiConfigPanel', () => {
       defaultChangeCategory: custom.defaultChangeCategory,
       precheckRules: {
         ...custom.precheckRules,
-        repositoryUrl: 'https://edited.git/repo.git',
+        repositoryUrl: 'https://edited.git.example.com/repo.git',
         gitlabProjectId: 'edited/repo',
-        previewUrlTemplate: 'https://edited.pre/{itemKey}',
+        previewUrlTemplate: 'https://edited.pre.example.com/{itemKey}',
       },
       customConfig: custom,
       version: '5',
@@ -883,11 +883,11 @@ describe('ProjectAiConfigPanel', () => {
     ])
 
     await wrapper.get('[data-test="ai-enabled-switch"]').trigger('click')
-    await wrapper.get('[data-test="ai-repository-url"]').setValue('https://edited.git/repo.git')
+    await wrapper.get('[data-test="ai-repository-url"]').setValue('https://edited.git.example.com/repo.git')
     await wrapper.get('[data-test="ai-gitlab-project-id"]').setValue('edited/repo')
     await wrapper
       .get('[data-test="ai-preview-url-template"]')
-      .setValue('https://edited.pre/{itemKey}')
+      .setValue('https://edited.pre.example.com/{itemKey}')
     await wrapper.get('[data-test="ai-config-mode"]').setValue('CUSTOM')
     await nextTick()
 
@@ -916,7 +916,7 @@ describe('ProjectAiConfigPanel', () => {
     expect(wrapper.get('[data-test="ai-enabled-switch"]').attributes('data-checked')).toBe('false')
     expect(
       (wrapper.get('[data-test="ai-repository-url"]').element as HTMLInputElement).value,
-    ).toBe('https://edited.git/repo.git')
+    ).toBe('https://edited.git.example.com/repo.git')
     expect(
       wrapper.findAll('[data-test="ai-stage-checkbox"] input').every(
         (input) => (input.element as HTMLInputElement).checked,
@@ -948,9 +948,9 @@ describe('ProjectAiConfigPanel', () => {
         childThreshold: 2,
         highRiskKeywords: ['项目关键词'],
         allowedChangeCategories: ['ADD_FIELD', 'PAGE_ADJUST', 'NEW_FEATURE_LOW_RISK'],
-        repositoryUrl: 'https://edited.git/repo.git',
+        repositoryUrl: 'https://edited.git.example.com/repo.git',
         gitlabProjectId: 'edited/repo',
-        previewUrlTemplate: 'https://edited.pre/{itemKey}',
+        previewUrlTemplate: 'https://edited.pre.example.com/{itemKey}',
       },
     })
     expect(wrapper.get('[data-test="ai-config-effective-source"]').text()).toBe(
@@ -1008,9 +1008,9 @@ describe('ProjectAiConfigPanel', () => {
       defaultChangeCategory: global.defaultChangeCategory,
       precheckRules: {
         ...global.precheckRules,
-        repositoryUrl: 'https://edited.git/repo.git',
+        repositoryUrl: 'https://edited.git.example.com/repo.git',
         gitlabProjectId: 'edited/repo',
-        previewUrlTemplate: 'https://edited.pre/{itemKey}',
+        previewUrlTemplate: 'https://edited.pre.example.com/{itemKey}',
       },
       version: '5',
     })
@@ -1030,11 +1030,11 @@ describe('ProjectAiConfigPanel', () => {
     ])
 
     await wrapper.get('[data-test="ai-enabled-switch"]').trigger('click')
-    await wrapper.get('[data-test="ai-repository-url"]').setValue('https://edited.git/repo.git')
+    await wrapper.get('[data-test="ai-repository-url"]').setValue('https://edited.git.example.com/repo.git')
     await wrapper.get('[data-test="ai-gitlab-project-id"]').setValue('edited/repo')
     await wrapper
       .get('[data-test="ai-preview-url-template"]')
-      .setValue('https://edited.pre/{itemKey}')
+      .setValue('https://edited.pre.example.com/{itemKey}')
     await wrapper.get('[data-test="ai-config-mode"]').setValue('GLOBAL')
     await settle()
 
@@ -1070,13 +1070,13 @@ describe('ProjectAiConfigPanel', () => {
     expect(wrapper.get('[data-test="ai-repository-url"]').attributes('disabled')).toBeUndefined()
     expect(
       (wrapper.get('[data-test="ai-repository-url"]').element as HTMLInputElement).value,
-    ).toBe('https://edited.git/repo.git')
+    ).toBe('https://edited.git.example.com/repo.git')
     expect(
       (wrapper.get('[data-test="ai-gitlab-project-id"]').element as HTMLInputElement).value,
     ).toBe('edited/repo')
     expect(
       (wrapper.get('[data-test="ai-preview-url-template"]').element as HTMLInputElement).value,
-    ).toBe('https://edited.pre/{itemKey}')
+    ).toBe('https://edited.pre.example.com/{itemKey}')
 
     await wrapper.get('[data-test="ai-config-save"]').trigger('click')
     await settle()
@@ -1103,9 +1103,9 @@ describe('ProjectAiConfigPanel', () => {
         childThreshold: 9,
         highRiskKeywords: ['全局关键词'],
         allowedChangeCategories: ['ADD_FIELD'],
-        repositoryUrl: 'https://edited.git/repo.git',
+        repositoryUrl: 'https://edited.git.example.com/repo.git',
         gitlabProjectId: 'edited/repo',
-        previewUrlTemplate: 'https://edited.pre/{itemKey}',
+        previewUrlTemplate: 'https://edited.pre.example.com/{itemKey}',
       },
     })
     expect(wrapper.get('[data-test="ai-config-effective-source"]').text()).toBe(
