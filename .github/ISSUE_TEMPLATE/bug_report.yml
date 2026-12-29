@@ -1,0 +1,47 @@
+name: Bug Report
+description: 报告功能异常或复现问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提交 Bug 反馈！如果是安全漏洞，请**不要**在此公开提交，改用 [Security Advisories](https://github.com/sander-i/steadtrack/security/advisories/new)。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰简洁地描述遇到的问题。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 进入 ...
+        2. 点击 ...
+        3. 查看报错 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 请勿粘贴任何真实密钥、令牌或个人敏感信息。
+      placeholder: |
+        - 版本 / Commit:
+        - 部署方式（Docker Compose / 本地开发）:
+        - Java / Node / 数据库版本:
+        - 浏览器（如涉及前端）:
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或截图（请先脱敏）
+      render: shell

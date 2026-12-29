@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend / mvn verify
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # GitHub 托管 runner 自带 Docker，Testcontainers（PostgreSQL 16）可直接运行。
+      - name: mvn verify
+        run: mvn -B verify
+
+  frontend:
+    name: Frontend / typecheck + test + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  openapi-diff:
+    name: OpenAPI types diff
+    runs-on: ubuntu-latest
+    # P1 起首个真实接口（/auth/login 等）已落地，按阶段计划 §2.3 改为阻断合入。
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: steadtrack
+          POSTGRES_USER: steadtrack
+          POSTGRES_PASSWORD: steadtrack_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U steadtrack -d steadtrack"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: ci
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/steadtrack
+      SPRING_DATASOURCE_USERNAME: steadtrack
+      SPRING_DATASOURCE_PASSWORD: steadtrack_ci_password
+      # 以下两项为 CI 专用一次性值，不是生产密钥。
+      # JWT_SECRET >= 32 字节；ADMIN_PASSWORD_HASH 为任意合法 BCrypt 哈希，
+      # 仅用于满足 Flyway V2 的 fail-fast 占位符校验。
+      STEADTRACK_JWT_SECRET: ci-only-jwt-secret-0123456789abcdef0123456789abcdef
+      STEADTRACK_ADMIN_PASSWORD_HASH: "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+      STEADTRACK_STATS_REBUILD_MONTHS: "24"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build backend jar
+        working-directory: backend
+        run: mvn -B -DskipTests package
+
+      - name: Start API
+        working-directory: backend
+        run: |
+          JAR=$(ls target/*.jar | head -n 1)
+          echo "Starting ${JAR}"
+          nohup java -jar "${JAR}" > /tmp/steadtrack-api.log 2>&1 &
+
+      - name: Wait for /actuator/health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"UP"'; then
+              echo "API health: UP"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become healthy within 120s"
+          tail -n 200 /tmp/steadtrack-api.log || true
+          exit 1
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Generate OpenAPI types
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run openapi:generate
+
+      - name: Check generated schema is tracked
+        run: |
+          test -f frontend/src/api/generated/schema.d.ts
+          git ls-files --error-unmatch frontend/src/api/generated/schema.d.ts > /dev/null
+
+      - name: Diff generated schema
+        run: git diff --exit-code -- frontend/src/api/generated/schema.d.ts
+
+      - name: Show API log on failure
+        if: failure()
+        run: tail -n 300 /tmp/steadtrack-api.log || true

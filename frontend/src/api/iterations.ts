@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: MIT
+/**
+ * 迭代与里程碑 API（M3-2 I-01/I-02，设计 §4.4）。
+ *
+ * 二者同属项目配置：读用 VIEW，写用 MANAGE_ITERATION。
+ * 后端 Long 一律序列化为字符串，因此 id 按 string 处理；sort / itemTotal / itemDone
+ * 为 number。名称项目内唯一（409 + 3014），ACTIVE 唯一（409 + 3015），
+ * 仍被工作项引用不可删（409 + 3016）。
+ */
+import { request } from '@/api/client'
+
+export type IterationStatus = 'PLANNED' | 'ACTIVE' | 'COMPLETED'
+
+/** 迭代响应（IterationResponse）。 */
+export interface IterationRecord {
+  id: string
+  name: string
+  goal: string | null
+  status: IterationStatus
+  startDate: string | null
+  endDate: string | null
+  sort: number
+  itemTotal: number
+  itemDone: number
+  createdAt: string
+  updatedAt: string
+}
+
+/** 里程碑响应（MilestoneResponse）。 */
+export interface MilestoneRecord {
+  id: string
+  name: string
+  description: string | null
+  dueDate: string | null
+  reached: boolean
+  reachedAt: string | null
+  sort: number
+  itemTotal: number
+  itemDone: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface IterationCreatePayload {
+  name: string
+  goal?: string | null
+  status?: IterationStatus
+  startDate?: string | null
+  endDate?: string | null
+  sort?: number
+}
+
+/** PATCH：字段不出现 = 不改；goal 传空串表示清空（服务端 trim 后存 NULL）。 */
+export interface IterationUpdatePayload {
+  name?: string
+  goal?: string | null
+  status?: IterationStatus
+  startDate?: string | null
+  endDate?: string | null
+  sort?: number
+}
+
+export interface MilestoneCreatePayload {
+  name: string
+  description?: string | null
+  dueDate?: string | null
+  sort?: number
+}
+
+/** PATCH：字段不出现 = 不改；description 传空串表示清空。 */
+export interface MilestoneUpdatePayload {
+  name?: string
+  description?: string | null
+  dueDate?: string | null
+  reached?: boolean
+  sort?: number
+}
+
+function projectPath(projectKey: string, segment: 'iterations' | 'milestones'): string {
+  return `/projects/${encodeURIComponent(projectKey)}/${segment}`
+}
+
+// ---------------------------------------------------------------------------
+// 迭代
+// ---------------------------------------------------------------------------
+
+export function listIterations(projectKey: string): Promise<IterationRecord[]> {
+  return request<IterationRecord[]>({
+    url: projectPath(projectKey, 'iterations'),
+    method: 'GET',
+  }).then((res) => res.data)
+}
+
+export function createIteration(
+  projectKey: string,
+  payload: IterationCreatePayload,
+): Promise<IterationRecord> {
+  return request<IterationRecord>({
+    url: projectPath(projectKey, 'iterations'),
+    method: 'POST',
+    data: payload,
+  }).then((res) => res.data)
+}
+
+export function updateIteration(
+  projectKey: string,
+  id: string,
+  payload: IterationUpdatePayload,
+): Promise<IterationRecord> {
+  return request<IterationRecord>({
+    url: `${projectPath(projectKey, 'iterations')}/${encodeURIComponent(id)}`,
+    method: 'PATCH',
+    data: payload,
+  }).then((res) => res.data)
+}
+
+export function deleteIteration(projectKey: string, id: string): Promise<void> {
+  return request<void>({
+    url: `${projectPath(projectKey, 'iterations')}/${encodeURIComponent(id)}`,
+    method: 'DELETE',
+  }).then(() => undefined)
+}
+
+// ---------------------------------------------------------------------------
+// 里程碑
+// ---------------------------------------------------------------------------
+
+export function listMilestones(projectKey: string): Promise<MilestoneRecord[]> {
+  return request<MilestoneRecord[]>({
+    url: projectPath(projectKey, 'milestones'),
+    method: 'GET',
+  }).then((res) => res.data)
+}
+
+export function createMilestone(
+  projectKey: string,
+  payload: MilestoneCreatePayload,
+): Promise<MilestoneRecord> {
+  return request<MilestoneRecord>({
+    url: projectPath(projectKey, 'milestones'),
+    method: 'POST',
+    data: payload,
+  }).then((res) => res.data)
+}
+
+export function updateMilestone(
+  projectKey: string,
+  id: string,
+  payload: MilestoneUpdatePayload,
+): Promise<MilestoneRecord> {
+  return request<MilestoneRecord>({
+    url: `${projectPath(projectKey, 'milestones')}/${encodeURIComponent(id)}`,
+    method: 'PATCH',
+    data: payload,
+  }).then((res) => res.data)
+}
+
+export function deleteMilestone(projectKey: string, id: string): Promise<void> {
+  return request<void>({
+    url: `${projectPath(projectKey, 'milestones')}/${encodeURIComponent(id)}`,
+    method: 'DELETE',
+  }).then(() => undefined)
+}

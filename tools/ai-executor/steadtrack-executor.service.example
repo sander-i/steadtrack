@@ -1,0 +1,15 @@
+[Unit]
+Description=SteadTrack AI Executor (REMOTE_AGENT)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.steadtrack/executor/app
+ExecStart=/usr/bin/python3 %h/.steadtrack/executor/app/steadtrack_executor.py run --config %h/.steadtrack/executor/config.env
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

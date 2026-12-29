@@ -1,0 +1,35 @@
+spring:
+  datasource:
+    url: "${SPRING_DATASOURCE_URL}"
+    username: "${SPRING_DATASOURCE_USERNAME}"
+    password: "${SPRING_DATASOURCE_PASSWORD}"
+  flyway:
+    placeholders:
+      # 生产必须由环境变量注入 BCrypt 哈希；缺失则启动失败（有意 fail-fast）。
+      admin_password_hash: "${STEADTRACK_ADMIN_PASSWORD_HASH}"
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+steadtrack:
+  timezone: "${STEADTRACK_TIMEZONE:Asia/Shanghai}"
+  jwt:
+    # 生产必须注入；缺失即启动失败（fail-fast）。
+    secret: "${STEADTRACK_JWT_SECRET}"
+    access-ttl: "${STEADTRACK_JWT_ACCESS_TTL:PT2H}"
+    refresh-ttl: "${STEADTRACK_JWT_REFRESH_TTL:P7D}"
+    # 轮换宽限期（STEADTRACK-19）：多标签并发刷新不误判为令牌窃取。设 0 恢复严格语义。
+    refresh-grace: "${STEADTRACK_JWT_REFRESH_GRACE:PT30S}"
+  workitem:
+    # 父子关系最大层级（根=1，STEADTRACK-18）。
+    max-depth: "${STEADTRACK_WORKITEM_MAX_DEPTH:5}"
+  auth:
+    # 生产必须为 true（HTTPS 下才发送 refresh Cookie）。
+    cookie-secure: true
+
+logging:
+  level:
+    root: INFO
+    com.steadtrack: INFO
+    com.baomidou.mybatisplus: WARN

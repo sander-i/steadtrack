@@ -1,0 +1,154 @@
+# SteadTrack 部署编排（依据架构设计 §9.1）
+# 用法：cp .env.example .env，填写后 docker compose up -d --build
+# 只暴露 80/443；api、postgres、backup 仅在 steadtrack_net 内可达。
+name: steadtrack
+
+x-logging: &default-logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  nginx:
+    # 前端镜像 = 多阶段构建：node 构建 dist → nginx:1.27-alpine COPY dist
+    image: steadtrack/web:${TAG:-latest}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "443:443"
+      - "80:80"            # 仅用于 301 → https，可关闭
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # 命中 steadtrack.conf 中 80 端口的 location = /healthz；不走 443，
+      # 避免自签证书导致 wget 的 TLS 校验失败。
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [steadtrack_net]
+    logging: *default-logging
+
+  api:
+    image: steadtrack/api:${TAG:-latest}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # TODO(U-10): 架构建议 api mem_limit 1g、postgres mem_limit 2g；所用 compose
+    # 版本对 mem_limit / deploy.resources.limits 的行为尚未验证（架构 §12.1 U-10），
+    # 验证通过前不写该字段，避免造成“已限制资源”的误解。
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/steadtrack?options=-c%20TimeZone%3DAsia%2FShanghai
+      SPRING_DATASOURCE_USERNAME: steadtrack
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      STEADTRACK_JWT_SECRET: ${JWT_SECRET}
+      STEADTRACK_JWT_ACCESS_TTL: PT2H
+      STEADTRACK_JWT_REFRESH_TTL: P7D
+      STEADTRACK_ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH}
+      STEADTRACK_TIMEZONE: Asia/Shanghai
+      STEADTRACK_STATS_REBUILD_MONTHS: "${STEADTRACK_STATS_REBUILD_MONTHS:-24}"
+      STEADTRACK_HEALTH_RATE_LIMIT_MAX_REQUESTS: "${STEADTRACK_HEALTH_RATE_LIMIT_MAX_REQUESTS:-60}"
+      STEADTRACK_HEALTH_RATE_LIMIT_WINDOW: "${STEADTRACK_HEALTH_RATE_LIMIT_WINDOW:-PT1M}"
+      STEADTRACK_MAIL_ENABLED: "${STEADTRACK_MAIL_ENABLED:-false}"
+      SPRING_MAIL_HOST: "${SPRING_MAIL_HOST:-}"
+      SPRING_MAIL_PORT: "${SPRING_MAIL_PORT:-465}"
+      SPRING_MAIL_USERNAME: "${SPRING_MAIL_USERNAME:-}"
+      SPRING_MAIL_PASSWORD: "${SPRING_MAIL_PASSWORD:-}"
+      STEADTRACK_MAIL_SSL_ENABLE: "${STEADTRACK_MAIL_SSL_ENABLE:-true}"
+      STEADTRACK_MAIL_STARTTLS_ENABLE: "${STEADTRACK_MAIL_STARTTLS_ENABLE:-false}"
+      STEADTRACK_MAIL_FROM: "${STEADTRACK_MAIL_FROM:-}"
+      STEADTRACK_MAIL_FROM_NAME: "${STEADTRACK_MAIL_FROM_NAME:-SteadTrack}"
+      STEADTRACK_MAIL_DEFAULT_TO: "${STEADTRACK_MAIL_DEFAULT_TO:-}"
+      STEADTRACK_MAIL_PUBLIC_BASE_URL: "${STEADTRACK_MAIL_PUBLIC_BASE_URL:-}"
+      STEADTRACK_MAIL_COALESCE_WINDOW_SECONDS: "${STEADTRACK_MAIL_COALESCE_WINDOW_SECONDS:-30}"
+      STEADTRACK_MAIL_MAX_ATTEMPTS: "${STEADTRACK_MAIL_MAX_ATTEMPTS:-3}"
+      STEADTRACK_MAIL_RETRY_BACKOFF_SECONDS: "${STEADTRACK_MAIL_RETRY_BACKOFF_SECONDS:-30}"
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Shanghai -XX:MaxRAMPercentage=75 -XX:+UseG1GC"
+    expose: ["8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # 需要 api 镜像内存在 wget；由 backend/Dockerfile 保证（后端尚未落地）。
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks: [steadtrack_net]
+    logging: *default-logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+      POSTGRES_DB: steadtrack
+      POSTGRES_USER: steadtrack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command:
+      - postgres
+      - -c
+      - timezone=Asia/Shanghai
+      - -c
+      - log_timezone=Asia/Shanghai
+      - -c
+      - max_connections=100
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=128MB
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U steadtrack -d steadtrack"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [steadtrack_net]
+    logging: *default-logging
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # U-06（未验证）：postgres:16-alpine 是否包含 crond 尚未确认。
+    # 若容器启动报 crond: not found，改用 busybox 镜像或宿主 cron
+    # （架构 §9.3.1 备选方案），见 deploy/backup/entrypoint.sh 顶部注释。
+    environment:
+      TZ: Asia/Shanghai
+      PGHOST: postgres
+      PGDATABASE: steadtrack
+      PGUSER: steadtrack
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: "${BACKUP_KEEP_DAYS:-14}"
+      BACKUP_DIR: /backups
+    volumes:
+      - backups:/backups
+      - ./deploy/backup/backup.sh:/usr/local/bin/backup.sh:ro
+      - ./deploy/backup/entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/entrypoint.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [steadtrack_net]
+    logging: *default-logging
+
+networks:
+  steadtrack_net:
+    driver: bridge
+
+volumes:
+  pgdata:
+  backups:

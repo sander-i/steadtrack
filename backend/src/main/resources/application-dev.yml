@@ -1,0 +1,23 @@
+# 本地开发 profile（spring.profiles.default=dev 时生效）。
+#
+# 说明：
+#   * JWT 密钥只用于本机开发，生产必须由 STEADTRACK_JWT_SECRET 注入（见 application-prod.yml，
+#     缺失即启动失败，有意 fail-fast）。
+#   * 该值 ≥ 32 字节，满足 HS256 要求；不要复用到任何共享环境。
+spring:
+  flyway:
+    placeholders:
+      # 本地开发默认管理员哈希（明文 Admin@12345），与 V2 注释一致。
+      admin_password_hash: "${STEADTRACK_ADMIN_PASSWORD_HASH:$2a$10$JirQAzj0liXHg7K7U6Rob.sx3GSgNGu3VMa4439dAxI1/wj.9oJe.}"
+
+steadtrack:
+  jwt:
+    secret: "${STEADTRACK_JWT_SECRET:steadtrack-dev-only-secret-0123456789abcdef0123456789abcdef}"
+  auth:
+    # 本地 http://localhost:5173 下 Secure Cookie 不会被浏览器保存，dev 关闭；
+    # 生产（prod profile）默认 true，不可关闭。
+    cookie-secure: false
+
+logging:
+  level:
+    com.steadtrack: DEBUG

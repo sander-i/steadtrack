@@ -1,0 +1,7 @@
+{
+  "STEADTRACK": {
+    "repositoryUrl": "https://gitlab.example.com/example-group/steadtrack.git",
+    "gitlabProjectId": 6,
+    "previewUrlTemplate": "https://preview.example.com"
+  }
+}
