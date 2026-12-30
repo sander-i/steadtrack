@@ -24,6 +24,11 @@ deploy/certs/*
 !deploy/certs/.gitkeep
 !deploy/certs/README.md
 
+# ---- 外部热加载插件目录（仅保留占位文件） ----
+plugins/*.jar
+plugins/*.jar.sha256
+plugins/*.zip
+
 # ---- Java / Maven ----
 target/
 *.class

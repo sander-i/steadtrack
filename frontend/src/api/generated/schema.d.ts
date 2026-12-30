@@ -4,70 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/me/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get"];
-        put: operations["update"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/work-items/{itemKey}/worklogs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list"];
-        put?: never;
-        post: operations["create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/work-items/{itemKey}/stage-efforts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_3"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/work-items/{itemKey}/stage-efforts/{stage}/assignments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["assign"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/work-items/{itemKey}/stage-efforts/{stage}/human/{userId}": {
         parameters: {
             query?: never;
@@ -100,6 +36,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{itemKey}/ai-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getItemConfig"];
+        put: operations["updateItemConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateMembers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPolicy"];
+        put: operations["updatePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{key}/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkspace"];
+        put: operations["updateWorkspace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{key}/integrations/cicd-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCicdPolicies"];
+        put: operations["upsertCicdPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{key}/ai-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProjectConfig"];
+        put: operations["updateProjectConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/connections/{id}/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["upsertCredential"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-config/global": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGlobalConfig"];
+        put: operations["updateGlobalConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-config/executor-nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateExecutorNode"];
+        post?: never;
+        delete: operations["deleteExecutorNode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-config/executor-nodes/{nodeId}/manual-override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateNodeManualOverride"];
+        post?: never;
+        delete: operations["clearNodeManualOverride"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{itemKey}/worklogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{itemKey}/verification": {
         parameters: {
             query?: never;
@@ -110,6 +238,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{itemKey}/stage-efforts/{stage}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -164,6 +308,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{itemKey}/ai-precheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["precheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{itemKey}/ai-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post: operations["trigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/batch": {
         parameters: {
             query?: never;
@@ -187,9 +363,89 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/release/executor/runs/{id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["heartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/release/executor/runs/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["fail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/release/executor/runs/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/release/executor/runs/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/release/executor/runs/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claim"];
         delete?: never;
         options?: never;
         head?: never;
@@ -203,9 +459,169 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listJointIterations"];
+        put?: never;
+        post: operations["createJointIteration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/unfreeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unfreeze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/resolve-conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveConflicts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/resolutions/{resId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveResolution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/rebase-base": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rebaseBase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/precheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["triggerPrecheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["freeze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCandidates"];
+        put?: never;
+        post: operations["registerManualCandidate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -219,7 +635,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post: operations["create_4"];
         delete?: never;
@@ -235,7 +651,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post: operations["create_5"];
         delete?: never;
@@ -251,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post: operations["create_6"];
         delete?: never;
@@ -267,7 +683,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post: operations["invite"];
         delete?: never;
@@ -283,9 +699,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post: operations["create_7"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{key}/integrations/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listBindings"];
+        put?: never;
+        post: operations["createBinding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -334,6 +766,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["markAllRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/webhooks/{vendor}/{connectionKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/plugins/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reloadPlugins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_10"];
+        put?: never;
+        post: operations["create_8"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/connections/{id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -395,9 +891,457 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_11"];
         put?: never;
-        post: operations["create_8"];
+        post: operations["create_9"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/jobs/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["fail_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/jobs/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["events_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/jobs/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["heartbeat_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claim_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_12"];
+        put?: never;
+        post: operations["create_10"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/resolve-human": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveHuman"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/resolve-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["continueSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}/approve-release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["detect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["takeover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/retry-branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryBranch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/link-bug": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["linkBug"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/create-bug": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createBug"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assignNode"];
+        delete: operations["unassignNode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archive_1"];
+        delete: operations["unarchive"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/approve-release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveRelease_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-config/executor-nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createExecutorNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-config/executor-enroll-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listExecutorEnrollCodes"];
+        put?: never;
+        post: operations["createExecutorEnrollCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -548,6 +1492,22 @@ export interface paths {
         patch: operations["update_6"];
         trace?: never;
     };
+    "/api/v1/projects/{key}/integrations/bindings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteBinding"];
+        options?: never;
+        head?: never;
+        patch: operations["updateBinding"];
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -580,6 +1540,22 @@ export interface paths {
         patch: operations["changePassword"];
         trace?: never;
     };
+    "/api/v1/integrations/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_3"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_5"];
+        options?: never;
+        head?: never;
+        patch: operations["update_8"];
+        trace?: never;
+    };
     "/api/v1/comments/{id}": {
         parameters: {
             query?: never;
@@ -590,10 +1566,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_5"];
+        delete: operations["delete_6"];
         options?: never;
         head?: never;
-        patch: operations["update_8"];
+        patch: operations["update_9"];
         trace?: never;
     };
     "/api/v1/work-items/{itemKey}/verifications": {
@@ -603,7 +1579,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -612,14 +1588,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/work-items/{itemKey}/events": {
+    "/api/v1/work-items/{itemKey}/stage-efforts": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["events"];
+        get: operations["get_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{itemKey}/release-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkItemReleaseSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{itemKey}/linked-ai-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["linkedAiJobs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -644,6 +1652,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{itemKey}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["events_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/steadtrack/health": {
         parameters: {
             query?: never;
@@ -656,6 +1680,22 @@ export interface paths {
          * @description 返回服务状态、版本号、服务器时间与关键依赖状态。按客户端 IP 限流，超限返回 429，Retry-After 头给出需等待的秒数。
          */
         get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/worklogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["worklogs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -744,22 +1784,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/stats/worklogs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["worklogs"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -768,6 +1792,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getJointIteration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublishQueue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -879,7 +1935,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -952,6 +2008,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-tokens/scopes": {
         parameters: {
             query?: never;
@@ -960,6 +2032,134 @@ export interface paths {
             cookie?: never;
         };
         get: operations["scopes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/enroll/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["enrollGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/enroll/daemon.sh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDaemonSh"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/enroll/daemon.ps1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDaemonPs1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-merge-sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pool"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/{id}/similar-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["similarErrors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-jobs/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["poolSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -994,7 +2194,23 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_6"];
+        delete: operations["delete_7"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/plugins/{pluginId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unloadPlugin"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1016,39 +2232,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{key}/ai-config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getProjectConfig"];
-        put: operations["updateProjectConfig"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/work-items/{itemKey}/ai-config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getItemConfig"];
-        put: operations["updateItemConfig"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/work-items/{itemKey}/ai-precheck": {
+    "/api/v1/ai-config/executor-enroll-codes/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1056,105 +2240,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post: operations["precheck"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/work-items/{itemKey}/ai-jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_12"];
-        put?: never;
-        post: operations["trigger"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai-jobs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_3"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai-jobs/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelAiJob"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai-jobs/{id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retryAiJob"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai-jobs/{id}/takeover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["takeoverAiJob"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai-jobs/{id}/approve-release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["approveAiRelease"];
-        delete?: never;
+        delete: operations["revokeExecutorEnrollCode"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1180,6 +2268,808 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StageHumanUpdateRequest: {
+            baseEstimatedHours?: number;
+            bufferHours?: number;
+            actualHours?: number;
+            note?: string;
+        };
+        ApiResponseStageEffortRecordResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["StageEffortRecordResponse"];
+            traceId?: string;
+        };
+        StageEffortRecordResponse: {
+            /** Format: int64 */
+            id?: number;
+            assigneeType?: string;
+            /** Format: int64 */
+            userId?: number;
+            userName?: string;
+            executorName?: string;
+            baseEstimatedHours?: number;
+            bufferHours?: number;
+            estimatedHours?: number;
+            actualHours?: number;
+            source?: string;
+            /** Format: int64 */
+            aiJobId?: number;
+            note?: string;
+            editable?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ItemConfigUpdateRequest: {
+            enabled?: boolean;
+            stages?: {
+                [key: string]: string;
+            };
+            reason?: string;
+            bugSafeConfirmed?: boolean;
+        };
+        AiJobEventResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            jobId?: number;
+            /** Format: int64 */
+            projectId?: number;
+            /** Format: int32 */
+            seq?: number;
+            eventType?: string;
+            message?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AiJobResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            /** Format: int64 */
+            itemId?: number;
+            itemKey?: string;
+            stage?: string;
+            stageLabel?: string;
+            status?: string;
+            /** Format: int32 */
+            attempt?: number;
+            /** Format: int32 */
+            retryCount?: number;
+            idempotencyKey?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+            result?: {
+                [key: string]: unknown;
+            };
+            errorCode?: string;
+            errorMessage?: string;
+            leaseOwner?: string;
+            /** Format: date-time */
+            leaseExpiresAt?: string;
+            /** Format: date-time */
+            heartbeatAt?: string;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            cancelRequested?: boolean;
+            cancellationReason?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: int64 */
+            elapsedSeconds?: number;
+            /** Format: int64 */
+            createdBy?: number;
+            createdByName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            active?: boolean;
+            canCancel?: boolean;
+            canRetry?: boolean;
+            canTakeover?: boolean;
+            canApproveRelease?: boolean;
+            waitingHuman?: boolean;
+            eventSummary?: string;
+            /** Format: int32 */
+            eventCount?: number;
+            events?: components["schemas"]["AiJobEventResponse"][];
+            projectName?: string;
+            itemType?: string;
+            itemTitle?: string;
+            triggerMode?: string;
+            configSource?: string;
+            targetNode?: string;
+            canAssign?: boolean;
+            linkedBugs?: components["schemas"]["LinkedBugSummary"][];
+            /** Format: int64 */
+            mergeSetId?: number;
+            mergeSet?: components["schemas"]["AiMergeSetSummary"];
+            inMergeSet?: boolean;
+            canMerge?: boolean;
+        };
+        AiMergeSetSummary: {
+            /** Format: int64 */
+            id?: number;
+            setKey?: string;
+            status?: string;
+            branchName?: string;
+            baseBranch?: string;
+            mrUrl?: string;
+            /** Format: int64 */
+            supersededBySetId?: number;
+        };
+        ApiResponseItemAiConfigResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ItemAiConfigResponse"];
+            traceId?: string;
+        };
+        CustomProjectConfigResponse: {
+            stages?: string[];
+            autoAdvance?: boolean;
+            releaseRequireApproval?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            /** Format: int32 */
+            stageTimeoutSeconds?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            precheckRules?: components["schemas"]["PrecheckRules"];
+            cronEnabled?: boolean;
+            cronExpression?: string;
+            defaultStage?: string;
+            defaultChangeCategory?: string;
+        };
+        EffectiveConfigResponse: {
+            /** Format: int64 */
+            projectId?: number;
+            enabled?: boolean;
+            projectEnabled?: boolean;
+            itemEnabledOverride?: boolean;
+            itemOverridden?: boolean;
+            stages?: string[];
+            source?: string;
+            itemStageOverrides?: {
+                [key: string]: string;
+            };
+            autoAdvance?: boolean;
+            releaseRequireApproval?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            /** Format: int32 */
+            stageTimeoutSeconds?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            precheckRules?: components["schemas"]["PrecheckRules"];
+        };
+        ExecutorNodeResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            status?: string;
+            online?: boolean;
+            /** Format: date-time */
+            lastHeartbeatAt?: string;
+            /** Format: int32 */
+            activeJobs?: number;
+            capabilities?: {
+                [key: string]: unknown;
+            };
+            heartbeatStatus?: string;
+            manualOverride?: string;
+            /** Format: int64 */
+            manualOverrideBy?: number;
+            /** Format: date-time */
+            manualOverrideAt?: string;
+            manualOverrideReason?: string;
+            tokenConfigured?: boolean;
+            canDelete?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            scheduleWindow?: string;
+            scheduleTimezone?: string;
+            withinScheduleWindow?: boolean;
+            nightAutoAdvance?: boolean;
+            drainMode?: boolean;
+            runtimeConfig?: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            configVersion?: number;
+            configEtag?: string;
+            /** Format: int64 */
+            appliedConfigVersion?: number;
+            appliedConfig?: {
+                [key: string]: unknown;
+            };
+            configSynced?: boolean;
+            allowReleaseRuns?: boolean;
+            allowMergeRuns?: boolean;
+        };
+        ItemAiConfigResponse: {
+            featureEnabled?: boolean;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            projectName?: string;
+            /** Format: int64 */
+            itemId?: number;
+            itemKey?: string;
+            itemType?: string;
+            bugSafeConfirmed?: boolean;
+            canManage?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            projectVersion?: number;
+            effective?: components["schemas"]["EffectiveConfigResponse"];
+            projectConfig?: components["schemas"]["ProjectConfigResponse"];
+            itemOverride?: components["schemas"]["ItemOverrideResponse"];
+            latestPrecheck?: components["schemas"]["PrecheckResponse"];
+            latestByStage?: {
+                [key: string]: components["schemas"]["AiJobResponse"];
+            };
+            activeJob?: components["schemas"]["AiJobResponse"];
+            recentConfigChanges?: components["schemas"]["AiJobEventResponse"][];
+        };
+        ItemOverrideResponse: {
+            /** Format: int64 */
+            itemId?: number;
+            /** Format: int64 */
+            projectId?: number;
+            enabled?: boolean;
+            stages?: {
+                [key: string]: string;
+            };
+            reason?: string;
+            hasOverride?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            updatedBy?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            bugSafeConfirmed?: boolean;
+        };
+        LinkedBugSummary: {
+            /** Format: int64 */
+            itemId?: number;
+            itemKey?: string;
+            projectKey?: string;
+            title?: string;
+            stateName?: string;
+            stateCategory?: string;
+            closed?: boolean;
+        };
+        PrecheckCheck: {
+            ruleKey?: string;
+            /** @enum {string} */
+            status?: "PASS" | "BLOCK";
+            message?: string;
+            evidence?: {
+                [key: string]: unknown;
+            };
+        };
+        PrecheckResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            result?: "PASS" | "BLOCK";
+            checks?: components["schemas"]["PrecheckCheck"][];
+            ruleVersion?: string;
+            inputSnapshot?: {
+                [key: string]: unknown;
+            };
+            stage?: string;
+            changeCategory?: string;
+            bugSafeConfirmed?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            stale?: boolean;
+        };
+        PrecheckRules: {
+            allowedTypes?: string[];
+            estimateThresholdHours?: number;
+            /** Format: int32 */
+            childThreshold?: number;
+            highRiskKeywords?: string[];
+            allowedChangeCategories?: string[];
+            repositoryUrl?: string;
+            gitlabProjectId?: string;
+            previewUrlTemplate?: string;
+        };
+        ProjectConfigResponse: {
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            projectName?: string;
+            featureEnabled?: boolean;
+            enabled?: boolean;
+            stages?: string[];
+            autoAdvance?: boolean;
+            releaseRequireApproval?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            /** Format: int32 */
+            stageTimeoutSeconds?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            precheckRules?: components["schemas"]["PrecheckRules"];
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            updatedBy?: number;
+            updatedByName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            executorNodes?: components["schemas"]["ExecutorNodeResponse"][];
+            recentChanges?: components["schemas"]["AiJobEventResponse"][];
+            configMode?: string;
+            effectiveSource?: string;
+            cronEnabled?: boolean;
+            cronExpression?: string;
+            defaultStage?: string;
+            defaultChangeCategory?: string;
+            customConfig?: components["schemas"]["CustomProjectConfigResponse"];
+        };
+        UpdateMembersRequest: {
+            /** @enum {string} */
+            action?: "REPLACE" | "ADD" | "REMOVE" | "REORDER" | "SYNC_SOURCE";
+            workItemIds?: number[];
+            /** Format: int64 */
+            targetWorkItemId?: number;
+            reason?: string;
+        };
+        ApiResponseJointIterationDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["JointIterationDetailResponse"];
+            traceId?: string;
+        };
+        ConflictResolutionResponse: {
+            /** Format: int64 */
+            id?: number;
+            resolutionKey?: string;
+            /** Format: int64 */
+            jointIterationId?: number;
+            /** Format: int64 */
+            revisionId?: number;
+            /** Format: int32 */
+            revision?: number;
+            /** Format: int64 */
+            memberId?: number;
+            /** Format: int64 */
+            memberWorkItemId?: number;
+            memberItemKey?: string;
+            memberItemTitle?: string;
+            conflictWithItemIds?: number[];
+            resolutionBranch?: string;
+            baseSha?: string;
+            sourceSha?: string;
+            resolvedCommitSha?: string;
+            resolvedAgainstHash?: string;
+            conflictFiles?: string[];
+            /** @enum {string} */
+            resolverType?: "AI" | "HUMAN";
+            resolverRunRef?: string;
+            decisionSummary?: string;
+            impactAnalysis?: {
+                [key: string]: unknown;
+            };
+            testResults?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            ruleRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            /** @enum {string} */
+            aiSuggestedRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            /** @enum {string} */
+            finalRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            /** @enum {string} */
+            approvalStatus?: "NOT_REQUIRED" | "PENDING" | "APPROVED" | "REJECTED" | "INVALIDATED";
+            /** Format: int64 */
+            approvedBy?: number;
+            /** Format: date-time */
+            approvedAt?: string;
+            approvalNote?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        JointIterationCapabilities: {
+            canManage?: boolean;
+            canEditMembers?: boolean;
+            canPrecheck?: boolean;
+            canResolveConflicts?: boolean;
+            canApproveConflict?: boolean;
+            canBuildVerify?: boolean;
+            canFreeze?: boolean;
+            canUnfreeze?: boolean;
+            canRebaseBase?: boolean;
+            canRollback?: boolean;
+            canCancel?: boolean;
+            allowedActions?: string[];
+        };
+        JointIterationDetailResponse: {
+            /** Format: int64 */
+            id?: number;
+            jointIterationKey?: string;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            /** Format: int64 */
+            iterationId?: number;
+            iterationName?: string;
+            title?: string;
+            description?: string;
+            baseRef?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "FROZEN" | "QUEUED" | "PUBLISHING" | "PUBLISHED" | "ROLLED_BACK" | "CANCELED";
+            /** Format: int32 */
+            currentRevision?: number;
+            /** Format: int32 */
+            frozenRevision?: number;
+            /** Format: int32 */
+            queuePosition?: number;
+            /** Format: date-time */
+            enqueuedAt?: string;
+            baseDrifted?: boolean;
+            latestRemoteBaseSha?: string;
+            selectedRevision?: components["schemas"]["RevisionDetailResponse"];
+            revisions?: components["schemas"]["RevisionSummaryResponse"][];
+            releaseSnapshot?: components["schemas"]["ReleaseSnapshotResponse"];
+            events?: components["schemas"]["JointIterationEventResponse"][];
+            capabilities?: components["schemas"]["JointIterationCapabilities"];
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            createdBy?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            rolledBackAt?: string;
+            /** Format: date-time */
+            canceledAt?: string;
+        };
+        JointIterationEventResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            jointIterationId?: number;
+            /** Format: int64 */
+            revisionId?: number;
+            /** Format: int32 */
+            revision?: number;
+            /** Format: int64 */
+            projectId?: number;
+            /** Format: int32 */
+            seq?: number;
+            eventType?: string;
+            /** Format: int64 */
+            actorId?: number;
+            actorName?: string;
+            message?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        MemberResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            jointIterationId?: number;
+            /** Format: int64 */
+            revisionId?: number;
+            /** Format: int64 */
+            workItemId?: number;
+            itemKey?: string;
+            itemTitle?: string;
+            itemType?: string;
+            /** @enum {string} */
+            producerType?: "AI" | "HUMAN";
+            producerRef?: string;
+            /** Format: int32 */
+            mergeOrder?: number;
+            sourceBranch?: string;
+            sourceSha?: string;
+            effectiveSha?: string;
+            latestSourceSha?: string;
+            sourceUpdated?: boolean;
+            /** Format: int64 */
+            resolutionId?: number;
+            resolutionKey?: string;
+            resolutionBranch?: string;
+            resolvedAgainstHash?: string;
+            /** @enum {string} */
+            memberStatus?: "PENDING" | "PRECHECK_OK" | "CONFLICT" | "RESOLVING" | "RESOLVED" | "INVALIDATED" | "SOURCE_UPDATED";
+            conflictFiles?: string[];
+            changedFiles?: string[];
+            acceptanceTestCommands?: string[];
+            active?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ReleaseSnapshotResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            jointIterationId?: number;
+            jointIterationKey?: string;
+            /** Format: int64 */
+            revisionId?: number;
+            /** Format: int32 */
+            frozenRevision?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            baseRef?: string;
+            baseShaBeforeRelease?: string;
+            manifestHash?: string;
+            releaseCommitSha?: string;
+            verifiedTreeSha?: string;
+            releaseTag?: string;
+            releaseArtifactRef?: string;
+            /** Format: int64 */
+            previousReleaseSnapshotId?: number;
+            /** @enum {string} */
+            rollbackMode?: "STANDARD_REVERT" | "FORWARD_FIX_ONLY";
+            rolledBack?: boolean;
+            rollbackCommitSha?: string;
+            rollbackTag?: string;
+            rollbackArtifactRef?: string;
+            rollbackReason?: string;
+            /** Format: int64 */
+            rolledBackBy?: number;
+            /** Format: date-time */
+            rolledBackAt?: string;
+            /** Format: int64 */
+            publishedBy?: number;
+            /** Format: date-time */
+            publishedAt?: string;
+            workItemIds?: number[];
+        };
+        RevisionDetailResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            jointIterationId?: number;
+            /** Format: int32 */
+            revision?: number;
+            /** @enum {string} */
+            status?: "CREATED" | "PRECHECKING" | "CONFLICT" | "RESOLVING" | "BUILDING" | "VALIDATING" | "VALIDATION_FAILED" | "READY" | "FROZEN" | "PUBLISHED" | "SUPERSEDED";
+            baseRef?: string;
+            baseSha?: string;
+            manifestJson?: {
+                [key: string]: unknown;
+            };
+            manifestHash?: string;
+            integrationBranch?: string;
+            integrationHeadSha?: string;
+            verifiedTreeSha?: string;
+            /** Format: int64 */
+            mrIid?: number;
+            mrUrl?: string;
+            /** @enum {string} */
+            ruleRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            /** @enum {string} */
+            suggestedRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            /** @enum {string} */
+            riskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            requiresHumanApproval?: boolean;
+            precheckReport?: {
+                [key: string]: unknown;
+            };
+            validationReport?: {
+                [key: string]: unknown;
+            };
+            artifactRef?: string;
+            previewUrl?: string;
+            /** Format: int64 */
+            approvedBy?: number;
+            /** Format: date-time */
+            approvedAt?: string;
+            approvalNote?: string;
+            failureReason?: string;
+            /** Format: int32 */
+            supersededByRevision?: number;
+            members?: components["schemas"]["MemberResponse"][];
+            conflictResolutions?: components["schemas"]["ConflictResolutionResponse"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        RevisionSummaryResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            revision?: number;
+            /** @enum {string} */
+            status?: "CREATED" | "PRECHECKING" | "CONFLICT" | "RESOLVING" | "BUILDING" | "VALIDATING" | "VALIDATION_FAILED" | "READY" | "FROZEN" | "PUBLISHED" | "SUPERSEDED";
+            baseSha?: string;
+            manifestHash?: string;
+            /** @enum {string} */
+            riskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            requiresHumanApproval?: boolean;
+            integrationBranch?: string;
+            /** Format: int64 */
+            mrIid?: number;
+            mrUrl?: string;
+            /** Format: int32 */
+            supersededByRevision?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        UpdateProjectReleasePolicyRequest: {
+            defaultBaseRef?: string;
+            /** @enum {string} */
+            queueDriftPolicy?: "AUTO_REVERIFY_INHERIT" | "STRICT_REAPPROVE";
+            /** @enum {string} */
+            mergeStrategy?: "NO_FF" | "SQUASH";
+            requireApprovalForLowRisk?: boolean;
+            aiAutoResolveEnabled?: boolean;
+            /** Format: int32 */
+            maxResolveAttempts?: number;
+            autoCreateSingleItemRelease?: boolean;
+            highRiskPathPatterns?: string[];
+            mediumRiskPathPatterns?: string[];
+            /** @enum {string} */
+            previewStrategy?: "DYNAMIC_PER_REVISION" | "SHARED_SLOT_LOCK";
+        };
+        ApiResponseProjectReleasePolicyResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectReleasePolicyResponse"];
+            traceId?: string;
+        };
+        ProjectReleasePolicyResponse: {
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            defaultBaseRef?: string;
+            /** @enum {string} */
+            queueDriftPolicy?: "AUTO_REVERIFY_INHERIT" | "STRICT_REAPPROVE";
+            /** @enum {string} */
+            mergeStrategy?: "NO_FF" | "SQUASH";
+            requireApprovalForLowRisk?: boolean;
+            aiAutoResolveEnabled?: boolean;
+            /** Format: int32 */
+            maxResolveAttempts?: number;
+            autoCreateSingleItemRelease?: boolean;
+            highRiskPathPatterns?: string[];
+            mediumRiskPathPatterns?: string[];
+            /** @enum {string} */
+            previewStrategy?: "DYNAMIC_PER_REVISION" | "SHARED_SLOT_LOCK";
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            updatedBy?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ProjectWorkspaceUpdateRequest: {
+            name?: string;
+            workspacePath?: string;
+            repositoryUrl?: string;
+            gitlabProjectId?: string;
+            defaultBranch?: string;
+            previewUrlTemplate?: string;
+        };
+        ApiResponseProjectWorkspaceResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectWorkspaceResponse"];
+            traceId?: string;
+        };
+        ProjectWorkspaceResponse: {
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            projectName?: string;
+            name?: string;
+            workspacePath?: string;
+            repositoryUrl?: string;
+            gitlabProjectId?: string;
+            defaultBranch?: string;
+            previewUrlTemplate?: string;
+            hasRepositoryLink?: boolean;
+            hasPreviewTemplate?: boolean;
+            repositoryMappingComplete?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            updatedBy?: number;
+            updatedByName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        UpsertCicdPolicyRequest: {
+            /** Format: int64 */
+            bindingId?: number;
+            envKey?: string;
+            allowedRoles?: string[];
+            allowedUserIds?: number[];
+            allowedJobPatterns?: string[];
+            enabled?: boolean;
+        };
+        ApiResponseCicdPolicyResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["CicdPolicyResponse"];
+            traceId?: string;
+        };
+        CicdPolicyResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            projectId?: number;
+            /** Format: int64 */
+            bindingId?: number;
+            envKey?: string;
+            allowedRoles?: string[];
+            allowedUserIds?: number[];
+            allowedJobPatterns?: string[];
+            enabled?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ProjectConfigUpdateRequest: {
+            enabled?: boolean;
+            stages?: string[];
+            autoAdvance?: boolean;
+            releaseRequireApproval?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            /** Format: int32 */
+            stageTimeoutSeconds?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            precheckRules?: components["schemas"]["PrecheckRules"];
+            configMode?: string;
+            cronEnabled?: boolean;
+            cronExpression?: string;
+            defaultStage?: string;
+            defaultChangeCategory?: string;
+        };
+        ApiResponseProjectConfigResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectConfigResponse"];
+            traceId?: string;
+        };
         JsonNode: unknown;
         PreferenceUpdateRequest: {
             listColumns?: components["schemas"]["JsonNode"];
@@ -1199,6 +3089,177 @@ export interface components {
             extra?: components["schemas"]["JsonNode"];
             /** Format: date-time */
             updatedAt?: string;
+        };
+        UpsertCredentialRequest: {
+            authType: string;
+            secret?: string;
+            refreshToken?: string;
+            username?: string;
+            headerName?: string;
+            headerPrefix?: string;
+            signingPrivateKeyPem?: string;
+            metadata?: {
+                [key: string]: unknown;
+            };
+            scopes?: string[];
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        ApiResponseVoid: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: unknown;
+            traceId?: string;
+        };
+        GlobalConfigUpdateRequest: {
+            stages?: string[];
+            autoAdvance?: boolean;
+            releaseRequireApproval?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            /** Format: int32 */
+            stageTimeoutSeconds?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            precheckRules?: components["schemas"]["PrecheckRules"];
+            cronEnabled?: boolean;
+            cronExpression?: string;
+            defaultStage?: string;
+            defaultChangeCategory?: string;
+            /** Format: int32 */
+            leaseSeconds?: number;
+            /** Format: int32 */
+            heartbeatIntervalSeconds?: number;
+            /** Format: int32 */
+            executorHeartbeatTimeoutSeconds?: number;
+            /** Format: int64 */
+            pollIntervalMs?: number;
+            /** Format: int32 */
+            maxGlobalConcurrency?: number;
+            scheduleEnabled?: boolean;
+            /** Format: int64 */
+            scheduleTickMs?: number;
+            /** Format: int32 */
+            scheduleMaxSlotsPerProject?: number;
+            executorMode?: string;
+        };
+        AgentPoolSummaryResponse: {
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            online?: number;
+            /** Format: int32 */
+            offline?: number;
+            /** Format: int32 */
+            activeJobs?: number;
+        };
+        ApiResponseGlobalConfigResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["GlobalConfigResponse"];
+            traceId?: string;
+        };
+        ExecutorConfigResponse: {
+            mode?: string;
+            defaultNodeName?: string;
+            serviceTokenConfigured?: boolean;
+            /** Format: int32 */
+            configuredNodeCount?: number;
+            /** Format: int32 */
+            leaseSeconds?: number;
+            /** Format: int32 */
+            heartbeatIntervalSeconds?: number;
+            /** Format: int32 */
+            executorHeartbeatTimeoutSeconds?: number;
+            /** Format: int64 */
+            pollIntervalMs?: number;
+            /** Format: int32 */
+            maxGlobalConcurrency?: number;
+            scheduleEnabled?: boolean;
+            /** Format: int64 */
+            scheduleTickMs?: number;
+            /** Format: int32 */
+            scheduleMaxSlotsPerProject?: number;
+            localMock?: boolean;
+            editable?: boolean;
+        };
+        GlobalConfigResponse: {
+            featureEnabled?: boolean;
+            editable?: boolean;
+            stages?: string[];
+            autoAdvance?: boolean;
+            releaseRequireApproval?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            /** Format: int32 */
+            stageTimeoutSeconds?: number;
+            /** Format: int32 */
+            maxRetries?: number;
+            precheckRules?: components["schemas"]["PrecheckRules"];
+            cronEnabled?: boolean;
+            cronExpression?: string;
+            defaultStage?: string;
+            defaultChangeCategory?: string;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int64 */
+            updatedBy?: number;
+            updatedByName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            projectCronSettings?: components["schemas"]["ProjectCronSettingResponse"][];
+            executorConfig?: components["schemas"]["ExecutorConfigResponse"];
+            executorNodes?: components["schemas"]["ExecutorNodeResponse"][];
+            agentPoolSummary?: components["schemas"]["AgentPoolSummaryResponse"];
+            projectWorkspaces?: components["schemas"]["ProjectWorkspaceResponse"][];
+        };
+        ProjectCronSettingResponse: {
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            projectName?: string;
+            configMode?: string;
+            effectiveSource?: string;
+            enabled?: boolean;
+            cronEnabled?: boolean;
+            cronExpression?: string;
+            cronDescription?: string;
+            /** Format: int64 */
+            updatedBy?: number;
+            updatedByName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ExecutorNodeUpdateRequest: {
+            name?: string;
+            token?: string;
+            capabilities?: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            scheduleWindow?: string;
+            scheduleTimezone?: string;
+            nightAutoAdvance?: boolean;
+            drainMode?: boolean;
+            runtimeConfig?: {
+                [key: string]: unknown;
+            };
+            allowReleaseRuns?: boolean;
+        };
+        ApiResponseExecutorNodeResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorNodeResponse"];
+            traceId?: string;
+        };
+        NodeManualOverrideRequest: {
+            status?: string;
+            reason?: string;
         };
         WorklogCreateRequest: {
             /** Format: date */
@@ -1339,100 +3400,21 @@ export interface components {
             commentCount?: number;
             worklogHours?: number;
         };
-        ApiResponseWorkItemResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["WorkItemResponse"];
-            traceId?: string;
-        };
         StageAssignRequest: {
             userIds?: string[];
-        };
-        StageHumanUpdateRequest: {
-            baseEstimatedHours?: number;
-            bufferHours?: number;
-            actualHours?: number;
-            note?: string;
-        };
-        StageEffortTotal: {
-            estimatedHours?: number;
-            actualHours?: number;
-            /** Format: int32 */
-            missingEstimateCount?: number;
-            /** Format: int32 */
-            missingActualCount?: number;
-        };
-        StageEffortRecordResponse: {
-            /** Format: int64 */
-            id?: number;
-            assigneeType?: string;
-            /** Format: int64 */
-            userId?: number;
-            userName?: string;
-            executorName?: string;
-            baseEstimatedHours?: number;
-            bufferHours?: number;
-            estimatedHours?: number;
-            actualHours?: number;
-            source?: string;
-            /** Format: int64 */
-            aiJobId?: number;
-            note?: string;
-            editable?: boolean;
-            /** Format: int64 */
-            version?: number;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        StageEffortStageResponse: {
-            stage?: string;
-            label?: string;
-            rollupIncludes?: string[];
-            rolledInto?: string;
-            records?: components["schemas"]["StageEffortRecordResponse"][];
-            totals?: components["schemas"]["StageEffortTotal"];
-            effectiveTotals?: components["schemas"]["StageEffortTotal"];
-            humanTotals?: components["schemas"]["StageEffortTotal"];
-            aiTotals?: components["schemas"]["StageEffortTotal"];
-        };
-        StageEffortTopTotals: {
-            estimatedHours?: number;
-            actualHours?: number;
-            /** Format: int32 */
-            missingEstimateCount?: number;
-            /** Format: int32 */
-            missingActualCount?: number;
-            developmentEffectiveTotals?: components["schemas"]["StageEffortTotal"];
-            humanTotals?: components["schemas"]["StageEffortTotal"];
-            aiTotals?: components["schemas"]["StageEffortTotal"];
-        };
-        StageEffortResponse: {
-            itemKey?: string;
-            stages?: components["schemas"]["StageEffortStageResponse"][];
-            totals?: components["schemas"]["StageEffortTopTotals"];
-        };
-        ApiResponseStageEffortResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["StageEffortResponse"];
-            traceId?: string;
-        };
-        ApiResponseStageEffortRecordResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["StageEffortRecordResponse"];
-            traceId?: string;
         };
         ApiResponseListStageEffortRecordResponse: {
             /** Format: int32 */
             code?: number;
             message?: string;
             data?: components["schemas"]["StageEffortRecordResponse"][];
+            traceId?: string;
+        };
+        ApiResponseWorkItemResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["WorkItemResponse"];
             traceId?: string;
         };
         CommentCreateRequest: {
@@ -1525,6 +3507,33 @@ export interface components {
             /** Format: int32 */
             childPercent?: number;
         };
+        PrecheckRequest: {
+            stage?: string;
+            changeCategory?: string;
+            bugSafeConfirmed?: boolean;
+        };
+        ApiResponsePrecheckResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PrecheckResponse"];
+            traceId?: string;
+        };
+        TriggerRequest: {
+            stage?: string;
+            changeCategory?: string;
+            bugSafeConfirmed?: boolean;
+            idempotencyKey?: string;
+            skipPrerequisites?: boolean;
+            targetNode?: string;
+        };
+        ApiResponseAiJobResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["AiJobResponse"];
+            traceId?: string;
+        };
         BatchChanges: {
             /** Format: int64 */
             stateId?: number;
@@ -1588,6 +3597,128 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        ReleaseRunHeartbeatRequest: {
+            phase?: string;
+            /** Format: int32 */
+            progressPercent?: number;
+            message?: string;
+        };
+        ApiResponseReleaseRunHeartbeatResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ReleaseRunHeartbeatResponse"];
+            traceId?: string;
+        };
+        ReleaseRunHeartbeatResponse: {
+            /** Format: int64 */
+            runId?: number;
+            cancelRequested?: boolean;
+            /** Format: date-time */
+            leaseExpiresAt?: string;
+        };
+        ReleaseRunFailRequest: {
+            attemptKey?: string;
+            errorCode?: string;
+            errorMessage?: string;
+            logTail?: string;
+            retryable?: boolean;
+            result?: {
+                [key: string]: unknown;
+            };
+        };
+        ApiResponseReleaseRunFailResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ReleaseRunFailResponse"];
+            traceId?: string;
+        };
+        ReleaseRunFailResponse: {
+            /** Format: int64 */
+            runId?: number;
+            /** @enum {string} */
+            status?: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELED";
+            /** @enum {string} */
+            runType?: "RELEASE_PRECHECK" | "RELEASE_RESOLVE" | "RELEASE_BUILD_VERIFY" | "RELEASE_PUBLISH" | "RELEASE_ROLLBACK";
+            /** Format: int32 */
+            attempt?: number;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            idempotentReplay?: boolean;
+        };
+        ReleaseRunEventRequest: {
+            eventType?: string;
+            message?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Format: int32 */
+            seq?: number;
+        };
+        ReleaseRunCompleteRequest: {
+            attemptKey?: string;
+            summary?: string;
+            logTail?: string;
+            result?: {
+                [key: string]: unknown;
+            };
+        };
+        ApiResponseReleaseRunCompleteResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ReleaseRunCompleteResponse"];
+            traceId?: string;
+        };
+        ReleaseRunCompleteResponse: {
+            /** Format: int64 */
+            runId?: number;
+            /** @enum {string} */
+            status?: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELED";
+            /** @enum {string} */
+            runType?: "RELEASE_PRECHECK" | "RELEASE_RESOLVE" | "RELEASE_BUILD_VERIFY" | "RELEASE_PUBLISH" | "RELEASE_ROLLBACK";
+            /** Format: int64 */
+            jointIterationId?: number;
+            /** Format: int32 */
+            revision?: number;
+            nextState?: string;
+            idempotentReplay?: boolean;
+        };
+        ClaimReleaseRunRequest: {
+            supportedRunTypes?: ("RELEASE_PRECHECK" | "RELEASE_RESOLVE" | "RELEASE_BUILD_VERIFY" | "RELEASE_PUBLISH" | "RELEASE_ROLLBACK")[];
+            projectIds?: number[];
+        };
+        ApiResponseClaimReleaseRunResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ClaimReleaseRunResponse"];
+            traceId?: string;
+        };
+        ClaimReleaseRunResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            runType?: "RELEASE_PRECHECK" | "RELEASE_RESOLVE" | "RELEASE_BUILD_VERIFY" | "RELEASE_PUBLISH" | "RELEASE_ROLLBACK";
+            /** Format: int64 */
+            jointIterationId?: number;
+            jointIterationKey?: string;
+            /** Format: int64 */
+            revisionId?: number;
+            /** Format: int32 */
+            revision?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            /** Format: int32 */
+            attempt?: number;
+            /** Format: date-time */
+            leaseExpiresAt?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+        };
         ProjectCreateRequest: {
             key: string;
             name: string;
@@ -1626,6 +3757,108 @@ export interface components {
             itemCount?: number;
             /** Format: int32 */
             doneItemCount?: number;
+        };
+        CreateJointIterationRequest: {
+            title?: string;
+            description?: string;
+            /** Format: int64 */
+            iterationId?: number;
+            baseRef?: string;
+            workItemIds?: number[];
+            autoPrecheck?: boolean;
+            idempotencyKey?: string;
+        };
+        UnfreezeJointIterationRequest: {
+            reason?: string;
+        };
+        RollbackJointIterationRequest: {
+            reason?: string;
+            artifactOnly?: boolean;
+            confirmForwardFix?: boolean;
+        };
+        ResolveConflictsRequest: {
+            /** @enum {string} */
+            mode?: "AI" | "HUMAN";
+            /** Format: int64 */
+            memberWorkItemId?: number;
+            resolutionBranch?: string;
+            resolvedCommitSha?: string;
+            decisionSummary?: string;
+            /** @enum {string} */
+            suggestedRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            impactAnalysis?: {
+                [key: string]: unknown;
+            };
+            testResults?: {
+                [key: string]: unknown;
+            };
+        };
+        ApproveConflictResolutionRequest: {
+            approved?: boolean;
+            note?: string;
+        };
+        RebaseBaseRequest: {
+            targetBaseSha?: string;
+            reason?: string;
+        };
+        FreezeJointIterationRequest: {
+            /** Format: int32 */
+            revision?: number;
+            enqueueImmediately?: boolean;
+            note?: string;
+        };
+        CancelJointIterationRequest: {
+            reason?: string;
+        };
+        RegisterManualCandidateRequest: {
+            /** Format: int64 */
+            workItemId?: number;
+            itemKey?: string;
+            sourceBranch?: string;
+            sourceSha?: string;
+            changedFiles?: string[];
+            acceptanceTestCommands?: string[];
+            acceptanceTestsRef?: string;
+            requirementSpecRef?: string;
+        };
+        ApiResponseDeliveryCandidateResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["DeliveryCandidateResponse"];
+            traceId?: string;
+        };
+        DeliveryCandidateResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            /** Format: int64 */
+            workItemId?: number;
+            itemKey?: string;
+            itemTitle?: string;
+            itemType?: string;
+            /** @enum {string} */
+            producerType?: "AI" | "HUMAN";
+            producerRef?: string;
+            sourceBranch?: string;
+            sourceSha?: string;
+            changedFiles?: string[];
+            acceptanceTestCommands?: string[];
+            acceptanceTestsRef?: string;
+            requirementSpecRef?: string;
+            sourceUpdated?: boolean;
+            /** @enum {string} */
+            status?: "AVAILABLE" | "IN_RELEASE" | "RELEASED" | "ARCHIVED";
+            /** Format: int64 */
+            activeJointIterationId?: number;
+            /** Format: int64 */
+            registeredBy?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
         WorkItemCreateRequest: {
             type?: string;
@@ -1727,16 +3960,6 @@ export interface components {
             data?: components["schemas"]["MemberResponse"];
             traceId?: string;
         };
-        MemberResponse: {
-            /** Format: int64 */
-            userId?: number;
-            username?: string;
-            displayName?: string;
-            avatarUrl?: string;
-            role?: string;
-            /** Format: date-time */
-            joinedAt?: string;
-        };
         IterationCreateRequest: {
             name: string;
             goal?: string;
@@ -1771,6 +3994,51 @@ export interface components {
             itemTotal?: number;
             /** Format: int32 */
             itemDone?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        CreateBindingRequest: {
+            /** Format: int64 */
+            connectionId?: number;
+            domain: string;
+            bindingRole?: string;
+            externalRef: string;
+            externalId?: string;
+            config?: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+        };
+        ApiResponseBindingResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["BindingResponse"];
+            traceId?: string;
+        };
+        BindingResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            projectId?: number;
+            /** Format: int64 */
+            connectionId?: number;
+            connectionKey?: string;
+            connectionName?: string;
+            vendor?: string;
+            apiVersion?: string;
+            domain?: string;
+            bindingRole?: string;
+            externalRef?: string;
+            externalId?: string;
+            config?: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+            /** Format: int64 */
+            version?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -1811,6 +4079,119 @@ export interface components {
         MarkAllReadResponse: {
             /** Format: int32 */
             updated?: number;
+        };
+        ApiResponseWebhookAcceptedResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["WebhookAcceptedResponse"];
+            traceId?: string;
+        };
+        WebhookAcceptedResponse: {
+            accepted?: boolean;
+            duplicate?: boolean;
+            deliveryId?: string;
+        };
+        ApiResponsePluginReloadResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PluginReloadResponse"];
+            traceId?: string;
+        };
+        PluginReloadResponse: {
+            report?: components["schemas"]["ReloadReport"];
+        };
+        ReloadReport: {
+            loadedPlugins?: string[];
+            reloadedPlugins?: string[];
+            rejectedFiles?: string[];
+            drainedCleanly?: boolean;
+        };
+        CreateConnectionRequest: {
+            connectionKey: string;
+            /** @enum {string} */
+            scopeType?: "GLOBAL" | "PROJECT_RESTRICTED" | "PROJECT_OWNED";
+            ownerProjectKey?: string;
+            domain: string;
+            vendor: string;
+            apiVersion: string;
+            name: string;
+            baseUrl: string;
+            config?: {
+                [key: string]: unknown;
+            };
+            tlsCaCertPath?: string;
+            rateLimitConfig?: {
+                [key: string]: unknown;
+            };
+            webhookSecret?: string;
+            enabled?: boolean;
+            allowedProjectIds?: number[];
+        };
+        ApiResponseConnectionResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ConnectionResponse"];
+            traceId?: string;
+        };
+        ConnectionResponse: {
+            /** Format: int64 */
+            id?: number;
+            connectionKey?: string;
+            /** @enum {string} */
+            scopeType?: "GLOBAL" | "PROJECT_RESTRICTED" | "PROJECT_OWNED";
+            /** Format: int64 */
+            ownerProjectId?: number;
+            domain?: string;
+            vendor?: string;
+            apiVersion?: string;
+            name?: string;
+            baseUrl?: string;
+            config?: {
+                [key: string]: unknown;
+            };
+            tlsCaCertPath?: string;
+            rateLimitConfig?: {
+                [key: string]: unknown;
+            };
+            hasWebhookSecret?: boolean;
+            enabled?: boolean;
+            /** @enum {string} */
+            healthStatus?: "UNKNOWN" | "HEALTHY" | "DEGRADED" | "UNHEALTHY";
+            /** Format: date-time */
+            lastCheckedAt?: string;
+            lastError?: string;
+            /** Format: int64 */
+            version?: number;
+            allowedProjectIds?: number[];
+            hasCredential?: boolean;
+            credentialAuthType?: string;
+            credentialScopes?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ApiResponseConnectionCheckResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ConnectionCheckResponse"];
+            traceId?: string;
+        };
+        ConnectionCheckResponse: {
+            healthy?: boolean;
+            status?: string;
+            message?: string;
+            grantedScopes?: string[];
+            missingScopes?: string[];
+            detectedCapabilities?: ("REF_WRITE" | "CHANGE_REQUEST" | "COMMIT_TREE_SHA_QUERY" | "ATOMIC_HEAD_SHA_MERGE" | "MERGE_WHEN_CHECKS_PASS" | "COMMIT_STATUS" | "WEBHOOK_EVENT_INGRESS" | "RATE_LIMIT_HEADERS" | "PIPELINE_TRIGGER" | "PROGRESSIVE_LOG_STREAM" | "DOC_PAGE_READ" | "NOTIFICATION_SEND")[];
+            /** Format: int64 */
+            latencyMs?: number;
+            /** Format: date-time */
+            checkedAt?: string;
         };
         ApiResponseTokenResponse: {
             /** Format: int32 */
@@ -1869,6 +4250,478 @@ export interface components {
             revokedAt?: string;
             /** Format: date-time */
             createdAt?: string;
+        };
+        ExecutorFailRequest: {
+            errorCode?: string;
+            errorMessage?: string;
+            logTail?: string;
+            retryable?: boolean;
+            /** Format: int64 */
+            actualSeconds?: number;
+            baseEstimatedHours?: number;
+            bufferHours?: number;
+            attemptKey?: string;
+        };
+        ApiResponseExecutorFailResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorFailResponse"];
+            traceId?: string;
+        };
+        ExecutorFailResponse: {
+            /** Format: int64 */
+            jobId?: number;
+            status?: string;
+            stage?: string;
+            /** Format: int32 */
+            attempt?: number;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            idempotentReplay?: boolean;
+        };
+        ExecutorEventRequest: {
+            eventType?: string;
+            message?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+        };
+        ApiResponseExecutorEventResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorEventResponse"];
+            traceId?: string;
+        };
+        ExecutorEventResponse: {
+            /** Format: int64 */
+            jobId?: number;
+            /** Format: int32 */
+            seq?: number;
+            cancelRequested?: boolean;
+            /** Format: date-time */
+            leaseExpiresAt?: string;
+        };
+        ExecutorCompleteRequest: {
+            result?: {
+                [key: string]: unknown;
+            };
+            summary?: string;
+            logTail?: string;
+            /** Format: int64 */
+            actualSeconds?: number;
+            baseEstimatedHours?: number;
+            bufferHours?: number;
+            attemptKey?: string;
+        };
+        ApiResponseExecutorCompleteResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorCompleteResponse"];
+            traceId?: string;
+        };
+        ExecutorCompleteResponse: {
+            /** Format: int64 */
+            jobId?: number;
+            status?: string;
+            stage?: string;
+            /** Format: int64 */
+            nextJobId?: number;
+            waitingHuman?: boolean;
+            idempotentReplay?: boolean;
+        };
+        ExecutorHeartbeatRequest: {
+            capabilities?: {
+                [key: string]: unknown;
+            };
+            status?: string;
+            /** Format: int64 */
+            appliedConfigVersion?: number;
+            appliedConfig?: {
+                [key: string]: unknown;
+            };
+        };
+        ApiResponseExecutorHeartbeatResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorHeartbeatResponse"];
+            traceId?: string;
+        };
+        ExecutorDesiredConfig: {
+            /** Format: int32 */
+            maxConcurrency?: number;
+            scheduleWindow?: string;
+            scheduleTimezone?: string;
+            nightAutoAdvance?: boolean;
+            drainMode?: boolean;
+            withinScheduleWindow?: boolean;
+            runtimeConfig?: {
+                [key: string]: unknown;
+            };
+            allowReleaseRuns?: boolean;
+            allowMergeRuns?: boolean;
+        };
+        ExecutorHeartbeatResponse: {
+            /** Format: int64 */
+            nodeId?: number;
+            nodeName?: string;
+            status?: string;
+            /** Format: date-time */
+            heartbeatAt?: string;
+            cancelJobIds?: number[];
+            /** Format: int32 */
+            leaseSeconds?: number;
+            /** Format: int32 */
+            heartbeatIntervalSeconds?: number;
+            /** Format: date-time */
+            serverTime?: string;
+            /** Format: int64 */
+            configVersion?: number;
+            configEtag?: string;
+            desiredConfig?: components["schemas"]["ExecutorDesiredConfig"];
+        };
+        ExecutorEnrollRequest: {
+            code?: string;
+            nodeName?: string;
+            client?: string;
+            hostname?: string;
+            platform?: string;
+            version?: string;
+            capabilities?: {
+                [key: string]: unknown;
+            };
+        };
+        ApiResponseExecutorEnrollResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorEnrollResponse"];
+            traceId?: string;
+        };
+        ExecutorEnrollEndpoints: {
+            heartbeat?: string;
+            claim?: string;
+            events?: string;
+            complete?: string;
+            fail?: string;
+        };
+        ExecutorEnrollResponse: {
+            /** Format: int64 */
+            nodeId?: number;
+            nodeName?: string;
+            nodeToken?: string;
+            steadtrackBaseUrl?: string;
+            endpoints?: components["schemas"]["ExecutorEnrollEndpoints"];
+            /** Format: int32 */
+            heartbeatIntervalSeconds?: number;
+            /** Format: int32 */
+            leaseSeconds?: number;
+            envSnippet?: string;
+            daemonShUrl?: string;
+            daemonPs1Url?: string;
+        };
+        ApiResponseExecutorJobResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorJobResponse"];
+            traceId?: string;
+        };
+        ExecutorJobResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            /** Format: int64 */
+            itemId?: number;
+            itemKey?: string;
+            itemType?: string;
+            itemTitle?: string;
+            itemDescription?: string;
+            stage?: string;
+            /** Format: int32 */
+            attempt?: number;
+            status?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+            result?: {
+                [key: string]: unknown;
+            };
+            leaseOwner?: string;
+            /** Format: date-time */
+            leaseExpiresAt?: string;
+            /** Format: date-time */
+            heartbeatAt?: string;
+            cancelRequested?: boolean;
+            cancellationReason?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            targetNode?: string;
+        };
+        CreateMember: {
+            type?: string;
+            /** Format: int64 */
+            jobId?: number;
+            /** Format: int64 */
+            setId?: number;
+        };
+        CreateRequest: {
+            /** Format: int64 */
+            projectId?: number;
+            baseBranch?: string;
+            baseSha?: string;
+            members?: components["schemas"]["CreateMember"][];
+            /** Format: int64 */
+            sourceJobId?: number;
+            reason?: string;
+            autoIntegrate?: boolean;
+            autoResolve?: boolean;
+            idempotencyKey?: string;
+        };
+        AiMergeSetCapabilities: {
+            canManage?: boolean;
+            canContinue?: boolean;
+            canResolveAi?: boolean;
+            canResolveHuman?: boolean;
+            canVerify?: boolean;
+            canApproveRelease?: boolean;
+            canMerge?: boolean;
+            canCancel?: boolean;
+            canRetry?: boolean;
+            canDetect?: boolean;
+            allowedActions?: string[];
+            /** Format: int32 */
+            maxResolutionAttempts?: number;
+        };
+        AiMergeSetDetailResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            baseBranch?: string;
+            baseSha?: string;
+            branchName?: string;
+            setKey?: string;
+            headSha?: string;
+            status?: string;
+            /** Format: int64 */
+            parentSetId?: number;
+            parentSetKey?: string;
+            /** Format: int64 */
+            createdFromJobId?: number;
+            /** Format: int64 */
+            mrIid?: number;
+            mrUrl?: string;
+            approvalRequired?: boolean;
+            approvalGranted?: boolean;
+            autoMerge?: boolean;
+            approvalSha?: string;
+            /** Format: int64 */
+            approvedBy?: number;
+            /** Format: date-time */
+            approvedAt?: string;
+            approvalNote?: string;
+            testStatus?: string;
+            testHeadSha?: string;
+            /** Format: int32 */
+            conflictAttempts?: number;
+            /** Format: int64 */
+            supersededBySetId?: number;
+            supersededBySetKey?: string;
+            failureReason?: string;
+            /** Format: int64 */
+            createdBy?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: date-time */
+            mergedAt?: string;
+            members?: components["schemas"]["MemberResponse"][];
+            events?: components["schemas"]["EventResponse"][];
+            leafTaskItemIds?: number[];
+            baseMoved?: boolean;
+            capabilities?: components["schemas"]["AiMergeSetCapabilities"];
+        };
+        ApiResponseAiMergeSetDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["AiMergeSetDetailResponse"];
+            traceId?: string;
+        };
+        EventResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            setId?: number;
+            /** Format: int32 */
+            seq?: number;
+            eventType?: string;
+            /** Format: int64 */
+            memberId?: number;
+            message?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ResolveHumanRequest: {
+            note?: string;
+            resolutionCommitSha?: string;
+        };
+        ResolveAiRequest: {
+            /** Format: int64 */
+            memberId?: number;
+        };
+        ContinueRequest: {
+            mode?: string;
+            note?: string;
+            resolutionCommitSha?: string;
+        };
+        ApproveReleaseRequest: {
+            note?: string;
+        };
+        DetectCandidate: {
+            type?: string;
+            /** Format: int64 */
+            jobId?: number;
+            /** Format: int64 */
+            setId?: number;
+        };
+        DetectRequest: {
+            /** Format: int64 */
+            projectId?: number;
+            baseBranch?: string;
+            baseSha?: string;
+            candidates?: components["schemas"]["DetectCandidate"][];
+        };
+        ApiResponseMergeDetectResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["MergeDetectResponse"];
+            traceId?: string;
+        };
+        MergeDetectResponse: {
+            baseSha?: string;
+            hasConflicts?: boolean;
+            conflictGroups?: number[][];
+            overlaps?: components["schemas"]["Overlap"][];
+            method?: string;
+        };
+        Overlap: {
+            file?: string;
+            candidateIndexes?: number[];
+        };
+        TransferRequest: {
+            targetNode?: string;
+            reason?: string;
+            idempotencyKey?: string;
+        };
+        TakeoverRequest: {
+            reason?: string;
+        };
+        RetryRequest: {
+            feedback?: string;
+            idempotencyKey?: string;
+        };
+        LinkBugToJobsRequest: {
+            bugItemKey?: string;
+            linkJobIds?: number[];
+            takeoverLinked?: boolean;
+        };
+        ApiResponseCreateBugFromJobResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["CreateBugFromJobResponse"];
+            traceId?: string;
+        };
+        CreateBugFromJobResponse: {
+            bug?: components["schemas"]["LinkedBugSummary"];
+            linkedJobIds?: number[];
+            takenOverJobIds?: number[];
+            errorFingerprint?: string;
+            idempotentReplay?: boolean;
+        };
+        CreateBugFromJobRequest: {
+            title?: string;
+            description?: string;
+            severity?: string;
+            priority?: string;
+            linkJobIds?: number[];
+            takeoverLinked?: boolean;
+            idempotencyKey?: string;
+        };
+        CancelRequest: {
+            reason?: string;
+        };
+        AssignNodeRequest: {
+            targetNode?: string;
+            reason?: string;
+            idempotencyKey?: string;
+        };
+        ArchiveRequest: {
+            reason?: string;
+        };
+        ExecutorNodeCreateRequest: {
+            name?: string;
+            token?: string;
+            capabilities?: {
+                [key: string]: unknown;
+            };
+            /** Format: int32 */
+            maxConcurrency?: number;
+            scheduleWindow?: string;
+            scheduleTimezone?: string;
+            nightAutoAdvance?: boolean;
+            drainMode?: boolean;
+            runtimeConfig?: {
+                [key: string]: unknown;
+            };
+            allowReleaseRuns?: boolean;
+        };
+        ExecutorEnrollCodeCreateRequest: {
+            nodeName?: string;
+            /** Format: int32 */
+            ttlMinutes?: number;
+            /** Format: int32 */
+            maxUses?: number;
+        };
+        ApiResponseExecutorEnrollCodeCreatedResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorEnrollCodeCreatedResponse"];
+            traceId?: string;
+        };
+        ExecutorEnrollCodeCreatedResponse: {
+            /** Format: int64 */
+            id?: number;
+            code?: string;
+            codePrefix?: string;
+            defaultNodeName?: string;
+            status?: string;
+            /** Format: int32 */
+            maxUses?: number;
+            /** Format: int32 */
+            usedCount?: number;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            steadtrackBaseUrl?: string;
+            enrollUrl?: string;
+            guideUrl?: string;
+            promptText?: string;
         };
         StatsRebuildRequest: {
             projectKey?: string;
@@ -1971,6 +4824,16 @@ export interface components {
             /** Format: int32 */
             sort?: number;
         };
+        UpdateBindingRequest: {
+            /** Format: int64 */
+            connectionId?: number;
+            externalRef?: string;
+            externalId?: string;
+            config?: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+        };
         ProfileUpdateRequest: {
             displayName?: string;
             avatarUrl?: string;
@@ -1992,6 +4855,23 @@ export interface components {
             accessToken?: string;
             /** Format: int64 */
             expiresIn?: number;
+        };
+        UpdateConnectionRequest: {
+            /** @enum {string} */
+            scopeType?: "GLOBAL" | "PROJECT_RESTRICTED" | "PROJECT_OWNED";
+            ownerProjectKey?: string;
+            name?: string;
+            baseUrl?: string;
+            config?: {
+                [key: string]: unknown;
+            };
+            tlsCaCertPath?: string;
+            rateLimitConfig?: {
+                [key: string]: unknown;
+            };
+            webhookSecret?: string;
+            enabled?: boolean;
+            allowedProjectIds?: number[];
         };
         CommentUpdateRequest: {
             body?: string;
@@ -2024,6 +4904,112 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        ApiResponseStageEffortResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["StageEffortResponse"];
+            traceId?: string;
+        };
+        StageEffortResponse: {
+            itemKey?: string;
+            stages?: components["schemas"]["StageEffortStageResponse"][];
+            totals?: components["schemas"]["StageEffortTopTotals"];
+        };
+        StageEffortStageResponse: {
+            stage?: string;
+            label?: string;
+            rollupIncludes?: string[];
+            rolledInto?: string;
+            records?: components["schemas"]["StageEffortRecordResponse"][];
+            totals?: components["schemas"]["StageEffortTotal"];
+            effectiveTotals?: components["schemas"]["StageEffortTotal"];
+            humanTotals?: components["schemas"]["StageEffortTotal"];
+            aiTotals?: components["schemas"]["StageEffortTotal"];
+        };
+        StageEffortTopTotals: {
+            estimatedHours?: number;
+            actualHours?: number;
+            /** Format: int32 */
+            missingEstimateCount?: number;
+            /** Format: int32 */
+            missingActualCount?: number;
+            developmentEffectiveTotals?: components["schemas"]["StageEffortTotal"];
+            humanTotals?: components["schemas"]["StageEffortTotal"];
+            aiTotals?: components["schemas"]["StageEffortTotal"];
+        };
+        StageEffortTotal: {
+            estimatedHours?: number;
+            actualHours?: number;
+            /** Format: int32 */
+            missingEstimateCount?: number;
+            /** Format: int32 */
+            missingActualCount?: number;
+        };
+        ApiResponseWorkItemReleaseSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["WorkItemReleaseSummaryResponse"];
+            traceId?: string;
+        };
+        WorkItemReleaseSummaryResponse: {
+            /** Format: int64 */
+            workItemId?: number;
+            itemKey?: string;
+            candidate?: components["schemas"]["DeliveryCandidateResponse"];
+            /** Format: int64 */
+            activeJointIterationId?: number;
+            activeJointIterationKey?: string;
+            activeJointIterationTitle?: string;
+            /** @enum {string} */
+            activeStatus?: "DRAFT" | "ACTIVE" | "FROZEN" | "QUEUED" | "PUBLISHING" | "PUBLISHED" | "ROLLED_BACK" | "CANCELED";
+            /** Format: int32 */
+            currentRevision?: number;
+            /** @enum {string} */
+            currentRevisionStatus?: "CREATED" | "PRECHECKING" | "CONFLICT" | "RESOLVING" | "BUILDING" | "VALIDATING" | "VALIDATION_FAILED" | "READY" | "FROZEN" | "PUBLISHED" | "SUPERSEDED";
+            /** @enum {string} */
+            memberStatus?: "PENDING" | "PRECHECK_OK" | "CONFLICT" | "RESOLVING" | "RESOLVED" | "INVALIDATED" | "SOURCE_UPDATED";
+            latestReleaseTag?: string;
+            latestReleaseCommitSha?: string;
+            /** Format: date-time */
+            latestPublishedAt?: string;
+        };
+        ApiResponseLinkedAiJobsResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["LinkedAiJobsResponse"];
+            traceId?: string;
+        };
+        LinkedAiJobsResponse: {
+            bugItemKey?: string;
+            bugStateName?: string;
+            bugStateCategory?: string;
+            bugCompleted?: boolean;
+            canManageAi?: boolean;
+            /** Format: int32 */
+            retryableCount?: number;
+            jobs?: components["schemas"]["AiJobResponse"][];
+        };
+        ApiResponseListExternalLinkResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExternalLinkResponse"][];
+            traceId?: string;
+        };
+        ExternalLinkResponse: {
+            /** Format: int64 */
+            id?: number;
+            system?: string;
+            linkType?: string;
+            externalId?: string;
+            title?: string;
+            url?: string;
+            source?: string;
+            resolveStatus?: string;
+        };
         ApiResponsePageResultWorkItemEventResponse: {
             /** Format: int32 */
             code?: number;
@@ -2052,24 +5038,6 @@ export interface components {
             /** Format: date-time */
             at?: string;
         };
-        ApiResponseListExternalLinkResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["ExternalLinkResponse"][];
-            traceId?: string;
-        };
-        ExternalLinkResponse: {
-            /** Format: int64 */
-            id?: number;
-            system?: string;
-            linkType?: string;
-            externalId?: string;
-            title?: string;
-            url?: string;
-            source?: string;
-            resolveStatus?: string;
-        };
         ApiResponsePageResultCommentResponse: {
             /** Format: int32 */
             code?: number;
@@ -2079,6 +5047,22 @@ export interface components {
         };
         PageResultCommentResponse: {
             list?: components["schemas"]["CommentResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResultAiJobResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PageResultAiJobResponse"];
+            traceId?: string;
+        };
+        PageResultAiJobResponse: {
+            list?: components["schemas"]["AiJobResponse"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
@@ -2121,6 +5105,71 @@ export interface components {
             dependencies?: {
                 [key: string]: components["schemas"]["DependencyStatus"];
             };
+        };
+        ApiResponseWorklogStatsResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["WorklogStatsResponse"];
+            traceId?: string;
+        };
+        WorklogMonthStats: {
+            month?: string;
+            hours?: number;
+            /** Format: int64 */
+            worklogCount?: number;
+            /** Format: int64 */
+            itemCount?: number;
+            /** Format: int64 */
+            userCount?: number;
+        };
+        WorklogProjectStats: {
+            projectKey?: string;
+            projectName?: string;
+            hours?: number;
+            /** Format: int64 */
+            worklogCount?: number;
+            /** Format: int64 */
+            itemCount?: number;
+            /** Format: int64 */
+            userCount?: number;
+            share?: number;
+        };
+        WorklogStatsResponse: {
+            projectKey?: string;
+            /** Format: int32 */
+            year?: number;
+            /** Format: int32 */
+            calcVersion?: number;
+            totals?: components["schemas"]["WorklogTotals"];
+            months?: components["schemas"]["WorklogMonthStats"][];
+            byUser?: components["schemas"]["WorklogUserStats"][];
+            byProject?: components["schemas"]["WorklogProjectStats"][];
+        };
+        WorklogTotals: {
+            totalHours?: number;
+            /** Format: int64 */
+            worklogCount?: number;
+            /** Format: int64 */
+            itemCount?: number;
+            /** Format: int64 */
+            userCount?: number;
+            /** Format: int64 */
+            estimatedItemCount?: number;
+            estimateHours?: number;
+            estimateVarianceHours?: number;
+            estimateVarianceRate?: number;
+        };
+        WorklogUserStats: {
+            /** Format: int64 */
+            userId?: number;
+            userName?: string;
+            hours?: number;
+            /** Format: int64 */
+            worklogCount?: number;
+            /** Format: int64 */
+            itemCount?: number;
+            share?: number;
         };
         ApiResponseOverdueStatsResponse: {
             /** Format: int32 */
@@ -2278,71 +5327,6 @@ export interface components {
                 [key: string]: number;
             };
         };
-        ApiResponseWorklogStatsResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["WorklogStatsResponse"];
-            traceId?: string;
-        };
-        WorklogStatsResponse: {
-            projectKey?: string;
-            /** Format: int32 */
-            year?: number;
-            /** Format: int32 */
-            calcVersion?: number;
-            totals?: components["schemas"]["WorklogTotals"];
-            months?: components["schemas"]["WorklogMonthStats"][];
-            byUser?: components["schemas"]["WorklogUserStats"][];
-            byProject?: components["schemas"]["WorklogProjectStats"][];
-        };
-        WorklogTotals: {
-            totalHours?: number;
-            /** Format: int64 */
-            worklogCount?: number;
-            /** Format: int64 */
-            itemCount?: number;
-            /** Format: int64 */
-            userCount?: number;
-            /** Format: int64 */
-            estimatedItemCount?: number;
-            estimateHours?: number;
-            estimateVarianceHours?: number;
-            estimateVarianceRate?: number;
-        };
-        WorklogMonthStats: {
-            month?: string;
-            hours?: number;
-            /** Format: int64 */
-            worklogCount?: number;
-            /** Format: int64 */
-            itemCount?: number;
-            /** Format: int64 */
-            userCount?: number;
-        };
-        WorklogUserStats: {
-            /** Format: int64 */
-            userId?: number;
-            userName?: string;
-            hours?: number;
-            /** Format: int64 */
-            worklogCount?: number;
-            /** Format: int64 */
-            itemCount?: number;
-            share?: number;
-        };
-        WorklogProjectStats: {
-            projectKey?: string;
-            projectName?: string;
-            hours?: number;
-            /** Format: int64 */
-            worklogCount?: number;
-            /** Format: int64 */
-            itemCount?: number;
-            /** Format: int64 */
-            userCount?: number;
-            share?: number;
-        };
         ApiResponseSearchResponse: {
             /** Format: int32 */
             code?: number;
@@ -2374,6 +5358,113 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponsePageResultJointIterationSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PageResultJointIterationSummaryResponse"];
+            traceId?: string;
+        };
+        JointIterationSummaryResponse: {
+            /** Format: int64 */
+            id?: number;
+            jointIterationKey?: string;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            /** Format: int64 */
+            iterationId?: number;
+            iterationName?: string;
+            title?: string;
+            baseRef?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "FROZEN" | "QUEUED" | "PUBLISHING" | "PUBLISHED" | "ROLLED_BACK" | "CANCELED";
+            /** Format: int32 */
+            currentRevision?: number;
+            /** Format: int32 */
+            frozenRevision?: number;
+            /** Format: int32 */
+            queuePosition?: number;
+            /** Format: date-time */
+            enqueuedAt?: string;
+            /** @enum {string} */
+            currentRevisionStatus?: "CREATED" | "PRECHECKING" | "CONFLICT" | "RESOLVING" | "BUILDING" | "VALIDATING" | "VALIDATION_FAILED" | "READY" | "FROZEN" | "PUBLISHED" | "SUPERSEDED";
+            /** @enum {string} */
+            riskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            /** Format: int32 */
+            memberCount?: number;
+            /** Format: int32 */
+            unresolvedConflictCount?: number;
+            baseDrifted?: boolean;
+            latestRemoteBaseSha?: string;
+            /** Format: int64 */
+            releaseSnapshotId?: number;
+            releaseTag?: string;
+            releaseArtifactRef?: string;
+            /** Format: int64 */
+            createdBy?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            rolledBackAt?: string;
+        };
+        PageResultJointIterationSummaryResponse: {
+            list?: components["schemas"]["JointIterationSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePublishQueueResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PublishQueueResponse"];
+            traceId?: string;
+        };
+        PublishQueueEntry: {
+            /** Format: int64 */
+            jointIterationId?: number;
+            jointIterationKey?: string;
+            title?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "FROZEN" | "QUEUED" | "PUBLISHING" | "PUBLISHED" | "ROLLED_BACK" | "CANCELED";
+            /** Format: int32 */
+            currentRevision?: number;
+            /** Format: int32 */
+            frozenRevision?: number;
+            /** Format: int32 */
+            queuePosition?: number;
+            /** @enum {string} */
+            riskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            baseDrifted?: boolean;
+            /** @enum {string} */
+            currentRevisionStatus?: "CREATED" | "PRECHECKING" | "CONFLICT" | "RESOLVING" | "BUILDING" | "VALIDATING" | "VALIDATION_FAILED" | "READY" | "FROZEN" | "PUBLISHED" | "SUPERSEDED";
+            /** Format: date-time */
+            enqueuedAt?: string;
+        };
+        PublishQueueResponse: {
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            baseRef?: string;
+            latestBaseSha?: string;
+            publishing?: components["schemas"]["PublishQueueEntry"];
+            queued?: components["schemas"]["PublishQueueEntry"][];
+        };
+        ApiResponseListDeliveryCandidateResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["DeliveryCandidateResponse"][];
+            traceId?: string;
         };
         ApiResponsePageResultWorkItemResponse: {
             /** Format: int32 */
@@ -2476,6 +5567,20 @@ export interface components {
             displayName?: string;
             avatarUrl?: string;
         };
+        ApiResponseListCicdPolicyResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["CicdPolicyResponse"][];
+            traceId?: string;
+        };
+        ApiResponseListBindingResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["BindingResponse"][];
+            traceId?: string;
+        };
         ApiResponseBoardResponse: {
             /** Format: int32 */
             code?: number;
@@ -2577,6 +5682,39 @@ export interface components {
             /** Format: int32 */
             dueToday?: number;
         };
+        ApiResponseListPluginRuntimeStatus: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PluginRuntimeStatus"][];
+            traceId?: string;
+        };
+        PluginRuntimeStatus: {
+            pluginId?: string;
+            version?: string;
+            sha256?: string;
+            /** Format: date-time */
+            loadedAt?: string;
+            providers?: components["schemas"]["ProviderStatus"][];
+        };
+        ProviderStatus: {
+            /** @enum {string} */
+            domain?: "SCM" | "CICD" | "KNOWLEDGE_DOC" | "NOTIFICATION";
+            vendor?: string;
+            apiVersion?: string;
+            displayName?: string;
+            capabilities?: ("REF_WRITE" | "CHANGE_REQUEST" | "COMMIT_TREE_SHA_QUERY" | "ATOMIC_HEAD_SHA_MERGE" | "MERGE_WHEN_CHECKS_PASS" | "COMMIT_STATUS" | "WEBHOOK_EVENT_INGRESS" | "RATE_LIMIT_HEADERS" | "PIPELINE_TRIGGER" | "PROGRESSIVE_LOG_STREAM" | "DOC_PAGE_READ" | "NOTIFICATION_SEND")[];
+            /** Format: int32 */
+            inFlightCalls?: number;
+            draining?: boolean;
+        };
+        ApiResponseListConnectionResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ConnectionResponse"][];
+            traceId?: string;
+        };
         ApiResponseListApiTokenResponse: {
             /** Format: int32 */
             code?: number;
@@ -2595,317 +5733,223 @@ export interface components {
             code?: string;
             label?: string;
         };
-        ApiResponseObject: {
+        ApiResponseExecutorEnrollGuideResponse: {
             /** Format: int32 */
             code?: number;
             message?: string;
-            data?: unknown;
+            data?: components["schemas"]["ExecutorEnrollGuideResponse"];
             traceId?: string;
         };
-        PrecheckRules: {
-            allowedTypes?: string[];
-            estimateThresholdHours?: number;
-            /** Format: int32 */
-            childThreshold?: number;
-            highRiskKeywords?: string[];
-            allowedChangeCategories?: string[];
-            repositoryUrl?: string;
-            gitlabProjectId?: string;
-            previewUrlTemplate?: string;
-        };
-        ProjectConfigUpdateRequest: {
-            enabled?: boolean;
-            stages?: string[];
-            autoAdvance?: boolean;
-            releaseRequireApproval?: boolean;
-            /** Format: int32 */
-            maxConcurrency?: number;
-            /** Format: int32 */
-            stageTimeoutSeconds?: number;
-            /** Format: int32 */
-            maxRetries?: number;
-            precheckRules?: components["schemas"]["PrecheckRules"];
-        };
-        ApiResponseProjectConfigResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["ProjectConfigResponse"];
-            traceId?: string;
-        };
-        ProjectConfigResponse: {
-            /** Format: int64 */
-            projectId?: number;
-            projectKey?: string;
-            projectName?: string;
-            featureEnabled?: boolean;
-            enabled?: boolean;
-            stages?: string[];
-            autoAdvance?: boolean;
-            releaseRequireApproval?: boolean;
-            /** Format: int32 */
-            maxConcurrency?: number;
-            /** Format: int32 */
-            stageTimeoutSeconds?: number;
-            /** Format: int32 */
-            maxRetries?: number;
-            precheckRules?: components["schemas"]["PrecheckRules"];
-            /** Format: int64 */
-            version?: number;
-            /** Format: int64 */
-            updatedBy?: number;
-            updatedByName?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            executorNodes?: components["schemas"]["ExecutorNodeResponse"][];
-            recentChanges?: components["schemas"]["AiJobEventResponse"][];
-        };
-        ExecutorNodeResponse: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            status?: string;
-            online?: boolean;
-            /** Format: date-time */
-            lastHeartbeatAt?: string;
-            /** Format: int32 */
-            activeJobs?: number;
-            capabilities?: {
+        ExecutorEnrollGuideResponse: {
+            mode?: string;
+            description?: string;
+            supportedClients?: string[];
+            enrollEndpoint?: string;
+            guideEndpoint?: string;
+            daemonShEndpoint?: string;
+            daemonPs1Endpoint?: string;
+            executorEndpoints?: components["schemas"]["ExecutorEnrollEndpoints"];
+            requestSchema?: {
                 [key: string]: unknown;
             };
+            steps?: string[];
         };
-        AiJobEventResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            jobId?: number;
-            /** Format: int64 */
-            projectId?: number;
-            /** Format: int32 */
-            seq?: number;
-            eventType?: string;
-            message?: string;
-            data?: {
-                [key: string]: unknown;
-            };
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        ItemConfigUpdateRequest: {
-            enabled?: boolean;
-            stages?: {
-                [key: string]: string;
-            };
-            reason?: string;
-        };
-        ApiResponseItemAiConfigResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["ItemAiConfigResponse"];
-            traceId?: string;
-        };
-        ItemAiConfigResponse: {
-            featureEnabled?: boolean;
-            /** Format: int64 */
-            projectId?: number;
-            projectKey?: string;
-            projectName?: string;
-            /** Format: int64 */
-            itemId?: number;
-            itemKey?: string;
-            itemType?: string;
-            canManage?: boolean;
-            /** Format: int64 */
-            version?: number;
-            /** Format: int64 */
-            projectVersion?: number;
-            effective?: components["schemas"]["EffectiveConfigResponse"];
-            projectConfig?: components["schemas"]["ProjectConfigResponse"];
-            itemOverride?: components["schemas"]["ItemOverrideResponse"];
-            latestPrecheck?: components["schemas"]["PrecheckResponse"];
-            latestByStage?: {
-                [key: string]: components["schemas"]["AiJobResponse"];
-            };
-            activeJob?: components["schemas"]["AiJobResponse"];
-            recentConfigChanges?: components["schemas"]["AiJobEventResponse"][];
-        };
-        ItemOverrideResponse: {
-            /** Format: int64 */
-            itemId?: number;
-            /** Format: int64 */
-            projectId?: number;
-            enabled?: boolean;
-            stages?: {
-                [key: string]: string;
-            };
-            reason?: string;
-            hasOverride?: boolean;
-            /** Format: int64 */
-            version?: number;
-            /** Format: int64 */
-            updatedBy?: number;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        EffectiveConfigResponse: {
-            /** Format: int64 */
-            projectId?: number;
-            enabled?: boolean;
-            projectEnabled?: boolean;
-            itemEnabledOverride?: boolean;
-            itemOverridden?: boolean;
-            stages?: string[];
-            source?: string;
-            itemStageOverrides?: {
-                [key: string]: string;
-            };
-            autoAdvance?: boolean;
-            releaseRequireApproval?: boolean;
-            /** Format: int32 */
-            maxConcurrency?: number;
-            /** Format: int32 */
-            stageTimeoutSeconds?: number;
-            /** Format: int32 */
-            maxRetries?: number;
-            precheckRules?: components["schemas"]["PrecheckRules"];
-        };
-        PrecheckRequest: {
-            stage?: string;
-            changeCategory?: string;
-            bugSafeConfirmed?: boolean;
-        };
-        ApiResponsePrecheckResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["PrecheckResponse"];
-            traceId?: string;
-        };
-        PrecheckResponse: {
-            /** Format: int64 */
-            id?: number;
-            result?: string;
-            checks?: components["schemas"]["PrecheckCheck"][];
-            ruleVersion?: string;
-            inputSnapshot?: {
-                [key: string]: unknown;
-            };
-            stage?: string;
-            changeCategory?: string;
-            bugSafeConfirmed?: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-            stale?: boolean;
-        };
-        PrecheckCheck: {
-            ruleKey?: string;
-            status?: string;
-            message?: string;
-            evidence?: {
-                [key: string]: unknown;
-            };
-        };
-        TriggerRequest: {
-            stage?: string;
-            changeCategory?: string;
-            bugSafeConfirmed?: boolean;
-            idempotencyKey?: string;
-            skipPrerequisites?: boolean;
-        };
-        RetryRequest: {
-            feedback?: string;
-            idempotencyKey?: string;
-        };
-        CancelRequest: {
-            reason?: string;
-        };
-        TakeoverRequest: {
-            reason?: string;
-        };
-        ApproveReleaseRequest: {
-            note?: string;
-        };
-        ApiResponseAiJobResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["AiJobResponse"];
-            traceId?: string;
-        };
-        AiJobResponse: {
+        AiMergeSetResponse: {
             /** Format: int64 */
             id?: number;
             /** Format: int64 */
             projectId?: number;
             projectKey?: string;
-            /** Format: int64 */
-            itemId?: number;
-            itemKey?: string;
-            stage?: string;
-            stageLabel?: string;
+            baseBranch?: string;
+            baseSha?: string;
+            branchName?: string;
+            setKey?: string;
+            headSha?: string;
             status?: string;
-            /** Format: int32 */
-            attempt?: number;
-            /** Format: int32 */
-            retryCount?: number;
-            idempotencyKey?: string;
-            payload?: {
-                [key: string]: unknown;
-            };
-            result?: {
-                [key: string]: unknown;
-            };
-            errorCode?: string;
-            errorMessage?: string;
-            leaseOwner?: string;
-            /** Format: date-time */
-            leaseExpiresAt?: string;
-            /** Format: date-time */
-            heartbeatAt?: string;
-            /** Format: date-time */
-            nextAttemptAt?: string;
-            cancelRequested?: boolean;
-            cancellationReason?: string;
-            /** Format: date-time */
-            startedAt?: string;
-            /** Format: date-time */
-            finishedAt?: string;
             /** Format: int64 */
-            elapsedSeconds?: number;
+            parentSetId?: number;
+            parentSetKey?: string;
+            /** Format: int64 */
+            createdFromJobId?: number;
+            /** Format: int64 */
+            mrIid?: number;
+            mrUrl?: string;
+            approvalRequired?: boolean;
+            approvalGranted?: boolean;
+            autoMerge?: boolean;
+            approvalSha?: string;
+            /** Format: int64 */
+            approvedBy?: number;
+            /** Format: date-time */
+            approvedAt?: string;
+            approvalNote?: string;
+            testStatus?: string;
+            testHeadSha?: string;
+            /** Format: int32 */
+            conflictAttempts?: number;
+            /** Format: int64 */
+            supersededBySetId?: number;
+            supersededBySetKey?: string;
+            failureReason?: string;
             /** Format: int64 */
             createdBy?: number;
-            createdByName?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            active?: boolean;
-            canCancel?: boolean;
-            canRetry?: boolean;
-            canTakeover?: boolean;
-            canApproveRelease?: boolean;
-            waitingHuman?: boolean;
-            eventSummary?: string;
-            /** Format: int32 */
-            eventCount?: number;
-            events?: components["schemas"]["AiJobEventResponse"][];
+            /** Format: date-time */
+            mergedAt?: string;
+            members?: components["schemas"]["MemberResponse"][];
+            capabilities?: components["schemas"]["AiMergeSetCapabilities"];
         };
-        ApiResponsePageResultAiJobResponse: {
+        ApiResponsePageResultAiMergeSetResponse: {
             /** Format: int32 */
             code?: number;
             message?: string;
-            data?: components["schemas"]["PageResultAiJobResponse"];
+            data?: components["schemas"]["PageResultAiMergeSetResponse"];
             traceId?: string;
         };
-        PageResultAiJobResponse: {
-            list?: components["schemas"]["AiJobResponse"][];
+        PageResultAiMergeSetResponse: {
+            list?: components["schemas"]["AiMergeSetResponse"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponseSimilarErrorsResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["SimilarErrorsResponse"];
+            traceId?: string;
+        };
+        SimilarErrorJobItem: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            projectName?: string;
+            /** Format: int64 */
+            itemId?: number;
+            itemKey?: string;
+            itemTitle?: string;
+            itemType?: string;
+            stage?: string;
+            stageLabel?: string;
+            status?: string;
+            errorCode?: string;
+            errorSummary?: string;
+            leaseOwner?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            current?: boolean;
+            defaultSelected?: boolean;
+            hasOpenLinkedBug?: boolean;
+            linkedBugs?: components["schemas"]["LinkedBugSummary"][];
+        };
+        SimilarErrorsResponse: {
+            /** Format: int64 */
+            jobId?: number;
+            /** Format: int64 */
+            projectId?: number;
+            projectKey?: string;
+            projectName?: string;
+            stage?: string;
+            stageLabel?: string;
+            errorCode?: string;
+            errorFingerprint?: string;
+            normalizedSummary?: string;
+            suggestedTitle?: string;
+            suggestedDescription?: string;
+            suggestedSeverity?: string;
+            suggestedPriority?: string;
+            canCreateBug?: boolean;
+            canTakeover?: boolean;
+            hasOpenLinkedBug?: boolean;
+            openLinkedBugs?: components["schemas"]["LinkedBugSummary"][];
+            similarJobs?: components["schemas"]["SimilarErrorJobItem"][];
+        };
+        AiJobPoolSummaryResponse: {
+            /** Format: int64 */
+            pending?: number;
+            /** Format: int64 */
+            processing?: number;
+            /** Format: int64 */
+            completed?: number;
+            /** Format: int64 */
+            exception?: number;
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            active?: number;
+            /** Format: int64 */
+            waitingApproval?: number;
+        };
+        ApiResponseAiJobPoolSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["AiJobPoolSummaryResponse"];
+            traceId?: string;
+        };
+        ApiResponseListExecutorEnrollCodeResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorEnrollCodeResponse"][];
+            traceId?: string;
+        };
+        ExecutorEnrollCodeResponse: {
+            /** Format: int64 */
+            id?: number;
+            codePrefix?: string;
+            defaultNodeName?: string;
+            status?: string;
+            /** Format: int32 */
+            maxUses?: number;
+            /** Format: int32 */
+            usedCount?: number;
+            /** Format: int64 */
+            usedByNodeId?: number;
+            usedByNodeName?: string;
+            /** Format: date-time */
+            usedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: int64 */
+            createdBy?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponsePluginUnloadResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PluginUnloadResponse"];
+            traceId?: string;
+        };
+        PluginUnloadResponse: {
+            pluginId?: string;
+            drainedCleanly?: boolean;
+        };
+        ApiResponseExecutorEnrollCodeResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorEnrollCodeResponse"];
+            traceId?: string;
+        };
+        ApiResponseObject: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: unknown;
+            traceId?: string;
         };
     };
     responses: never;
@@ -2916,6 +5960,375 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    updateHuman: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                itemKey: string;
+                stage: string;
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StageHumanUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseStageEffortRecordResponse"];
+                };
+            };
+        };
+    };
+    removeHuman: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+                stage: string;
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getItemConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseItemAiConfigResponse"];
+                };
+            };
+        };
+    };
+    updateItemConfig: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ItemConfigUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseItemAiConfigResponse"];
+                };
+            };
+        };
+    };
+    updateMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    getPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectReleasePolicyResponse"];
+                };
+            };
+        };
+    };
+    updatePolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectReleasePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectReleasePolicyResponse"];
+                };
+            };
+        };
+    };
+    getWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectWorkspaceResponse"];
+                };
+            };
+        };
+    };
+    updateWorkspace: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProjectWorkspaceUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectWorkspaceResponse"];
+                };
+            };
+        };
+    };
+    listCicdPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListCicdPolicyResponse"];
+                };
+            };
+        };
+    };
+    upsertCicdPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertCicdPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCicdPolicyResponse"];
+                };
+            };
+        };
+    };
+    getProjectConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectConfigResponse"];
+                };
+            };
+        };
+    };
+    updateProjectConfig: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProjectConfigUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectConfigResponse"];
+                };
+            };
+        };
+    };
     get: {
         parameters: {
             query?: never;
@@ -2956,6 +6369,174 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePreferenceResponse"];
+                };
+            };
+        };
+    };
+    upsertCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    getGlobalConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGlobalConfigResponse"];
+                };
+            };
+        };
+    };
+    updateGlobalConfig: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GlobalConfigUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGlobalConfigResponse"];
+                };
+            };
+        };
+    };
+    updateExecutorNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorNodeUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorNodeResponse"];
+                };
+            };
+        };
+    };
+    deleteExecutorNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorNodeResponse"];
+                };
+            };
+        };
+    };
+    updateNodeManualOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NodeManualOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorNodeResponse"];
+                };
+            };
+        };
+    };
+    clearNodeManualOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorNodeResponse"];
                 };
             };
         };
@@ -3032,6 +6613,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVerificationResultResponse"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StageAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListStageEffortRecordResponse"];
                 };
             };
         };
@@ -3157,6 +6765,85 @@ export interface operations {
             };
         };
     };
+    precheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PrecheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePrecheckResponse"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultAiJobResponse"];
+                };
+            };
+        };
+    };
+    trigger: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TriggerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
     batch: {
         parameters: {
             query?: never;
@@ -3181,7 +6868,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: {
                 keyword?: string;
@@ -3230,7 +6917,145 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    heartbeat: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRunHeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReleaseRunHeartbeatResponse"];
+                };
+            };
+        };
+    };
+    fail: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRunFailRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReleaseRunFailResponse"];
+                };
+            };
+        };
+    };
+    events: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRunEventRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReleaseRunHeartbeatResponse"];
+                };
+            };
+        };
+    };
+    complete: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRunCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReleaseRunCompleteResponse"];
+                };
+            };
+        };
+    };
+    claim: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ClaimReleaseRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseClaimReleaseRunResponse"];
+                };
+            };
+        };
+    };
+    list_4: {
         parameters: {
             query?: {
                 status?: string;
@@ -3281,7 +7106,334 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    listJointIterations: {
+        parameters: {
+            query?: {
+                status?: string;
+                baseRef?: string;
+                iterationId?: number;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultJointIterationSummaryResponse"];
+                };
+            };
+        };
+    };
+    createJointIteration: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateJointIterationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    unfreeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UnfreezeJointIterationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    rollback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RollbackJointIterationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    resolveConflicts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveConflictsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    approveResolution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+                resId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveConflictResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    rebaseBase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RebaseBaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    triggerPrecheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PrecheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    freeze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FreezeJointIterationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelJointIterationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    listCandidates: {
+        parameters: {
+            query?: {
+                status?: string;
+                producerType?: string;
+                iterationId?: number;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListDeliveryCandidateResponse"];
+                };
+            };
+        };
+    };
+    registerManualCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterManualCandidateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDeliveryCandidateResponse"];
+                };
+            };
+        };
+    };
+    list_5: {
         parameters: {
             query?: {
                 type?: string[];
@@ -3349,7 +7501,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -3397,7 +7549,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -3445,7 +7597,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -3493,7 +7645,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -3537,6 +7689,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseIterationResponse"];
+                };
+            };
+        };
+    };
+    listBindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListBindingResponse"];
+                };
+            };
+        };
+    };
+    createBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBindingResponse"];
                 };
             };
         };
@@ -3605,6 +7805,119 @@ export interface operations {
             };
         };
     };
+    receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendor: string;
+                connectionKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWebhookAcceptedResponse"];
+                };
+            };
+        };
+    };
+    reloadPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginReloadResponse"];
+                };
+            };
+        };
+    };
+    list_10: {
+        parameters: {
+            query?: {
+                domain?: string;
+                vendor?: string;
+                projectKey?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListConnectionResponse"];
+                };
+            };
+        };
+    };
+    create_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseConnectionResponse"];
+                };
+            };
+        };
+    };
+    checkConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseConnectionCheckResponse"];
+                };
+            };
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -3667,7 +7980,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -3687,7 +8000,7 @@ export interface operations {
             };
         };
     };
-    create_8: {
+    create_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -3707,6 +8020,804 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseApiTokenCreatedResponse"];
+                };
+            };
+        };
+    };
+    fail_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorFailRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorFailResponse"];
+                };
+            };
+        };
+    };
+    events_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorEventRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorEventResponse"];
+                };
+            };
+        };
+    };
+    complete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorCompleteResponse"];
+                };
+            };
+        };
+    };
+    heartbeat_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorHeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorHeartbeatResponse"];
+                };
+            };
+        };
+    };
+    enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorEnrollRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorEnrollResponse"];
+                };
+            };
+        };
+    };
+    claim_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorJobResponse"];
+                };
+            };
+        };
+    };
+    list_12: {
+        parameters: {
+            query?: {
+                projectId?: number;
+                baseBranch?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultAiMergeSetResponse"];
+                };
+            };
+        };
+    };
+    create_10: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    resolveHuman: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResolveHumanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    resolveAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResolveAiRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    continueSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContinueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    cancel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    approveRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    detect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DetectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMergeDetectResponse"];
+                };
+            };
+        };
+    };
+    transfer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    takeover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TakeoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    retry_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    retryBranch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    linkBug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBugToJobsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCreateBugFromJobResponse"];
+                };
+            };
+        };
+    };
+    createBug: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBugFromJobRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCreateBugFromJobResponse"];
+                };
+            };
+        };
+    };
+    cancel_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    assignNode: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AssignNodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    unassignNode: {
+        parameters: {
+            query?: {
+                reason?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    archive_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ArchiveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    unarchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    approveRelease_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    createExecutorNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorNodeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorNodeResponse"];
+                };
+            };
+        };
+    };
+    listExecutorEnrollCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListExecutorEnrollCodeResponse"];
+                };
+            };
+        };
+    };
+    createExecutorEnrollCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExecutorEnrollCodeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorEnrollCodeCreatedResponse"];
                 };
             };
         };
@@ -4119,6 +9230,58 @@ export interface operations {
             };
         };
     };
+    deleteBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    updateBinding: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBindingResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -4187,7 +9350,79 @@ export interface operations {
             };
         };
     };
+    get_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseConnectionResponse"];
+                };
+            };
+        };
+    };
     delete_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    update_8: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseConnectionResponse"];
+                };
+            };
+        };
+    };
+    delete_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -4207,7 +9442,7 @@ export interface operations {
             };
         };
     };
-    update_8: {
+    update_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -4233,7 +9468,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_13: {
         parameters: {
             query?: {
                 page?: number;
@@ -4258,12 +9493,9 @@ export interface operations {
             };
         };
     };
-    events: {
+    get_4: {
         parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 itemKey: string;
@@ -4278,7 +9510,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResultWorkItemEventResponse"];
+                    "*/*": components["schemas"]["ApiResponseStageEffortResponse"];
+                };
+            };
+        };
+    };
+    getWorkItemReleaseSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWorkItemReleaseSummaryResponse"];
+                };
+            };
+        };
+    };
+    linkedAiJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLinkedAiJobsResponse"];
                 };
             };
         };
@@ -4301,6 +9577,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListExternalLinkResponse"];
+                };
+            };
+        };
+    };
+    events_2: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultWorkItemEventResponse"];
                 };
             };
         };
@@ -4339,6 +9640,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseHealthResponse"];
+                };
+            };
+        };
+    };
+    worklogs: {
+        parameters: {
+            query?: {
+                project?: string;
+                year?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWorklogStatsResponse"];
                 };
             };
         };
@@ -4474,29 +9798,6 @@ export interface operations {
             };
         };
     };
-    worklogs: {
-        parameters: {
-            query?: {
-                project?: string;
-                year?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseWorklogStatsResponse"];
-                };
-            };
-        };
-    };
     search: {
         parameters: {
             query: {
@@ -4516,6 +9817,55 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseSearchResponse"];
+                };
+            };
+        };
+    };
+    getJointIteration: {
+        parameters: {
+            query?: {
+                revision?: number;
+            };
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    getPublishQueue: {
+        parameters: {
+            query?: {
+                baseRef?: string;
+            };
+            header?: never;
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePublishQueueResponse"];
                 };
             };
         };
@@ -4680,7 +10030,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_14: {
         parameters: {
             query?: {
                 status?: string;
@@ -4797,6 +10147,26 @@ export interface operations {
             };
         };
     };
+    listPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPluginRuntimeStatus"];
+                };
+            };
+        };
+    };
     scopes: {
         parameters: {
             query?: never;
@@ -4813,6 +10183,188 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListApiTokenScopeView"];
+                };
+            };
+        };
+    };
+    enrollGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorEnrollGuideResponse"];
+                };
+            };
+        };
+    };
+    downloadDaemonSh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    downloadDaemonPs1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    get_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiMergeSetDetailResponse"];
+                };
+            };
+        };
+    };
+    pool: {
+        parameters: {
+            query?: {
+                view?: string;
+                projectKey?: string;
+                itemType?: string;
+                stage?: string;
+                status?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultAiJobResponse"];
+                };
+            };
+        };
+    };
+    get_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
+                };
+            };
+        };
+    };
+    similarErrors: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSimilarErrorsResponse"];
+                };
+            };
+        };
+    };
+    poolSummary: {
+        parameters: {
+            query?: {
+                projectKey?: string;
+                itemType?: string;
+                stage?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAiJobPoolSummaryResponse"];
                 };
             };
         };
@@ -4838,7 +10390,7 @@ export interface operations {
             };
         };
     };
-    delete_6: {
+    delete_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -4855,6 +10407,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    unloadPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginUnloadResponse"];
+                };
             };
         };
     };
@@ -4878,12 +10452,12 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    revokeExecutorEnrollCode: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                itemKey: string;
+                id: number;
             };
             cookie?: never;
         };
@@ -4895,129 +10469,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseStageEffortResponse"];
+                    "*/*": components["schemas"]["ApiResponseExecutorEnrollCodeResponse"];
                 };
-            };
-        };
-    };
-    assign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemKey: string;
-                stage: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["StageAssignRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListStageEffortRecordResponse"];
-                };
-            };
-        };
-    };
-    updateHuman: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                itemKey: string;
-                stage: string;
-                userId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["StageHumanUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseStageEffortRecordResponse"];
-                };
-            };
-        };
-    };
-    removeHuman: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemKey: string;
-                stage: string;
-                userId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    updateAi: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemKey: string;
-                stage: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    removeAi: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemKey: string;
-                stage: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -5157,313 +10610,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseObject"];
-                };
-            };
-        };
-    };
-    getProjectConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseProjectConfigResponse"];
-                };
-            };
-        };
-    };
-    updateProjectConfig: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ProjectConfigUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseProjectConfigResponse"];
-                };
-            };
-        };
-    };
-    getItemConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseItemAiConfigResponse"];
-                };
-            };
-        };
-    };
-    updateItemConfig: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                itemKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ItemConfigUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseItemAiConfigResponse"];
-                };
-            };
-        };
-    };
-    precheck: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PrecheckRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePrecheckResponse"];
-                };
-            };
-        };
-    };
-    list_12: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                itemKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResultAiJobResponse"];
-                };
-            };
-        };
-    };
-    trigger: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: string;
-            };
-            path: {
-                itemKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["TriggerRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
-                };
-            };
-        };
-    };
-    get_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
-                };
-            };
-        };
-    };
-    cancelAiJob: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CancelRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
-                };
-            };
-        };
-    };
-    retryAiJob: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: string;
-            };
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["RetryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
-                };
-            };
-        };
-    };
-    takeoverAiJob: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["TakeoverRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
-                };
-            };
-        };
-    };
-    approveAiRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ApproveReleaseRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseAiJobResponse"];
                 };
             };
         };

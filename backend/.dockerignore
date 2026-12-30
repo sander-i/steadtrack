@@ -1,4 +1,15 @@
-target/
+**/target/
+**/test-results/
+**/.env*
+**/*.key
+**/*.pem
+**/*.crt
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/auth.json
+hs_err_pid*.log
 .git/
 .gitignore
 .idea/
