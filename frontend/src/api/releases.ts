@@ -817,6 +817,11 @@ export interface PublishQueueQuery {
   baseRef?: string
 }
 
+export interface ReleaseBranchesResponse {
+  defaultBranch: string | null
+  branches: string[]
+}
+
 export interface ReleaseRequestOptions {
   silentError?: boolean
 }
@@ -1098,6 +1103,20 @@ export function cancelJointIteration(
     url: releaseItemPath(projectKey, releaseId, '/cancel'),
     method: 'POST',
     data: payload,
+    silentError: options.silentError,
+  }).then((res) => res.data)
+}
+
+/** 查询项目远程仓库的分支短名。 */
+export function listReleaseBranches(
+  projectKey: string,
+  keyword?: string,
+  options: ReleaseRequestOptions = {},
+): Promise<ReleaseBranchesResponse> {
+  return request<ReleaseBranchesResponse>({
+    url: `${releasesBasePath(projectKey)}/branches`,
+    method: 'GET',
+    params: compactReleaseParams({ keyword }),
     silentError: options.silentError,
   }).then((res) => res.data)
 }

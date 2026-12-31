@@ -109,8 +109,18 @@ public class ApiTokenService implements ApiTokenAuthenticationPort {
 
     @Override
     public ApiTokenIdentity authenticate(String rawToken) {
-        if (rawToken == null || !rawToken.startsWith(PREFIX)
-                || rawToken.length() <= PREFIX.length() + 20) {
+        if (rawToken == null) {
+            throw new BusinessException(ErrorCode.API_TOKEN_INVALID);
+        }
+        String matchedPrefix;
+        if (rawToken.startsWith(PREFIX)) {
+            matchedPrefix = PREFIX;
+        } else if (rawToken.startsWith(LEGACY_PREFIX)) {
+            matchedPrefix = LEGACY_PREFIX;
+        } else {
+            throw new BusinessException(ErrorCode.API_TOKEN_INVALID);
+        }
+        if (rawToken.length() <= matchedPrefix.length() + 20) {
             throw new BusinessException(ErrorCode.API_TOKEN_INVALID);
         }
         ApiToken token = apiTokenMapper.findActiveByHash(sha256Hex(rawToken));

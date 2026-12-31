@@ -10,6 +10,9 @@ public interface ApiTokenAuthenticationPort {
     /** 令牌前缀：用于与 JWT access token 区分。 */
     String PREFIX = "steadtrack_pat_";
 
+    /** 旧 Stride 品牌令牌前缀，仅用于兼容迁移前已签发的令牌。 */
+    String LEGACY_PREFIX = "stride_pat_";
+
     /**
      * 校验令牌并返回身份与权限范围。
      *

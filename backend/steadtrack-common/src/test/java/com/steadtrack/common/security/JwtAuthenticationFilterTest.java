@@ -108,6 +108,27 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void legacyStrideApiTokenAuthenticatesAsUser() throws Exception {
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(provider,
+                new AllowAllPort(), raw -> new ApiTokenIdentity(9L, "agent", false,
+                        Set.of(ApiTokenScope.WORKITEM_READ.code())), objectMapper);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/api/v1/projects/PAY/work-items");
+        request.addHeader("Authorization",
+                "Bearer " + ApiTokenAuthenticationPort.LEGACY_PREFIX + "abc");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        boolean[] reached = {false};
+        FilterChain chain = (req, res) -> reached[0] = true;
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(reached[0]).isTrue();
+        assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void apiTokenWithoutMatchingScopeIsForbidden() throws Exception {
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(provider,
                 new AllowAllPort(), raw -> new ApiTokenIdentity(9L, "agent", false,

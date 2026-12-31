@@ -19,6 +19,7 @@ import {
 const apiMocks = vi.hoisted(() => ({
   fetchProjectRole: vi.fn(),
   fetchProjectReleasePolicy: vi.fn(),
+  listReleaseBranches: vi.fn(),
   fetchPublishQueue: vi.fn(),
   listReleaseCandidates: vi.fn(),
   listJointIterations: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('@/api/releases', async (importOriginal) => {
   return {
     ...actual,
     fetchProjectReleasePolicy: apiMocks.fetchProjectReleasePolicy,
+    listReleaseBranches: apiMocks.listReleaseBranches,
     fetchPublishQueue: apiMocks.fetchPublishQueue,
     listReleaseCandidates: apiMocks.listReleaseCandidates,
     listJointIterations: apiMocks.listJointIterations,
@@ -116,6 +118,8 @@ const ElSelectStub = defineComponent({
   name: 'ElSelectStub',
   props: {
     modelValue: { type: [String, Number], default: '' },
+    options: { type: Array<{ label: string; value: string }>, default: () => [] },
+    allowCreate: Boolean,
     disabled: { type: Boolean, default: false },
   },
   emits: ['update:modelValue', 'change'],
@@ -126,11 +130,14 @@ const ElSelectStub = defineComponent({
         {
           class: 'el-select-stub',
           'data-value': String(props.modelValue ?? ''),
+          'data-creatable': String(props.allowCreate),
           onClick: () => {
             emit('update:modelValue', props.modelValue)
           },
         },
-        slots.default?.(),
+        slots.default?.() ?? props.options.map(({ label, value }) =>
+          h('div', { class: 'el-option-stub', 'data-value': value }, label),
+        ),
       )
   },
 })
@@ -242,6 +249,7 @@ const stubs = {
   'el-option': ElOptionStub,
   'el-pagination': { template: '<div class="el-pagination-stub" />' },
   'el-select': ElSelectStub,
+  'el-select-v2': ElSelectStub,
   'el-skeleton': { template: '<div class="el-skeleton-stub" />' },
   'el-switch': ElSwitchStub,
   'el-tag': { template: '<span class="el-tag-stub"><slot /></span>' },
@@ -292,6 +300,10 @@ describe('ProjectReleasesView', () => {
     Object.values(apiMocks).forEach((fn) => fn.mockReset())
     apiMocks.fetchProjectRole.mockResolvedValue({ role: 'OWNER' })
     apiMocks.fetchProjectReleasePolicy.mockResolvedValue(makePolicy())
+    apiMocks.listReleaseBranches.mockResolvedValue({
+      defaultBranch: 'refs/heads/trunk',
+      branches: ['zeta', 'refs/heads/trunk', 'release/v2', 'refs/heads/alpha', 'alpha'],
+    })
     apiMocks.fetchPublishQueue.mockResolvedValue(
       makeQueue({
         publishing: {
@@ -348,6 +360,7 @@ describe('ProjectReleasesView', () => {
                 jointIterationKey: 'JI-9',
                 title: '基础登录加固',
                 status: 'PUBLISHED',
+                baseRef: 'refs/heads/old/v1',
                 currentRevision: 2,
                 frozenRevision: 2,
                 releaseTag: 'release/JI-9-r2',
@@ -366,6 +379,7 @@ describe('ProjectReleasesView', () => {
               id: '12',
               jointIterationKey: 'JI-12',
               status: 'ACTIVE',
+              baseRef: 'refs/heads/active',
               currentRevision: 3,
               riskLevel: 'HIGH',
               baseDrifted: true,
@@ -418,13 +432,66 @@ describe('ProjectReleasesView', () => {
 
     // 切换目标分支触发重新查询队列
     const select = queueBar.findComponent({ name: 'ElSelectStub' })
-    select.vm.$emit('change', 'release/v2')
+    select.vm.$emit('update:modelValue', 'release/v2')
     await flushPromises()
     expect(apiMocks.fetchPublishQueue).toHaveBeenCalledWith(
       'STEADTRACK',
       { baseRef: 'release/v2' },
       { silentError: true },
     )
+  })
+
+  it('远程默认分支置顶，按短名排序去重并追加策略、活跃、历史分支及兜底项', async () => {
+    apiMocks.fetchProjectReleasePolicy.mockResolvedValue(makePolicy({ defaultBaseRef: 'refs/heads/stable' }))
+    const { wrapper } = await mountView()
+    expect(apiMocks.listReleaseBranches).toHaveBeenCalledWith('STEADTRACK', undefined, { silentError: true })
+    const select = wrapper.get('[data-test="queue-branch-select"]')
+    expect(select.attributes('data-value')).toBe('stable')
+    const names = ['trunk', 'alpha', 'release/v2', 'zeta', 'stable', 'active', 'old/v1', 'main']
+    const options = select.findAll('.el-option-stub')
+    expect(options.map((item) => item.text())).toEqual(names)
+    expect(options.map((item) => item.attributes('data-value'))).toEqual(names)
+    expect(apiMocks.fetchPublishQueue).toHaveBeenCalledTimes(1)
+    expect(apiMocks.fetchPublishQueue).toHaveBeenCalledWith(
+      'STEADTRACK', { baseRef: 'stable' }, { silentError: true },
+    )
+
+    await wrapper.get('[data-test="candidate-quick-create-btn"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[data-test="create-release-dialog"]')
+    const baseRef = dialog.get('[data-test="create-release-base-ref"]')
+    expect(baseRef.attributes('data-value')).toBe('stable')
+    expect(baseRef.findAll('.el-option-stub').map((item) => item.text())).toEqual(names)
+    expect(apiMocks.listReleaseBranches).toHaveBeenCalledTimes(1)
+    dialog.getComponent({ name: 'ElSelectStub' }).vm.$emit('update:modelValue', 'refs/heads/release/v2')
+    await dialog.get('[data-test="create-release-submit"]').trigger('click')
+    await flushPromises()
+    expect(apiMocks.createJointIteration).toHaveBeenCalledWith(
+      'STEADTRACK', expect.objectContaining({ baseRef: 'release/v2' }), { silentError: true },
+    )
+  })
+
+  it('分支请求失败时保留手动输入，刷新恢复后不覆盖用户选择', async () => {
+    apiMocks.listReleaseBranches.mockRejectedValueOnce(new Error('unavailable'))
+    const { wrapper } = await mountView()
+    expect(wrapper.get('[data-test="release-branches-error"]').text()).toContain('远程分支获取失败')
+    const select = wrapper.get('[data-test="queue-branch-select"]')
+    expect(select.attributes('data-creatable')).toBe('true')
+    expect(select.text()).toContain('main')
+    wrapper.getComponent({ name: 'ElSelectStub' }).vm.$emit('update:modelValue', ' refs/heads/hotfix/one ')
+    await flushPromises()
+    expect(apiMocks.fetchPublishQueue).toHaveBeenLastCalledWith(
+      'STEADTRACK', { baseRef: 'hotfix/one' }, { silentError: true },
+    )
+    await wrapper.get('[data-test="releases-refresh-btn"]').trigger('click')
+    await flushPromises()
+    expect(apiMocks.listReleaseBranches).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-test="release-branches-error"]').exists()).toBe(false)
+    expect(select.attributes('data-value')).toBe('hotfix/one')
+    expect(select.text()).toContain('release/v2')
+    await wrapper.get('[data-test="queue-refresh-btn"]').trigger('click')
+    await flushPromises()
+    expect(apiMocks.listReleaseBranches).toHaveBeenCalledTimes(3)
   })
 
   it('页签 A 候选池支持勾选并发起「创建联合迭代集」与「登记人工分支」', async () => {

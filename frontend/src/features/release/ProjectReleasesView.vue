@@ -34,11 +34,13 @@ import {
   jointIterationStatusText,
   jointIterationStatusTone,
   manifestRevisionStatusText,
+  normalizeBranchName,
   resolveReleaseErrorMessage,
   riskLevelText,
   riskLevelTone,
 } from './releaseFormat'
 import { releaseKeys, rememberReleaseKey } from './releaseQueryKeys'
+import { useReleaseBranches } from './useReleaseBranches'
 
 type ReleaseWorkspaceTab = 'candidates' | 'active' | 'history'
 
@@ -85,20 +87,6 @@ const policyQuery = useQuery({
   enabled: computed(() => Boolean(projectKey.value)),
   retry: false,
 })
-
-const selectedBaseBranch = ref('main')
-const branchInitialized = ref(false)
-
-watch(
-  () => policyQuery.data.value?.defaultBaseRef,
-  (defaultRef) => {
-    if (!branchInitialized.value && defaultRef?.trim()) {
-      selectedBaseBranch.value = defaultRef.trim()
-      branchInitialized.value = true
-    }
-  },
-  { immediate: true },
-)
 
 const activeTab = computed<ReleaseWorkspaceTab>(() => parseTab(route.query.tab))
 
@@ -148,6 +136,26 @@ const pollInterval = computed<number | false>(() =>
   autoRefreshEnabled.value && isPageVisible.value ? RELEASE_POLL_INTERVAL_MS : false,
 )
 
+const branchesQuery = useReleaseBranches(
+  () => projectKey.value,
+  () => true,
+  () => Boolean(pollInterval.value),
+)
+const manualBaseBranch = ref('')
+watch(projectKey, () => {
+  manualBaseBranch.value = ''
+})
+const selectedBaseBranch = computed({
+  get: () =>
+    manualBaseBranch.value ||
+    normalizeBranchName(policyQuery.data.value?.defaultBaseRef) ||
+    normalizeBranchName(branchesQuery.data.value?.defaultBranch) ||
+    'main',
+  set: (value: string) => {
+    manualBaseBranch.value = normalizeBranchName(value)
+  },
+})
+
 // ---------------------------------------------------------------------------
 // 队列、候选池、进行中集合、发布历史查询
 // ---------------------------------------------------------------------------
@@ -161,7 +169,9 @@ const queueQuery = useQuery({
       { baseRef: selectedBaseBranch.value },
       { silentError: true },
     ),
-  enabled: computed(() => Boolean(projectKey.value)),
+  enabled: computed(() =>
+    Boolean(projectKey.value) && (Boolean(manualBaseBranch.value) || !policyQuery.isPending.value),
+  ),
   refetchInterval: pollInterval,
   refetchIntervalInBackground: false,
 })
@@ -258,17 +268,11 @@ watch(
   { immediate: true },
 )
 
-/** 可选目标分支汇合（策略默认分支 + 现有活跃/历史集合分支）。 */
-const branchOptions = computed<string[]>(() => {
-  const branches: string[] = []
-  const defaultRef = policyQuery.data.value?.defaultBaseRef
-  if (defaultRef) branches.push(defaultRef)
-  for (const item of activeReleases.value) {
-    if (item.baseRef) branches.push(item.baseRef)
-  }
-  branches.push('main')
-  return branches
-})
+const localBranches = computed(() => [
+  normalizeBranchName(policyQuery.data.value?.defaultBaseRef),
+  ...activeReleases.value.map((item) => item.baseRef),
+  ...historyReleases.value.map((item) => item.baseRef),
+])
 
 const tabOptions = computed<SegmentOption[]>(() => [
   {
@@ -296,6 +300,7 @@ const tabOptions = computed<SegmentOption[]>(() => [
 
 const isRefreshing = computed(
   () =>
+    branchesQuery.isFetching.value ||
     queueQuery.isFetching.value ||
     candidatesQuery.isFetching.value ||
     activeListQuery.isFetching.value ||
@@ -304,6 +309,11 @@ const isRefreshing = computed(
 
 async function refreshAll(): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: releaseKeys.all(projectKey.value) })
+}
+
+function refreshQueue(): void {
+  void queueQuery.refetch()
+  void branchesQuery.refetch()
 }
 
 // ---------------------------------------------------------------------------
@@ -502,12 +512,14 @@ const latestPublishedId = computed<string | null>(() => {
     <!-- 顶部：目标分支串行发布队列条 -->
     <ReleaseQueueBar
       v-model:base-branch="selectedBaseBranch"
-      :branch-options="branchOptions"
+      :remote="branchesQuery.data.value"
+      :branches-failed="branchesQuery.isError.value"
+      :local-branches="localBranches"
       :queue="queueQuery.data.value"
       :loading="queueQuery.isPending.value && !queueQuery.data.value"
       :error-message="queueErrorMessage"
       @open-release="openReleaseDetail"
-      @refresh="queueQuery.refetch()"
+      @refresh="refreshQueue"
     />
 
     <!-- 三页签切换 -->
@@ -827,6 +839,7 @@ const latestPublishedId = computed<string | null>(() => {
       :mode="releaseDialogMode"
       :project-key="projectKey"
       :default-base-branch="selectedBaseBranch"
+      :local-branches="localBranches"
       :selected-candidates="dialogCandidates"
       :joinable-releases="joinableReleases"
       @completed="onReleaseCompleted"

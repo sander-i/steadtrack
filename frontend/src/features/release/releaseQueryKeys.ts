@@ -98,6 +98,9 @@ export const releaseKeys = {
   /** 项目级联合迭代发布缓存根前缀：任意写操作后可按项目整组失效。 */
   all: (projectKey: string) => ['projects', normalizeScopeKey(projectKey), 'releases'] as const,
 
+  branches: (projectKey: string, keyword?: string) =>
+    [...releaseKeys.all(projectKey), 'branches', keyword?.trim() || ''] as const,
+
   /** 待集成候选池列表缓存键。 */
   candidatesRoot: (projectKey: string) =>
     [...releaseKeys.all(projectKey), 'candidates'] as const,

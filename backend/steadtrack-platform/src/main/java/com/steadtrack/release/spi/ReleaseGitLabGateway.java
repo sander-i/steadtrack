@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package com.steadtrack.release.spi;
 
+import com.steadtrack.integration.spi.model.BranchSnapshot;
 import com.steadtrack.release.domain.ReleaseEnums.MergeStrategy;
 import java.util.List;
 
@@ -38,6 +39,13 @@ public interface ReleaseGitLabGateway {
             String treeSha,
             boolean protectedBranch) {
     }
+
+    /** 复用源码集成 SPI 的分支快照，另保留 GitLab 标出的默认分支。 */
+    record BranchList(String defaultBranch, List<BranchSnapshot> branches) {
+    }
+
+    /** 按可选关键词查询远程分支，配置缺失或查询失败时抛出业务异常。 */
+    BranchList listBranches(long projectId, String keyword);
 
     /**
      * GitLab Merge Request 快照。

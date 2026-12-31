@@ -7,6 +7,7 @@ import com.steadtrack.common.security.ProjectPermission;
 import com.steadtrack.common.security.ProjectRole;
 import com.steadtrack.common.security.ProjectRolePort;
 import com.steadtrack.common.security.SteadTrackPrincipal;
+import com.steadtrack.common.web.BusinessException;
 import com.steadtrack.common.web.ConflictException;
 import com.steadtrack.common.web.NotFoundException;
 import com.steadtrack.project.domain.Project;
@@ -44,6 +45,7 @@ import com.steadtrack.release.dto.JointIterationDtos.MemberMutationAction;
 import com.steadtrack.release.dto.JointIterationDtos.MemberResponse;
 import com.steadtrack.release.dto.JointIterationDtos.RebaseBaseRequest;
 import com.steadtrack.release.dto.JointIterationDtos.RegisterManualCandidateRequest;
+import com.steadtrack.release.dto.JointIterationDtos.ReleaseBranchesResponse;
 import com.steadtrack.release.dto.JointIterationDtos.ReleaseSnapshotResponse;
 import com.steadtrack.release.dto.JointIterationDtos.RevisionDetailResponse;
 import com.steadtrack.release.dto.JointIterationDtos.RevisionSummaryResponse;
@@ -335,6 +337,25 @@ public class JointIterationService implements DeliveryCandidateIngress {
     // ------------------------------------------------------------------
     // 2. 候选池 REST 服务接口 & 工作项交付摘要
     // ------------------------------------------------------------------
+
+    /** 在事务外读取远程分支，GitLab 未标出默认项时沿用工作区默认分支。 */
+    public ReleaseBranchesResponse listBranches(String projectKey, String keyword,
+            SteadTrackPrincipal principal) {
+        Project project = requireProject(projectKey);
+        requirePermission(project, principal, ProjectPermission.VIEW);
+        ReleaseGitLabGateway gateway = gitLabGatewayProvider == null ? null : gitLabGatewayProvider.getIfAvailable();
+        if (gateway == null) {
+            throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR, "GitLab 发布网关不可用");
+        }
+        var result = gateway.listBranches(project.getId(), keyword);
+        String defaultBranch = result.defaultBranch();
+        if (defaultBranch == null) {
+            defaultBranch = repository.findProjectWorkspaceConfig(project.getId())
+                    .map(WorkspaceConfig::defaultBranch).orElse(null);
+        }
+        return new ReleaseBranchesResponse(ManifestRevisionRules.stripRefPrefix(defaultBranch),
+                result.branches().stream().map(branch -> branch.name()).distinct().toList());
+    }
 
     /**
      * 查询项目待集成交付候选池。

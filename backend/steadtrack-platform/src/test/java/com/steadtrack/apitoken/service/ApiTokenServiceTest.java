@@ -104,6 +104,19 @@ class ApiTokenServiceTest {
     }
 
     @Test
+    void authenticateAcceptsLegacyStridePrefix() {
+        String raw = ApiTokenAuthenticationPort.LEGACY_PREFIX + "x".repeat(43);
+        ApiToken token = activeToken();
+        when(mapper.findActiveByHash(sha256Hex(raw))).thenReturn(token);
+        when(userQueryPort.findById(USER_ID)).thenReturn(user(true, false));
+
+        ApiTokenIdentity identity = service.authenticate(raw);
+
+        assertThat(identity.userId()).isEqualTo(USER_ID);
+        verify(mapper).touchLastUsed(token.getId());
+    }
+
+    @Test
     void authenticateRejectsMalformedOrUnknownToken() {
         assertThatThrownBy(() -> service.authenticate(null))
                 .isInstanceOf(BusinessException.class);

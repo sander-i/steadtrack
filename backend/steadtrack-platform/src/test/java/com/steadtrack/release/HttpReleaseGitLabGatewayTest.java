@@ -2,6 +2,7 @@ package com.steadtrack.release;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -9,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.steadtrack.common.api.ErrorCode;
 import com.steadtrack.common.web.BusinessException;
+import com.steadtrack.integration.spi.model.BranchSnapshot;
 import com.steadtrack.release.domain.ReleaseEnums.MergeStrategy;
 import com.steadtrack.release.gateway.HttpReleaseGitLabGateway;
 import com.steadtrack.release.gateway.HttpReleaseGitLabGateway.TargetVerificationResult;
@@ -25,6 +27,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,7 +61,10 @@ class HttpReleaseGitLabGatewayTest {
         ResponseSpec handle(String method, String path, String body);
     }
 
-    record ResponseSpec(int status, String body) {
+    record ResponseSpec(int status, String body, String nextPage) {
+        ResponseSpec(int status, String body) {
+            this(status, body, null);
+        }
     }
 
     @BeforeEach
@@ -95,11 +102,90 @@ class HttpReleaseGitLabGatewayTest {
         tokens.add(exchange.getRequestHeaders().getFirst("PRIVATE-TOKEN"));
 
         ResponseSpec spec = handlerRef.get().handle(method, path, body);
+        if (spec.nextPage() != null) {
+            exchange.getResponseHeaders().add("X-Next-Page", spec.nextPage());
+        }
         byte[] bytes = spec.body().getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(spec.status(), bytes.length);
         exchange.getResponseBody().write(bytes);
         exchange.close();
+    }
+
+    @Test
+    void listBranchesFollowsPaginationAndEncodesProjectPathAndKeyword() {
+        when(repository.findProjectWorkspace(102L)).thenReturn(Optional.of(
+                new ProjectWorkspaceInfo(102L, "/ws", "git@localhost:team/sub/repo.git", null, "main", "")));
+        handlerRef.set((method, path, body) -> path.contains("page=1&")
+                ? new ResponseSpec(200, """
+                        [{"name":"refs/heads/release/v1","commit":{"id":"abc","tree_id":"def"},"protected":true}]
+                        """, "2")
+                : new ResponseSpec(200, """
+                        [{"name":"release/v2","commit":{"id":"123"},"default":true}]
+                        """, ""));
+
+        var result = gateway.listBranches(102L, " release/+& ");
+        assertThat(result.defaultBranch()).isEqualTo("release/v2");
+        assertThat(result.branches()).containsExactly(
+                new BranchSnapshot("release/v1", "abc", "def", true),
+                new BranchSnapshot("release/v2", "123", null, false));
+        String path = "/api/v4/projects/team%2Fsub%2Frepo/repository/branches?per_page=100&page=";
+        assertThat(paths).containsExactly(path + "1&search=release%2F%2B%26", path + "2&search=release%2F%2B%26");
+        assertThat(methods).containsExactly("GET", "GET");
+        assertThat(tokens.stream().allMatch(SECRET_TOKEN::equals)).isTrue();
+    }
+
+    @Test
+    void listBranchesBoundsFullPagesWithoutPaginationHeaders() {
+        String page = "[" + String.join(",", java.util.Collections.nCopies(100,
+                "{\"name\":\"main\",\"commit\":{\"id\":\"abc\"}}")) + "]";
+        handlerRef.set((method, path, body) -> new ResponseSpec(200, page));
+        assertThat(gateway.listBranches(101L, " ").branches()).hasSize(2000);
+        assertThat(paths).hasSize(20);
+        assertThat(paths.getLast()).isEqualTo("/api/v4/projects/88/repository/branches?per_page=100&page=20");
+    }
+
+    @Test
+    void listBranchesRejectsMissingConfigurationOrWorkspace() {
+        var noUrl = new HttpReleaseGitLabGateway("", SECRET_TOKEN, null, repository, mapper);
+        var noToken = new HttpReleaseGitLabGateway("http://localhost", " ", null, repository, mapper);
+        for (var unconfigured : List.of(noUrl, noToken)) {
+            assertThatThrownBy(() -> unconfigured.listBranches(101L, null))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("未配置");
+        }
+        assertThatThrownBy(() -> gateway.listBranches(999L, null))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("repositoryUrl");
+        assertThat(paths).isEmpty();
+    }
+
+    @Test
+    void listBranchesRejectsFailedLaterPageWithoutReturningPartialDataOrRemoteDetails() {
+        handlerRef.set((method, path, body) -> path.endsWith("page=1")
+                ? new ResponseSpec(200, "[{\"name\":\"main\",\"commit\":{\"id\":\"abc\"}}]", "2")
+                : new ResponseSpec(403, "{\"message\":\"" + SECRET_TOKEN + "\"}"));
+        assertThatThrownBy(() -> gateway.listBranches(101L, null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage("查询 GitLab 分支列表失败 HTTP 403");
+    }
+
+    @Test
+    void listBranchesDistinguishesEmptyRepositoryFromInvalidResponses() {
+        handlerRef.set((method, path, body) -> new ResponseSpec(200, "[]"));
+        assertThat(gateway.listBranches(101L, null).branches()).isEmpty();
+        for (String malformed : List.of("{}", "invalid", "[{\"name\":\"main\"}]")) {
+            handlerRef.set((method, path, body) -> new ResponseSpec(200, malformed));
+            assertThatThrownBy(() -> gateway.listBranches(101L, null))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("GitLab");
+        }
+    }
+
+    @Test
+    void listBranchesReportsTimeoutWithoutTransportDetails() throws Exception {
+        HttpClient client = mock(HttpClient.class);
+        when(client.send(any(), any())).thenThrow(new HttpTimeoutException(SECRET_TOKEN));
+        var slow = new HttpReleaseGitLabGateway("http://localhost", SECRET_TOKEN, null, repository, mapper, client);
+        assertThatThrownBy(() -> slow.listBranches(101L, null))
+                .isInstanceOf(BusinessException.class).hasMessage("查询 GitLab 分支列表失败（请求超时）");
     }
 
     @Test

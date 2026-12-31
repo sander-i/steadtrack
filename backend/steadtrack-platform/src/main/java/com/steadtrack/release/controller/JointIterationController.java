@@ -25,6 +25,7 @@ import com.steadtrack.release.dto.JointIterationDtos.ProjectReleasePolicyRespons
 import com.steadtrack.release.dto.JointIterationDtos.PublishQueueResponse;
 import com.steadtrack.release.dto.JointIterationDtos.RebaseBaseRequest;
 import com.steadtrack.release.dto.JointIterationDtos.RegisterManualCandidateRequest;
+import com.steadtrack.release.dto.JointIterationDtos.ReleaseBranchesResponse;
 import com.steadtrack.release.dto.JointIterationDtos.ResolveConflictsRequest;
 import com.steadtrack.release.dto.JointIterationDtos.RollbackJointIterationRequest;
 import com.steadtrack.release.dto.JointIterationDtos.UnfreezeJointIterationRequest;
@@ -59,7 +60,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 联合迭代发布编排对外 REST 控制器。
  *
  * <p>完整覆盖候选池管理、联合迭代集创建与成员编排、L1/L2 预检、独立冲突解决与高风险审批、
- * 串行发布队列冻结/解冻、整体回滚、项目发布策略与工作项交付发布摘要全部 18 个 REST 端点。</p>
+ * 串行发布队列冻结/解冻、整体回滚、远程分支查询、项目发布策略与工作项交付发布摘要。</p>
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -104,6 +105,15 @@ public class JointIterationController {
     // ==================================================================
     // 1. 待集成交付候选池
     // ==================================================================
+
+    @GetMapping("/projects/{projectKey}/releases/branches")
+    @PreAuthorize("@perm.has(#projectKey, T(com.steadtrack.common.security.ProjectPermission).VIEW)")
+    public ApiResponse<ReleaseBranchesResponse> listReleaseBranches(
+            @PathVariable("projectKey") String projectKey,
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @AuthenticationPrincipal SteadTrackPrincipal principal) {
+        return ApiResponse.ok(jointIterationService.listBranches(projectKey, keyword, principal));
+    }
 
     /**
      * 查询项目待集成交付单元候选池（含 AI 与人工）。

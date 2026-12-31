@@ -79,13 +79,13 @@ export function deriveGitLabBranchUrl(
   return `${prefix}/-/tree/${encodeURI(branch)}`
 }
 
-/** 规范化目标分支展示（去掉 refs/heads/ 前缀便于阅读，保留完整值用于接口）。 */
+/** 表单、比较和查询参数共用短分支名，不将空值转换成展示占位符。 */
+export function normalizeBranchName(branch: string | null | undefined): string {
+  return branch?.trim().replace(/^refs\/heads\//, '').trim() ?? ''
+}
+
 export function formatBranchShortName(branch: string | null | undefined): string {
-  const value = branch?.trim()
-  if (!value) {
-    return '—'
-  }
-  return value.startsWith('refs/heads/') ? value.slice('refs/heads/'.length) : value
+  return normalizeBranchName(branch) || '—'
 }
 
 /** 判断错误是否为指定的发布业务码（9xxx）。 */
@@ -795,7 +795,7 @@ export function formFromProjectReleasePolicy(
   policy: ProjectReleasePolicyResponse,
 ): ProjectReleasePolicyForm {
   return {
-    defaultBaseRef: policy.defaultBaseRef || 'main',
+    defaultBaseRef: normalizeBranchName(policy.defaultBaseRef) || 'main',
     queueDriftPolicy: policy.queueDriftPolicy || 'AUTO_REVERIFY_INHERIT',
     mergeStrategy: policy.mergeStrategy || 'NO_FF',
     previewStrategy: policy.previewStrategy || 'DYNAMIC_PER_REVISION',
@@ -829,7 +829,7 @@ export function addPathPattern(list: string[], raw: string): string {
 }
 
 export function validateProjectReleasePolicyForm(form: ProjectReleasePolicyForm): string {
-  if (!form.defaultBaseRef.trim()) {
+  if (!normalizeBranchName(form.defaultBaseRef)) {
     return '默认目标分支不能为空'
   }
   if (
@@ -846,7 +846,7 @@ export function buildUpdateProjectReleasePolicyPayload(
   form: ProjectReleasePolicyForm,
 ): UpdateProjectReleasePolicyRequest {
   return {
-    defaultBaseRef: form.defaultBaseRef.trim(),
+    defaultBaseRef: normalizeBranchName(form.defaultBaseRef),
     queueDriftPolicy: form.queueDriftPolicy,
     mergeStrategy: form.mergeStrategy,
     previewStrategy: form.previewStrategy,

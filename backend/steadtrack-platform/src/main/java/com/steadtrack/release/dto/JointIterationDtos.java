@@ -32,6 +32,10 @@ public final class JointIterationDtos {
     private JointIterationDtos() {
     }
 
+    /** 目标基线选择器仅需要分支短名。 */
+    public record ReleaseBranchesResponse(String defaultBranch, List<String> branches) {
+    }
+
     // ==================================================================
     // 1. 待集成候选池与人工登记
     // ==================================================================

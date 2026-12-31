@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.steadtrack.common.api.ErrorCode;
 import com.steadtrack.common.util.TlsHttpClients;
 import com.steadtrack.common.web.BusinessException;
+import com.steadtrack.integration.spi.model.BranchSnapshot;
 import com.steadtrack.release.domain.ReleaseEnums.MergeStrategy;
 import com.steadtrack.release.repository.ReleaseQueueRepository;
 import com.steadtrack.release.repository.ReleaseQueueRepository.ProjectWorkspaceInfo;
@@ -16,6 +17,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -45,6 +47,10 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
     private static final Logger log = LoggerFactory.getLogger(HttpReleaseGitLabGateway.class);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
+    private static final int BRANCH_PAGE_SIZE = 100;
+    private static final int MAX_BRANCH_PAGES = 20;
+    // 分页共用超时预算，避免慢仓库在前端请求超时后继续占用工作线程。
+    private static final Duration BRANCH_LIST_TIMEOUT = Duration.ofSeconds(12);
 
     private static final Set<String> CONFLICT_DETAILED_STATUSES = Set.of(
             "conflict", "cannot_be_merged", "cannot_be_merged_recheck",
@@ -200,6 +206,54 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
     // ------------------------------------------------------------------
 
     @Override
+    public BranchList listBranches(long projectId, String keyword) {
+        String pid = requireConfiguredAndProject(projectId);
+        String search = trimToNull(keyword);
+        String path = "/projects/" + pid + "/repository/branches?per_page=" + BRANCH_PAGE_SIZE;
+        String filter = search == null ? "" : "&search=" + encodeQuery(search);
+        List<BranchSnapshot> branches = new ArrayList<>();
+        String defaultBranch = null;
+        long deadline = System.nanoTime() + BRANCH_LIST_TIMEOUT.toNanos();
+        for (int page = 1; page <= MAX_BRANCH_PAGES; page++) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR, "查询 GitLab 分支列表超时");
+            }
+            HttpResult res = send("GET", path + "&page=" + page + filter, null, Duration.ofNanos(remaining));
+            if (res.isTransportError()) {
+                throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
+                        "查询 GitLab 分支列表失败（" + res.transportError() + "）");
+            }
+            if (!res.ok()) {
+                throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
+                        "查询 GitLab 分支列表失败 HTTP " + res.status());
+            }
+            JsonNode items = readTree(res.body());
+            if (items == null || !items.isArray() || items.size() > BRANCH_PAGE_SIZE) {
+                throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR, "GitLab 分支列表响应格式无效");
+            }
+            for (JsonNode item : items) {
+                String name = normalizeBranchName(item.path("name").textValue());
+                JsonNode commit = item.path("commit");
+                String headSha = trimToNull(commit.path("id").textValue());
+                if (name == null || headSha == null) {
+                    throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR, "GitLab 分支名称或 HEAD SHA 缺失");
+                }
+                if (item.path("default").asBoolean()) {
+                    defaultBranch = name;
+                }
+                branches.add(new BranchSnapshot(name, headSha, extractTreeSha(commit),
+                        item.path("protected").asBoolean()));
+            }
+            // 代理可能移除 GitLab 分页头，此时以不满一页为结束标志。
+            if (res.nextPage() == null ? items.size() < BRANCH_PAGE_SIZE : res.nextPage().isBlank()) {
+                break;
+            }
+        }
+        return new BranchList(defaultBranch, List.copyOf(branches));
+    }
+
+    @Override
     public String getBranchHeadSha(long projectId, String branchName) {
         String normalized = normalizeBranchName(branchName);
         if (!isConfigured() || normalized == null) {
@@ -257,8 +311,7 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
         if (normalized == null || ref == null) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "创建分支名称或起点 SHA 不能为空");
         }
-        requireConfiguredAndProject(projectId);
-        String pid = resolveGitLabProjectId(projectId);
+        String pid = requireConfiguredAndProject(projectId);
         ObjectNode body = objectMapper.createObjectNode();
         body.put("branch", normalized);
         body.put("ref", ref);
@@ -522,8 +575,7 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
         if (safeTag == null || safeRef == null) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Tag 名称与目标提交不能为空");
         }
-        requireConfiguredAndProject(projectId);
-        String pid = resolveGitLabProjectId(projectId);
+        String pid = requireConfiguredAndProject(projectId);
         ObjectNode body = objectMapper.createObjectNode();
         body.put("tag_name", safeTag);
         body.put("ref", safeRef);
@@ -648,15 +700,17 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
     // 内部辅助
     // ------------------------------------------------------------------
 
-    private void requireConfiguredAndProject(long projectId) {
+    private String requireConfiguredAndProject(long projectId) {
         if (!isConfigured()) {
             throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
                     "GitLab 未配置（gitlab-base-url/gitlab-token）");
         }
-        if (resolveGitLabProjectId(projectId) == null) {
+        String pid = resolveGitLabProjectId(projectId);
+        if (pid == null) {
             throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
                     "项目未配置 GitLab projectId 或 repositoryUrl");
         }
+        return pid;
     }
 
     private String resolveGitLabProjectId(long projectId) {
@@ -825,6 +879,10 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
     }
 
     private HttpResult send(String method, String path, String jsonBody) {
+        return send(method, path, jsonBody, REQUEST_TIMEOUT);
+    }
+
+    private HttpResult send(String method, String path, String jsonBody, Duration timeout) {
         if (gitlabBaseUrl == null || gitlabToken == null) {
             return new HttpResult(0, null, "gitlab-base-url 或 gitlab-token 未配置");
         }
@@ -833,7 +891,7 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
         String url = normalizedBase + "/api/v4" + path;
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(REQUEST_TIMEOUT)
+                    .timeout(timeout)
                     .header("PRIVATE-TOKEN", gitlabToken)
                     .header("Accept", "application/json");
             if (jsonBody != null) {
@@ -845,17 +903,17 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
             }
             HttpResponse<String> response = httpClient.send(builder.build(),
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            return new HttpResult(response.statusCode(), response.body(), null);
+            return new HttpResult(response.statusCode(), response.body(), null,
+                    response.headers().firstValue("X-Next-Page").orElse(null));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            log.warn("GitLab 请求被中断 method={} path={}", method, path);
-            return new HttpResult(0, null, "InterruptedException");
+            return new HttpResult(0, null, "请求被中断");
+        } catch (HttpTimeoutException ex) {
+            return new HttpResult(0, null, "请求超时");
         } catch (Exception ex) {
-            String detail = safeErrorMessage(ex);
-            log.warn("GitLab 请求失败 method={} path={} err={} msg={}",
-                    method, path, ex.getClass().getSimpleName(), detail);
-            return new HttpResult(0, null,
-                    ex.getClass().getSimpleName() + (detail == null ? "" : ": " + detail));
+            // 异常原文可能包含配置地址、认证头或查询参数。
+            log.warn("GitLab 请求失败 method={} err={}", method, ex.getClass().getSimpleName());
+            return new HttpResult(0, null, "网络或 TLS 错误");
         }
     }
 
@@ -936,7 +994,11 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    private record HttpResult(int status, String body, String transportError) {
+    private record HttpResult(int status, String body, String transportError, String nextPage) {
+        HttpResult(int status, String body, String transportError) {
+            this(status, body, transportError, null);
+        }
+
         boolean ok() {
             return status >= 200 && status < 300;
         }

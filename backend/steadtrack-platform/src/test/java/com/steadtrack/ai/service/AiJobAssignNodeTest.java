@@ -113,7 +113,7 @@ class AiJobAssignNodeTest {
         when(auditService.eventData(any())).thenReturn(Map.of());
         when(fingerprint.itemFingerprint(item)).thenReturn("fp-44");
         when(configService.projectBaseBranch(7L, "main")).thenReturn("main");
-        when(configService.projectWorkspacePath(7L)).thenReturn("D:\\Project\\stride");
+        when(configService.projectWorkspacePath(7L)).thenReturn("D:\\Project\\steadtrack");
         when(repository.listEventsByJob(anyLong(), anyInt())).thenReturn(java.util.List.of());
         when(repository.latestEventByJob(anyLong())).thenReturn(Optional.empty());
         when(repository.countEventsByJob(anyLong())).thenReturn(0);

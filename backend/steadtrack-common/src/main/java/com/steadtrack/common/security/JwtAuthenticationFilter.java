@@ -77,8 +77,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String raw = header.substring(BEARER_PREFIX.length()).trim();
-        // Agent API 令牌（steadtrack_pat_…）：身份沿用所属用户，权限范围由 scopes 收紧。
-        if (raw.startsWith(ApiTokenAuthenticationPort.PREFIX)) {
+        // Agent API 令牌（steadtrack_pat_…/旧 stride_pat_…）：身份沿用所属用户，权限范围由 scopes 收紧。
+        if (raw.startsWith(ApiTokenAuthenticationPort.PREFIX)
+                || raw.startsWith(ApiTokenAuthenticationPort.LEGACY_PREFIX)) {
             authenticateApiToken(request, response, filterChain, raw);
             return;
         }

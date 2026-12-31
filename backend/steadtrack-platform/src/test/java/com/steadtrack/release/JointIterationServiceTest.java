@@ -169,6 +169,21 @@ class JointIterationServiceTest {
     }
 
     @Test
+    void listBranchesRequiresViewBeforeAccessingGitLabAndNormalizesWorkspaceDefault() {
+        var outsider = new SteadTrackPrincipal(3L, "guest", false);
+        assertThatThrownBy(() -> service.listBranches("STEADTRACK", "dev", outsider))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("VIEW");
+        verify(gitLabGateway, never()).listBranches(anyLong(), any());
+
+        when(gitLabGateway.listBranches(10L, "dev")).thenReturn(new ReleaseGitLabGateway.BranchList(null, List.of()));
+        when(repository.findProjectWorkspaceConfig(10L)).thenReturn(Optional.of(
+                new JointIterationRepository.WorkspaceConfig(null, "88", null, "refs/heads/develop", null)));
+        var result = service.listBranches("STEADTRACK", "dev", memberPrincipal);
+        assertThat(result.defaultBranch()).isEqualTo("develop");
+        assertThat(result.branches()).isEmpty();
+    }
+
+    @Test
     void candidateIngressRegistersAiAndManualAndMarksSourceUpdatedWithoutDrift() {
         DeliveryCandidate aiCandidate = service.registerFromAiJob(new AiCandidateCommand(
                 10L, 401L, 881L, "agent/STEADTRACK-43", SHA_43,

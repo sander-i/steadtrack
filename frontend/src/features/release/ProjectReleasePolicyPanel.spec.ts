@@ -9,6 +9,7 @@ import { makePolicy } from './releaseFixtures'
 
 const apiMocks = vi.hoisted(() => ({
   fetchProjectReleasePolicy: vi.fn(),
+  listReleaseBranches: vi.fn(),
   updateProjectReleasePolicy: vi.fn(),
 }))
 
@@ -17,6 +18,7 @@ vi.mock('@/api/releases', async (importOriginal) => {
   return {
     ...actual,
     fetchProjectReleasePolicy: apiMocks.fetchProjectReleasePolicy,
+    listReleaseBranches: apiMocks.listReleaseBranches,
     updateProjectReleasePolicy: apiMocks.updateProjectReleasePolicy,
   }
 })
@@ -55,6 +57,8 @@ const ElInputStub = defineComponent({
 const ElSelectStub = defineComponent({
   name: 'ElSelectStub',
   props: {
+    options: { type: Array<{ label: string; value: string }>, default: () => [] },
+    allowCreate: Boolean,
     modelValue: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
   },
@@ -69,7 +73,9 @@ const ElSelectStub = defineComponent({
           'data-disabled': props.disabled ? 'true' : 'false',
           onClick: () => emit('update:modelValue', props.modelValue),
         },
-        slots.default?.(),
+        slots.default?.() ?? props.options.map(({ label, value }) =>
+          h('div', { class: 'el-option-stub', 'data-value': value }, label),
+        ),
       )
   },
 })
@@ -171,6 +177,7 @@ const stubs = {
   'el-input': ElInputStub,
   'el-input-number': ElInputNumberStub,
   'el-select': ElSelectStub,
+  'el-select-v2': ElSelectStub,
   'el-option': ElOptionStub,
   'el-switch': ElSwitchStub,
   'el-tag': ElTagStub,
@@ -202,8 +209,12 @@ async function settle(): Promise<void> {
 describe('ProjectReleasePolicyPanel', () => {
   beforeEach(() => {
     apiMocks.fetchProjectReleasePolicy.mockReset()
+    apiMocks.listReleaseBranches.mockReset().mockResolvedValue({
+      defaultBranch: 'trunk',
+      branches: ['release/v2', 'trunk'],
+    })
     apiMocks.updateProjectReleasePolicy.mockReset()
-    apiMocks.fetchProjectReleasePolicy.mockResolvedValue(makePolicy())
+    apiMocks.fetchProjectReleasePolicy.mockResolvedValue(makePolicy({ defaultBaseRef: 'refs/heads/main' }))
     apiMocks.updateProjectReleasePolicy.mockImplementation(
       async (_key: string, _ver: string, payload: Record<string, unknown>) =>
         makePolicy({
@@ -223,8 +234,11 @@ describe('ProjectReleasePolicyPanel', () => {
     expect(wrapper.get('[data-test="policy-save-btn"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="policy-dirty-badge"]').exists()).toBe(false)
 
-    const baseRefInput = wrapper.get('[data-test="policy-default-base-ref"]')
-    await baseRefInput.setValue('release/v2')
+    const baseRefInput = wrapper.getComponent(ElSelectStub)
+    expect(baseRefInput.props('modelValue')).toBe('main')
+    expect(baseRefInput.props('allowCreate')).toBe(true)
+    expect(baseRefInput.props('options').map((item) => item.value)).toEqual(['trunk', 'release/v2', 'main'])
+    baseRefInput.vm.$emit('update:modelValue', 'release/v2')
     await nextTick()
     expect(wrapper.find('[data-test="policy-dirty-badge"]').exists()).toBe(true)
     expect(wrapper.get('[data-test="policy-save-btn"]').attributes('disabled')).toBeUndefined()
@@ -233,7 +247,7 @@ describe('ProjectReleasePolicyPanel', () => {
     await wrapper.get('[data-test="policy-reset-btn"]').trigger('click')
     await nextTick()
     expect(wrapper.find('[data-test="policy-dirty-badge"]').exists()).toBe(false)
-    await baseRefInput.setValue('release/v2')
+    baseRefInput.vm.$emit('update:modelValue', 'refs/heads/release/v2')
     await nextTick()
 
     const highRiskInput = wrapper.get('[data-test="policy-high-risk-input"]')
@@ -260,27 +274,31 @@ describe('ProjectReleasePolicyPanel', () => {
   })
 
   it('遇到 9016 ETag 并发冲突时保留用户输入并提示刷新最新策略', async () => {
+    apiMocks.listReleaseBranches.mockRejectedValueOnce(new Error('unavailable'))
     apiMocks.updateProjectReleasePolicy.mockRejectedValueOnce(
       new ApiError({ code: 9016, message: '版本冲突' }),
     )
     const wrapper = mountPanel({ projectKey: 'STEADTRACK', canManage: true })
     await settle()
 
-    const baseRefInput = wrapper.get('[data-test="policy-default-base-ref"]')
-    await baseRefInput.setValue('main-next')
+    expect(wrapper.get('[data-test="release-branches-error"]').text()).toContain('远程分支获取失败')
+    const baseRefInput = wrapper.getComponent(ElSelectStub)
+    baseRefInput.vm.$emit('update:modelValue', 'refs/heads/main-next')
+    await nextTick()
     await wrapper.get('[data-test="policy-save-btn"]').trigger('click')
     await settle()
 
     const alert = wrapper.get('[data-test="policy-conflict-alert"]')
     expect(alert.text()).toContain('ETag 版本冲突')
-    expect((baseRefInput.element as HTMLInputElement).value).toBe('main-next')
+    expect(baseRefInput.props('modelValue')).toBe('main-next')
 
     apiMocks.fetchProjectReleasePolicy.mockResolvedValueOnce(
       makePolicy({ version: '9', defaultBaseRef: 'main-server' }),
     )
     await wrapper.get('[data-test="policy-conflict-refresh-btn"]').trigger('click')
     await settle()
-    expect((baseRefInput.element as HTMLInputElement).value).toBe('main-server')
+    expect(baseRefInput.props('modelValue')).toBe('main-server')
+    expect(wrapper.find('[data-test="release-branches-error"]').exists()).toBe(false)
   })
 
   it('canManage 为 false 时整页进入只读态并隐藏保存与增删操作', async () => {
@@ -291,7 +309,7 @@ describe('ProjectReleasePolicyPanel', () => {
     expect(wrapper.find('[data-test="policy-save-btn"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="policy-high-risk-add-btn"]').exists()).toBe(false)
     expect(
-      wrapper.get('[data-test="policy-default-base-ref"]').attributes('disabled'),
-    ).toBeDefined()
+      wrapper.get('[data-test="policy-default-base-ref"]').attributes('data-disabled'),
+    ).toBe('true')
   })
 })

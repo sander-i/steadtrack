@@ -36,7 +36,7 @@ public final class TlsHttpClients {
     /**
      * 从 PEM CA 文件构建复合 SSLContext（自定义 CA + JVM 默认信任库）并应用到 builder。
      *
-     * <p>文件缺失或内容无效时记录完整路径与异常原因，保持 builder 原信任库以免阻断服务启动。</p>
+     * <p>文件缺失或内容无效时仅记录异常类型，保持 builder 原信任库以免阻断服务启动。</p>
      */
     public static HttpClient.Builder applyCaCert(HttpClient.Builder builder, String caPath) {
         SSLContext sslContext = loadSslContext(caPath);
@@ -84,12 +84,12 @@ public final class TlsHttpClients {
             TrustManager combined = new CompositeX509TrustManager(delegates);
             SSLContext sslContext = SSLContext.getInstance("TLS");
             sslContext.init(null, new TrustManager[] {combined}, null);
-            log.info("自定义 CA 证书加载成功 path={} certCount={} mergedDefaultTrustStore={}",
-                    caPath, index, defaultTm != null);
+            log.info("自定义 CA 证书加载成功 certCount={} mergedDefaultTrustStore={}",
+                    index, defaultTm != null);
             return sslContext;
         } catch (Exception ex) {
-            log.error("自定义 CA 证书加载失败（将回退 JVM 默认信任库，内网 HTTPS 可能握手失败）path={} err={} msg={}",
-                    caPath, ex.getClass().getSimpleName(), ex.getMessage());
+            log.error("自定义 CA 证书加载失败（将回退 JVM 默认信任库，内网 HTTPS 可能握手失败）err={}",
+                    ex.getClass().getSimpleName());
             return null;
         }
     }

@@ -98,6 +98,25 @@ class JointIterationInvariantsIT extends AiTestSupport {
                         + "WHERE status IN ('QUEUED', 'RUNNING')");
     }
 
+    @Test
+    void projectBranchesReturnShortNamesAndForwardSearchToGitLab() {
+        String admin = adminToken();
+        String key = nextKey();
+        long projectId = createProject(admin, key).path("id").asLong();
+        String pid = String.valueOf(1000 + projectId);
+        configureReleaseProject(admin, key, pid);
+        GITLAB.setBranchHead(pid, "main", BASE_S0);
+        GITLAB.setBranchHead(pid, "release/v2", SHA_TASK1);
+
+        var response = exchange("/api/v1/projects/" + key + "/releases/branches?keyword=release",
+                HttpMethod.GET, emptyEntity(admin));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode data = body(response).path("data");
+        assertThat(data.path("defaultBranch").asText()).isEqualTo("main");
+        assertThat(data.path("branches")).hasSize(1);
+        assertThat(data.path("branches").get(0).asText()).isEqualTo("release/v2");
+    }
+
     /**
      * 端到端 HTTP 全流程 + 不变量 1（零嵌套）+ 不变量 6（整体回滚、工作项重开与防丢代码校验）。
      */
@@ -1155,6 +1174,15 @@ class JointIterationInvariantsIT extends AiTestSupport {
             String pid = decode(rest.substring(0, slash));
             String sub = rest.substring(slash);
 
+            if ("GET".equals(method) && sub.equals("/repository/branches")) {
+                String search = parseQuery(query).getOrDefault("search", "");
+                var branches = branchesByPid.getOrDefault(pid, Map.of()).entrySet().stream()
+                        .filter(entry -> entry.getKey().contains(search))
+                        .map(entry -> Map.of("name", entry.getKey(), "commit", Map.of("id", entry.getValue())))
+                        .toList();
+                sendJson(exchange, 200, branches);
+                return;
+            }
             if ("GET".equals(method) && sub.startsWith("/repository/branches/")) {
                 String branch = decode(sub.substring("/repository/branches/".length()));
                 String head = branchesByPid.getOrDefault(pid, Map.of()).get(normalize(branch));
