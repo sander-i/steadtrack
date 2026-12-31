@@ -25,7 +25,7 @@ spring:
     time-zone: Asia/Shanghai
     serialization:
       write-dates-as-timestamps: false
-  # 邮件通知（STEADTRACK-1）：标准 SMTP 协议（腾讯云 SES 支持 SSL 465 / STARTTLS 587），
+  # 邮件通知（STEADTRACK-1）：标准 SMTP 协议（支持 SSL 465 / STARTTLS 587），
   # 全部凭据通过环境变量注入，未开启 STEADTRACK_MAIL_ENABLED 时不发信。
   mail:
     host: "${SPRING_MAIL_HOST:}"

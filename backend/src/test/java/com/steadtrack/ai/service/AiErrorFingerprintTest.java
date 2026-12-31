@@ -43,10 +43,10 @@ class AiErrorFingerprintTest {
     @Test
     void gitTlsErrorsAcrossWorktreesProduceIdenticalFingerprint() {
         String err1 = "fatal: unable to access 'https://git.example.com/team/repo.git/': "
-                + "OpenSSL SSL_connect in D:\\workspaces\\steadtrack-wt\\STEADTRACK-73\\ "
+                + "OpenSSL SSL_connect in C:\\workspaces\\steadtrack-wt\\STEADTRACK-73\\ "
                 + "at 2026-12-23 11:20:30 (jobId=57, uuid 123e4567-e89b-12d3-a456-426614174000)";
         String err2 = "fatal: unable to access 'https://git.example.com/team/repo.git/': "
-                + "OpenSSL SSL_connect in D:\\workspaces\\steadtrack-wt\\STEADTRACK-19\\ "
+                + "OpenSSL SSL_connect in C:\\workspaces\\steadtrack-wt\\STEADTRACK-19\\ "
                 + "at 2026-12-23 18:01:05 (jobId=102, uuid 987e6543-e21b-12d3-a456-426614174999)";
 
         String fp1 = fingerprint.fingerprint(10L, Stage.CODING, "AI_EXECUTOR_ERROR", err1);
