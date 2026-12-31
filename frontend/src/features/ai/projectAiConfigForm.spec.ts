@@ -75,16 +75,16 @@ describe('projectAiConfigForm 转换', () => {
       defaultChangeCategory: 'NEW_FEATURE_LOW_RISK',
       precheckRules: {
         ...makeCustomConfig().precheckRules,
-        repositoryUrl: 'https://old.git/repo.git',
+        repositoryUrl: 'https://old.git.example.com/repo.git',
         gitlabProjectId: 'old/repo',
-        previewUrlTemplate: 'https://old.pre/{itemKey}',
+        previewUrlTemplate: 'https://old.pre.example.com/{itemKey}',
       },
     })
     const form = formFromCustomConfig(custom, {
       enabled: true,
-      repositoryUrl: 'https://new.git/repo.git',
+      repositoryUrl: 'https://new.git.example.com/repo.git',
       gitlabProjectId: 'new/repo',
-      previewUrlTemplate: 'https://new.pre/{itemKey}',
+      previewUrlTemplate: 'https://new.pre.example.com/{itemKey}',
     })
     expect(form.enabled).toBe(true)
     expect(form.configMode).toBe('CUSTOM')
@@ -93,13 +93,13 @@ describe('projectAiConfigForm 转换', () => {
     expect(form.cronExpression).toBe('0 0 3 * * *')
     expect(form.defaultStage).toBe('TESTING')
     expect(form.defaultChangeCategory).toBe('NEW_FEATURE_LOW_RISK')
-    expect(form.precheckRules.repositoryUrl).toBe('https://new.git/repo.git')
+    expect(form.precheckRules.repositoryUrl).toBe('https://new.git.example.com/repo.git')
     expect(form.precheckRules.gitlabProjectId).toBe('new/repo')
-    expect(form.precheckRules.previewUrlTemplate).toBe('https://new.pre/{itemKey}')
+    expect(form.precheckRules.previewUrlTemplate).toBe('https://new.pre.example.com/{itemKey}')
 
     const fallback = formFromCustomConfig(custom, { enabled: false })
     expect(fallback.enabled).toBe(false)
-    expect(fallback.precheckRules.repositoryUrl).toBe('https://old.git/repo.git')
+    expect(fallback.precheckRules.repositoryUrl).toBe('https://old.git.example.com/repo.git')
   })
 
   it('formFromProjectConfig：阶段去重排序、规则大写去重、缺失规则回退默认', () => {
@@ -111,9 +111,9 @@ describe('projectAiConfigForm 转换', () => {
         childThreshold: 3,
         highRiskKeywords: ['支付'],
         allowedChangeCategories: ['add_field', 'PAGE_ADJUST'],
-        repositoryUrl: 'https://repo',
+        repositoryUrl: 'https://repo.example.com',
         gitlabProjectId: 'g/p',
-        previewUrlTemplate: 'https://pre/{itemKey}',
+        previewUrlTemplate: 'https://pre.example.com/{itemKey}',
       },
       maxConcurrency: Number.NaN,
       maxRetries: 0,
@@ -126,7 +126,7 @@ describe('projectAiConfigForm 转换', () => {
     expect(form.precheckRules.childThreshold).toBe(3)
     expect(form.maxConcurrency).toBe(1)
     expect(form.maxRetries).toBe(0)
-    expect(form.precheckRules.repositoryUrl).toBe('https://repo')
+    expect(form.precheckRules.repositoryUrl).toBe('https://repo.example.com')
 
     const emptyRules = formFromProjectConfig(
       makeProjectConfig({
@@ -156,9 +156,9 @@ describe('projectAiConfigForm 转换', () => {
     form.precheckRules.allowedTypes = ['bug', 'BUG', ' requirement ']
     form.precheckRules.highRiskKeywords = [' 支付 ', '支付', '', '认证']
     form.precheckRules.allowedChangeCategories = ['add_field', 'ADD_FIELD', 'PAGE_ADJUST']
-    form.precheckRules.repositoryUrl = '  https://repo  '
+    form.precheckRules.repositoryUrl = '  https://repo.example.com  '
     form.precheckRules.gitlabProjectId = '  g/p '
-    form.precheckRules.previewUrlTemplate = '  https://pre  '
+    form.precheckRules.previewUrlTemplate = '  https://pre.example.com  '
 
     const payload = projectConfigPayload(form)
     expect(payload.enabled).toBe(true)
@@ -167,9 +167,9 @@ describe('projectAiConfigForm 转换', () => {
     expect(payload.precheckRules.allowedTypes).toEqual(['BUG', 'REQUIREMENT'])
     expect(payload.precheckRules.highRiskKeywords).toEqual(['支付', '认证'])
     expect(payload.precheckRules.allowedChangeCategories).toEqual(['ADD_FIELD', 'PAGE_ADJUST'])
-    expect(payload.precheckRules.repositoryUrl).toBe('https://repo')
+    expect(payload.precheckRules.repositoryUrl).toBe('https://repo.example.com')
     expect(payload.precheckRules.gitlabProjectId).toBe('g/p')
-    expect(payload.precheckRules.previewUrlTemplate).toBe('https://pre')
+    expect(payload.precheckRules.previewUrlTemplate).toBe('https://pre.example.com')
   })
 
   it('projectConfigPayload 包含 configMode、裁剪后的 cron 与默认值（非法默认值置 null）', () => {

@@ -169,8 +169,8 @@ class AiConfigServiceExecutorModeAndNodeTest {
                 new RuntimeConfig(null, null, null, null, null, null, null, null,
                         "REMOTE_AGENT"));
         when(repository.findGlobalConfig()).thenReturn(remote);
-        ProjectWorkspace workspace = new ProjectWorkspace(1L, 10L, " ", "/w", "https://git/x.git",
-                "42", "main", "https://preview/{itemKey}", 3L, 7L, OffsetDateTime.now());
+        ProjectWorkspace workspace = new ProjectWorkspace(1L, 10L, " ", "/w", "https://git.example.com/x.git",
+                "42", "main", "https://preview.example.com/{itemKey}", 3L, 7L, OffsetDateTime.now());
         when(repository.listProjectWorkspaceRows()).thenReturn(List.of(
                 new ProjectWorkspaceRow(10L, "PRJ", "项目一", workspace, "张三"),
                 new ProjectWorkspaceRow(20L, "PRJ2", "项目二", null, null)));

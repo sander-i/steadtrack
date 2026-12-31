@@ -24,6 +24,7 @@ import com.steadtrack.common.security.SteadTrackPrincipal;
 import com.steadtrack.common.web.Etag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,12 +45,15 @@ public class AiConfigController {
     private final AiConfigService configService;
     private final AiPrecheckService precheckService;
     private final AiExecutorEnrollService enrollService;
+    private final String publicBaseUrl;
 
     public AiConfigController(AiConfigService configService, AiPrecheckService precheckService,
-            AiExecutorEnrollService enrollService) {
+            AiExecutorEnrollService enrollService,
+            @Value("${steadtrack.public-base-url}") String publicBaseUrl) {
         this.configService = configService;
         this.precheckService = precheckService;
         this.enrollService = enrollService;
+        this.publicBaseUrl = publicBaseUrl;
     }
 
     @GetMapping("/api/v1/ai-config/global")
@@ -118,7 +122,7 @@ public class AiConfigController {
             @AuthenticationPrincipal SteadTrackPrincipal principal,
             HttpServletRequest servletRequest) {
         return ApiResponse.ok(enrollService.createEnrollCode(
-                request, principal, resolveBaseUrl(servletRequest)));
+                request, principal, resolveBaseUrl(servletRequest, publicBaseUrl)));
     }
 
     @GetMapping("/api/v1/ai-config/executor-enroll-codes")
@@ -192,9 +196,9 @@ public class AiConfigController {
         return principal == null ? 0L : principal.userId();
     }
 
-    static String resolveBaseUrl(HttpServletRequest request) {
+    static String resolveBaseUrl(HttpServletRequest request, String fallbackBaseUrl) {
         if (request == null) {
-            return "https://steadtrack.example.com";
+            return fallbackBaseUrl;
         }
         String proto = firstHeaderValue(request.getHeader("X-Forwarded-Proto"));
         if (proto == null) {

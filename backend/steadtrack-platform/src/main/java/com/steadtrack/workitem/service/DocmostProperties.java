@@ -9,14 +9,14 @@ import org.springframework.stereotype.Component;
  * Docmost 外链配置（STEADTRACK-33）。
  *
  * <p>基址与只读 Token 仅由服务端环境变量 / 配置文件注入；Token 不写入日志、
- * 响应或数据库。默认基址 {@code https://docmost.example.com}。</p>
+ * 响应或数据库。基址未配置时 Docmost 外链识别与请求均停用。</p>
  */
 @Component
 @ConfigurationProperties(prefix = "steadtrack.docmost")
 public class DocmostProperties {
 
-    /** Docmost 基址（白名单源）；默认 https://docmost.example.com。 */
-    private String baseUrl = "https://docmost.example.com";
+    /** Docmost 基址（白名单源）；由 steadtrack.docmost.base-url 注入，空值表示停用。 */
+    private String baseUrl = "";
 
     /** 只读服务账号 Token；为空时跳过外部请求并按解析失败重试。 */
     private String token = "";

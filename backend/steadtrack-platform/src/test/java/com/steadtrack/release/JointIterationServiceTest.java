@@ -277,7 +277,7 @@ class JointIterationServiceTest {
                 .filter(r -> r.getJointIterationId() == jiId && r.getRevision() == 1)
                 .findFirst().orElseThrow();
         r1.setMrIid(215L);
-        r1.setMrUrl("https://gitlab.local/mr/215");
+        r1.setMrUrl("https://gitlab.example.com/mr/215");
 
         List<JointIterationMember> r1Members = membersById.values().stream()
                 .filter(m -> m.getRevisionId() == r1.getId())

@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  * 基于 Spring {@link JavaMailSender} 的标准 SMTP 邮件传输实现（STEADTRACK-1）。
  *
  * <p>不绑定云厂商专有 SDK：通过 {@code SPRING_MAIL_*} 与 {@code STEADTRACK_MAIL_*}
- * 环境变量即可适配腾讯云 SES（SSL 465 / STARTTLS 587）及任意标准 SMTP 服务。</p>
+ * 环境变量即可适配任意标准 SMTP 服务（SSL 465 / STARTTLS 587）。</p>
  */
 @Component
 public class SmtpMailTransport implements MailTransport {

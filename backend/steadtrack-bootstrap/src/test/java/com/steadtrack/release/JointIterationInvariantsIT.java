@@ -312,9 +312,9 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 Map.entry("integrationHeadSha", intHead),
                 Map.entry("verifiedTreeSha", simTree),
                 Map.entry("mrIid", intMrIid),
-                Map.entry("mrUrl", "https://gitlab.local/mr/" + intMrIid),
+                Map.entry("mrUrl", "https://gitlab.example.com/mr/" + intMrIid),
                 Map.entry("artifactRef", "rc-ji" + jiId + "-r4-99999999"),
-                Map.entry("previewUrl", "https://preview.local/ji-" + jiId + "-r4"),
+                Map.entry("previewUrl", "https://preview.example.com/ji-" + jiId + "-r4"),
                 Map.entry("detectedRollbackMode", "STANDARD_REVERT"),
                 Map.entry("containsDbMigration", false)));
 
@@ -930,10 +930,10 @@ class JointIterationInvariantsIT extends AiTestSupport {
         ResponseEntity<String> wsPut = putWithIfMatch("/api/v1/projects/" + key + "/workspace",
                 Map.of(
                         "name", "发布工作区 " + key,
-                        "repositoryUrl", "https://gitlab.local/team/" + key.toLowerCase() + ".git",
+                        "repositoryUrl", "https://gitlab.example.com/team/" + key.toLowerCase() + ".git",
                         "gitlabProjectId", gitlabProjectId,
                         "defaultBranch", "main",
-                        "previewUrlTemplate", "https://preview.local/{projectKey}/{jointIterationKey}"),
+                        "previewUrlTemplate", "https://preview.example.com/{projectKey}/{jointIterationKey}"),
                 admin, etag);
         assertThat(wsPut.getStatusCode()).as(wsPut.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(heartbeat().getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -1037,7 +1037,7 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 "integrationHeadSha", integrationHeadSha,
                 "verifiedTreeSha", verifiedTreeSha,
                 "mrIid", mrIid,
-                "mrUrl", "https://gitlab.local/mr/" + mrIid,
+                "mrUrl", "https://gitlab.example.com/mr/" + mrIid,
                 "artifactRef", "rc-ji" + jiId + "-r1-" + verifiedTreeSha.substring(0, 8),
                 "detectedRollbackMode", RollbackMode.STANDARD_REVERT.name(),
                 "containsDbMigration", false));
@@ -1287,7 +1287,7 @@ class JointIterationInvariantsIT extends AiTestSupport {
         private ObjectNode toMrJson(MrState mr) {
             ObjectNode node = mapper.createObjectNode();
             node.put("iid", mr.iid);
-            node.put("web_url", "https://gitlab.local/mr/" + mr.iid);
+            node.put("web_url", "https://gitlab.example.com/mr/" + mr.iid);
             node.put("state", mr.state);
             node.put("source_branch", mr.sourceBranch);
             node.put("target_branch", mr.targetBranch);

@@ -41,7 +41,7 @@ class SmtpMailTransportTest {
         props.setFromName("SteadTrack");
 
         SmtpMailTransport transport = new SmtpMailTransport(
-                providerOf(sender), props, "smtp.qcloudmail.com", "smtp-user");
+                providerOf(sender), props, "smtp.example.com", "smtp-user");
         transport.send(new RenderedMail(
                 "bob@example.com", "[SteadTrack] 测试主题", "<p>正文</p>", "正文"));
 
@@ -64,7 +64,7 @@ class SmtpMailTransportTest {
         props.setFromName("");
 
         SmtpMailTransport transport = new SmtpMailTransport(
-                providerOf(sender), props, "smtp.qcloudmail.com", "steadtrack@example.com");
+                providerOf(sender), props, "smtp.example.com", "steadtrack@example.com");
         transport.send(new RenderedMail("bob@example.com", "主题", "<p>hi</p>", "hi"));
 
         verify(sender).send(any(MimeMessage.class));
@@ -82,14 +82,14 @@ class SmtpMailTransportTest {
                 .hasMessageContaining("SPRING_MAIL_HOST");
 
         SmtpMailTransport noSender = new SmtpMailTransport(
-                providerOf(null), props, "smtp.qcloudmail.com", "");
+                providerOf(null), props, "smtp.example.com", "");
         assertThatThrownBy(() -> noSender.send(mail))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("JavaMailSender");
 
         JavaMailSender sender = mock(JavaMailSender.class);
         SmtpMailTransport noFrom = new SmtpMailTransport(
-                providerOf(sender), props, "smtp.qcloudmail.com", "plain-user");
+                providerOf(sender), props, "smtp.example.com", "plain-user");
         assertThatThrownBy(() -> noFrom.send(mail))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("STEADTRACK_MAIL_FROM");
@@ -105,7 +105,7 @@ class SmtpMailTransportTest {
         NotificationMailProperties props = new NotificationMailProperties();
         props.setFrom("noreply@example.com");
         SmtpMailTransport transport = new SmtpMailTransport(
-                providerOf(sender), props, "smtp.qcloudmail.com", "user");
+                providerOf(sender), props, "smtp.example.com", "user");
 
         assertThatThrownBy(() -> transport.send(
                 new RenderedMail("bob@example.com", "主题", "<p>hi</p>", "hi")))

@@ -76,6 +76,9 @@ ADMIN_PASSWORD_HASH='$2a$12$xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `TAG` | `latest` | 镜像标签；生产用不可变 tag（如 `v1.0.0`） |
+| `STEADTRACK_PUBLIC_BASE_URL` | `https://steadtrack.example.com` | 站点公开访问基址；执行器接入链接未取到请求 Host 时回退使用 |
+| `STEADTRACK_DOCMOST_BASE_URL` | `https://docmost.example.com` | Docmost 外链来源基址（白名单源） |
+| `STEADTRACK_DOCMOST_TOKEN` | 空 | Docmost 只读 Token；仅通过环境变量注入 |
 | `STEADTRACK_STATS_REBUILD_MONTHS` | `24` | 统计回溯月数 |
 | `BACKUP_KEEP_DAYS` | `14` | 日备份保留天数（周备份固定 8 周） |
 | `SPRING_PROFILES_ACTIVE` | `prod` | 生产不要改成 dev（dev 会关闭 Secure Cookie） |

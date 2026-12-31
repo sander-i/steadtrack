@@ -25,7 +25,7 @@ spring:
     time-zone: Asia/Shanghai
     serialization:
       write-dates-as-timestamps: false
-  # 邮件通知（STEADTRACK-1）：标准 SMTP 协议（腾讯云 SES 支持 SSL 465 / STARTTLS 587），
+  # 邮件通知（STEADTRACK-1）：标准 SMTP 协议（支持 SSL 465 / STARTTLS 587），
   # 全部凭据通过环境变量注入，未开启 STEADTRACK_MAIL_ENABLED 时不发信。
   mail:
     host: "${SPRING_MAIL_HOST:}"
@@ -48,6 +48,8 @@ spring:
 
 steadtrack:
   timezone: "${STEADTRACK_TIMEZONE:Asia/Shanghai}"
+  # 站点公开访问基址：执行器接入链接等未取到请求 Host 时的回退值。
+  public-base-url: "${STEADTRACK_PUBLIC_BASE_URL:https://steadtrack.example.com}"
   # AI 自动化（STEADTRACK-31）：总开关默认关闭，关闭时所有 AI 接口返回 7001。
   ai:
     enabled: "${STEADTRACK_AI_ENABLED:false}"
@@ -72,6 +74,8 @@ steadtrack:
       # 多节点引导（STEADTRACK-35）：逗号/分号/换行分隔的 name=token 列表；与上面单节点配置并存时 nodes 优先。
       nodes: "${STEADTRACK_AI_EXECUTOR_NODES:}"
       mock-delay-ms: "${STEADTRACK_AI_MOCK_DELAY_MS:0}"
+      # 本地 mock 未收到 previewUrlTemplate 时的回退模板；可用环境变量覆盖。
+      mock-preview-url-template: "https://preview.example.com/{projectKey}/{itemKey}"
   health:
     rate-limit:
       # 健康查询接口（GET /api/v1/steadtrack/health）按客户端 IP 的固定窗口限流。

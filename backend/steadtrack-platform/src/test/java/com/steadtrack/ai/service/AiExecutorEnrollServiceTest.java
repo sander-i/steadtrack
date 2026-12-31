@@ -56,7 +56,7 @@ class AiExecutorEnrollServiceTest {
         when(runtimeSettings.heartbeatIntervalSeconds()).thenReturn(15);
         when(runtimeSettings.leaseSeconds()).thenReturn(120);
         service = new AiExecutorEnrollService(configService, repository, runtimeSettings,
-                auditService);
+                auditService, "https://steadtrack.example.com");
     }
 
     @Test
@@ -101,6 +101,24 @@ class AiExecutorEnrollServiceTest {
                 .contains("/api/v1/ai/executor/enroll/daemon.ps1")
                 .contains("/api/v1/ai/executor/enroll/daemon.sh")
                 .contains("后台常驻心跳");
+    }
+
+    @Test
+    void createEnrollCodeUsesConfiguredPublicBaseUrlWhenRequestBaseUrlMissing() {
+        OffsetDateTime now = OffsetDateTime.now(SHANGHAI);
+        when(repository.insertEnrollCode(anyString(), anyString(), eq("win-runner-01"),
+                eq(1), any(OffsetDateTime.class), eq(1L)))
+                .thenAnswer(inv -> new ExecutorEnrollCode(
+                        11L, inv.getArgument(1), "win-runner-01", "ACTIVE", 1, 0,
+                        inv.getArgument(4), 1L, null, null, null, now));
+
+        ExecutorEnrollCodeCreatedResponse created = service.createEnrollCode(
+                new ExecutorEnrollCodeCreateRequest("win-runner-01", 30, 1),
+                ADMIN, " ");
+
+        assertThat(created.steadtrackBaseUrl()).isEqualTo("https://steadtrack.example.com");
+        assertThat(created.enrollUrl())
+                .isEqualTo("https://steadtrack.example.com/api/v1/ai/executor/enroll");
     }
 
     @Test

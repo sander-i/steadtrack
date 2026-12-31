@@ -38,10 +38,12 @@ class ExternalLinkSyncServiceTest {
         mapper = mock(ExternalLinkMapper.class);
         eventService = mock(WorkItemEventService.class);
         titleResolver = mock(ExternalLinkTitleResolver.class);
-        DocmostLinkExtractor extractor = new DocmostLinkExtractor(new DocmostProperties());
+        DocmostProperties docmostProperties = new DocmostProperties();
+        docmostProperties.setBaseUrl("https://docmost.example.com");
+        DocmostLinkExtractor extractor = new DocmostLinkExtractor(docmostProperties);
         PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
         service = new ExternalLinkSyncService(mapper, eventService, extractor,
-                new DocmostProperties(), objectMapper, titleResolver, txManager);
+                docmostProperties, objectMapper, titleResolver, txManager);
     }
 
     @Test
@@ -129,7 +131,7 @@ class ExternalLinkSyncServiceTest {
         github.setSystem("github");
         github.setLinkType("pull_request");
         github.setExternalId("pr-1");
-        github.setUrl("https://github.example/pr/1");
+        github.setUrl("https://github.example.com/pr/1");
         github.setTitle("PR");
         github.setMetadata("{}");
 

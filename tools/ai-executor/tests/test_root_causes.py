@@ -37,7 +37,7 @@ FIVE_SECTIONS = (
 GIT_BASE = [
     "git",
     "-c", "user.name=test-bot",
-    "-c", "user.email=test-bot@example.test",
+    "-c", "user.email=test-bot@example.com",
     "-c", "commit.gpgsign=false",
     "-c", "core.autocrlf=false",
 ]
@@ -328,12 +328,12 @@ class GitLabApproveAccountTests(unittest.TestCase):
         merge_api.get.return_value = {
             "state": "opened",
             "detailed_merge_status": "mergeable",
-            "web_url": "https://gl/mr/8",
+            "web_url": "https://gl.example.com/mr/8",
         }
         merge_api.put.return_value = {
             "state": "merged",
             "merge_commit_sha": "abc1234567890",
-            "web_url": "https://gl/mr/8",
+            "web_url": "https://gl.example.com/mr/8",
         }
 
         result = gitlab_ops.approve_and_merge(ctx, dev_api, merge_api, 6, 8, wait_pipeline=False)

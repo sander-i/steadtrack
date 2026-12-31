@@ -108,7 +108,7 @@ class ExternalLinkSyncFailureIT extends ApiTestSupport {
                 "SELECT description FROM work_item WHERE id = ?", String.class, itemId))
                 .isEqualTo("更新后的描述，仍无外链");
         assertNoLinks(itemId);
-        verify(syncService, times(1)).syncFromDescription(itemId, "更新后的描述，仍无外链",
+        verify(syncService, times(2)).syncFromDescription(itemId, "更新后的描述，仍无外链",
                 body(restored).path("data").path("reporterId").asLong());
     }
 

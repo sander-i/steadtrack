@@ -23,8 +23,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>规则：</p>
  * <ul>
- *   <li>仅识别主机精确等于配置基址 host 的 {@code http/https} 链接（默认
- *       {@code docmost.example.com}）；支持 Markdown 链接、自动链接、裸 URL 与省略协议写法；</li>
+ *   <li>仅识别主机精确等于配置基址 host 的 {@code http/https} 链接（基址由
+ *       {@code steadtrack.docmost.base-url} 注入）；支持 Markdown 链接、自动链接、裸 URL 与省略协议写法；</li>
  *   <li>忽略围栏代码块与行内代码；拒绝其它协议、userinfo、非白名单 host；</li>
  *   <li>URL 必须包含文档路径；归一化到配置基址源，保留 query，去除 fragment 与尾部标点；</li>
  *   <li>单条 URL 最长 1000 字符；单工作项最多 50 条有效外链，超出截断并告警；</li>
@@ -36,7 +36,6 @@ public class DocmostLinkExtractor {
 
     private static final Logger log = LoggerFactory.getLogger(DocmostLinkExtractor.class);
 
-    public static final String DEFAULT_BASE_URL = "https://docmost.example.com";
     public static final int MAX_URL_LENGTH = 1000;
     public static final int MAX_LINKS = 50;
     public static final int MAX_TITLE_LENGTH = 256;
@@ -97,8 +96,7 @@ public class DocmostLinkExtractor {
         if (description == null || description.isBlank()) {
             return List.of();
         }
-        DocmostEndpoints endpoints = DocmostEndpoints.parse(
-                baseUrl == null || baseUrl.isBlank() ? DEFAULT_BASE_URL : baseUrl);
+        DocmostEndpoints endpoints = DocmostEndpoints.parse(baseUrl);
         if (!endpoints.isValid()) {
             return List.of();
         }
@@ -303,7 +301,7 @@ public class DocmostLinkExtractor {
             }
             List<ExtractedLink> result = new ArrayList<>(byExternalId.size());
             for (Candidate candidate : byExternalId.values()) {
-                String fallback = fallbackTitle(candidate);
+                String fallback = fallbackTitle(candidate, endpoints);
                 result.add(new ExtractedLink(
                         candidate.rawUrl,
                         candidate.url,
@@ -393,7 +391,7 @@ public class DocmostLinkExtractor {
             return null;
         }
         String cleanAnchor = cleanAnchor(anchor);
-        if (cleanAnchor != null && looksLikeUrl(cleanAnchor)) {
+        if (cleanAnchor != null && looksLikeUrl(cleanAnchor, endpoints)) {
             cleanAnchor = null;
         }
         String pageId = extractPageId(path);
@@ -460,9 +458,9 @@ public class DocmostLinkExtractor {
         }
     }
 
-    private static String fallbackTitle(Candidate candidate) {
+    private static String fallbackTitle(Candidate candidate, DocmostEndpoints endpoints) {
         if (candidate.anchorText != null && !candidate.anchorText.isBlank()
-                && !looksLikeUrl(candidate.anchorText)) {
+                && !looksLikeUrl(candidate.anchorText, endpoints)) {
             return truncate(candidate.anchorText, MAX_TITLE_LENGTH);
         }
         String fromPath = titleFromPath(candidate.path);
@@ -511,10 +509,18 @@ public class DocmostLinkExtractor {
         return truncate(collapsed, MAX_TITLE_LENGTH);
     }
 
-    private static boolean looksLikeUrl(String text) {
+    private static boolean looksLikeUrl(String text, DocmostEndpoints endpoints) {
         String lower = text.trim().toLowerCase(Locale.ROOT);
         if (lower.startsWith("http://") || lower.startsWith("https://")
-                || lower.startsWith("//") || lower.startsWith("docmost.example.com")) {
+                || lower.startsWith("//")) {
+            return true;
+        }
+        String host = endpoints.host().toLowerCase(Locale.ROOT);
+        if (lower.equals(host)
+                || lower.startsWith(host + "/")
+                || lower.startsWith(host + ":")
+                || lower.startsWith(host + "?")
+                || lower.startsWith(host + "#")) {
             return true;
         }
         if (SCHEME_PREFIX_FOR_ANCHOR.matcher(lower).find()) {

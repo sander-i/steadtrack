@@ -21,7 +21,7 @@ from steadtrack_ai_executor.release_stages import ReleaseRunExecutor
 GIT_BASE = [
     "git",
     "-c", "user.name=invariants-bot",
-    "-c", "user.email=invariants-bot@example.test",
+    "-c", "user.email=invariants-bot@example.com",
     "-c", "commit.gpgsign=false",
     "-c", "core.autocrlf=false",
 ]
