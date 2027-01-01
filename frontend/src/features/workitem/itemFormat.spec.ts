@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { StateCategory } from '@/api/types'
 import {
   eventActionLabel,
@@ -81,7 +81,13 @@ describe('事件值格式化', () => {
     expect(formatEventValue('state_id', 'unknown', lookups)).toBe('unknown')
   })
 
-  it('优先级 / 严重程度 / 工时 / 日期 / 标签', () => {
+  it('优先级 / 严重程度 / 工时 / 日期 / 标签', ({ onTestFinished }) => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    vi.setSystemTime(NOW)
+
     expect(formatEventValue('priority', 'P1')).toBe('高')
     expect(formatEventValue('severity', 'critical')).toBe('严重')
     expect(formatEventValue('estimate_hours', '8.5')).toBe('8.5 小时')
