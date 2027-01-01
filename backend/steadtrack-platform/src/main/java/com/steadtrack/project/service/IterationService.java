@@ -7,6 +7,9 @@ import com.steadtrack.common.web.BadRequestException;
 import com.steadtrack.common.web.ConflictException;
 import com.steadtrack.common.web.ForbiddenException;
 import com.steadtrack.common.web.NotFoundException;
+import com.steadtrack.project.api.IterationBranchPort;
+import com.steadtrack.project.api.WorkItemLinkPort;
+import com.steadtrack.project.api.WorkItemLinkPort.ItemSummary;
 import com.steadtrack.project.api.WorkItemStatsPort;
 import com.steadtrack.project.api.WorkItemStatsPort.ProjectItemCounts;
 import com.steadtrack.project.domain.Iteration;
@@ -15,12 +18,19 @@ import com.steadtrack.project.domain.Project;
 import com.steadtrack.project.dto.IterationCreateRequest;
 import com.steadtrack.project.dto.IterationResponse;
 import com.steadtrack.project.dto.IterationUpdateRequest;
+import com.steadtrack.project.dto.IterationWorkItemSummary;
 import com.steadtrack.project.repository.IterationMapper;
+import com.steadtrack.project.repository.IterationWorkItemMapper;
 import com.steadtrack.project.repository.ProjectMapper;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -28,10 +38,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 迭代管理（M3-2 I-01）：增删改查、状态切换、进度计数。
+ * 迭代管理：CRUD、七阶段状态、基线分支快照、关联工作项与进度计数。
  *
- * <p>规则：名称项目内唯一（3014）；一个项目最多一个 ACTIVE 迭代（3015）；
- * 被工作项引用不可删（3016）；归档项目只读（3003）。</p>
+ * <p>规则：名称项目内唯一（3014）；被工作项引用不可删（3016）；归档项目只读（3003）；
+ * 更新阶段只能进入已启用阶段；项目绑定仓库时基线分支必填且必须存在。</p>
  */
 @Service
 public class IterationService {
@@ -40,19 +50,32 @@ public class IterationService {
 
     /** 名称列长度上限，与 {@code iteration.name varchar(64)} 一致。 */
     private static final int NAME_MAX_LENGTH = 64;
+    private static final int BRANCH_MAX_LENGTH = 255;
 
     private final ProjectMapper projectMapper;
     private final IterationMapper iterationMapper;
+    private final IterationWorkItemMapper iterationWorkItemMapper;
     private final WorkItemStatsPort workItemStatsPort;
+    private final WorkItemLinkPort workItemLinkPort;
+    private final IterationBranchPort iterationBranchPort;
+    private final IterationStageSettingService stageSettingService;
     private final PermissionService permissionService;
 
     public IterationService(ProjectMapper projectMapper,
             IterationMapper iterationMapper,
+            IterationWorkItemMapper iterationWorkItemMapper,
             WorkItemStatsPort workItemStatsPort,
+            WorkItemLinkPort workItemLinkPort,
+            IterationBranchPort iterationBranchPort,
+            IterationStageSettingService stageSettingService,
             PermissionService permissionService) {
         this.projectMapper = projectMapper;
         this.iterationMapper = iterationMapper;
+        this.iterationWorkItemMapper = iterationWorkItemMapper;
         this.workItemStatsPort = workItemStatsPort;
+        this.workItemLinkPort = workItemLinkPort;
+        this.iterationBranchPort = iterationBranchPort;
+        this.stageSettingService = stageSettingService;
         this.permissionService = permissionService;
     }
 
@@ -69,13 +92,13 @@ public class IterationService {
         Map<Long, ProjectItemCounts> counts = workItemStatsPort.countsByIterationIds(
                 iterations.stream().map(Iteration::getId).toList());
         return iterations.stream()
-                .map(iteration -> toResponse(iteration,
+                .map(iteration -> toResponse(project.getId(), iteration,
                         counts.getOrDefault(iteration.getId(), EMPTY_COUNTS)))
                 .toList();
     }
 
     /**
-     * 新建迭代：名称重复 3014；ACTIVE 冲突 3015；日期倒挂 1001。
+     * 新建迭代：名称重复 3014；阶段必须启用；项目绑定仓库时基线分支必填且存在。
      */
     @Transactional
     public IterationResponse create(String key, IterationCreateRequest request) {
@@ -83,47 +106,42 @@ public class IterationService {
         requireActive(project);
 
         String name = normalizeName(request.name());
-        IterationStatus status = request.status() == null
-                ? IterationStatus.PLANNED
-                : IterationStatus.from(request.status());
-        if (status == null) {
-            throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
-                    "status 只允许 PLANNED/ACTIVE/COMPLETED");
-        }
+        IterationStatus status = resolveCreateStatus(project.getId(), request.status());
         requireDateOrder(request.startDate(), request.endDate());
 
         if (iterationMapper.countByName(project.getId(), name, 0L) > 0) {
             throw new ConflictException(ErrorCode.ITERATION_NAME_DUPLICATE,
                     ErrorCode.ITERATION_NAME_DUPLICATE.message());
         }
-        if (status == IterationStatus.ACTIVE
-                && iterationMapper.countActive(project.getId(), 0L) > 0) {
-            throw new ConflictException(ErrorCode.ITERATION_ACTIVE_CONFLICT,
-                    ErrorCode.ITERATION_ACTIVE_CONFLICT.message());
-        }
+        BranchSnapshot branch = resolveCreateBranch(project.getId(), request.baseBranch());
+        Set<Long> itemIds = normalizeItemIds(request.itemIds());
+        validateItems(project.getId(), itemIds);
 
         Iteration iteration = new Iteration();
         iteration.setProjectId(project.getId());
         iteration.setName(name);
         iteration.setGoal(normalizeOptional(request.goal()));
         iteration.setStatus(status.name());
+        iteration.setBaseBranch(branch.baseBranch());
+        iteration.setBaseSha(branch.baseSha());
         iteration.setStartDate(request.startDate());
         iteration.setEndDate(request.endDate());
         iteration.setSort(request.sort() == null ? 0 : request.sort());
         try {
             iterationMapper.insert(iteration);
         } catch (DuplicateKeyException ex) {
-            // 并发兜底：部分唯一索引 uk_iteration_one_active 与名称唯一索引都可能触发，
-            // 按约束名区分，避免把「已有进行中迭代」误报成「名称重复」。
             throw translateDuplicate(ex);
         }
-        log.info("iteration created key={} iterationId={} status={}", key, iteration.getId(),
-                status.name());
+        for (Long itemId : itemIds) {
+            iterationWorkItemMapper.insertIgnore(project.getId(), iteration.getId(), itemId, null);
+        }
+        log.info("iteration created key={} iterationId={} status={} baseBranch={} items={}",
+                key, iteration.getId(), status.name(), branch.baseBranch(), itemIds.size());
         return toResponse(requireIteration(project.getId(), iteration.getId()));
     }
 
     /**
-     * 更新迭代：名称唯一、ACTIVE 唯一、日期倒挂校验同新建。
+     * 更新迭代：名称唯一、阶段启用校验、基线分支校验与关联工作项替换。
      */
     @Transactional
     public IterationResponse update(String key, long iterationId, IterationUpdateRequest request) {
@@ -136,14 +154,13 @@ public class IterationService {
             name = normalizeName(request.name());
         }
         String goal = request.goal() == null ? iteration.getGoal() : normalizeOptional(request.goal());
-        IterationStatus status = iteration.getStatus() == null
-                ? IterationStatus.PLANNED
-                : IterationStatus.from(iteration.getStatus());
+        IterationStatus currentStatus = IterationStatus.from(iteration.getStatus());
+        IterationStatus status = currentStatus == null ? IterationStatus.defaultStatus() : currentStatus;
         if (request.status() != null) {
-            IterationStatus requested = IterationStatus.from(request.status());
-            if (requested == null) {
-                throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
-                        "status 只允许 PLANNED/ACTIVE/COMPLETED");
+            IterationStatus requested = parseStatus(request.status());
+            boolean statusChanged = !Objects.equals(requested.name(), iteration.getStatus());
+            if (statusChanged) {
+                requireStageEnabled(project.getId(), requested);
             }
             status = requested;
         }
@@ -159,37 +176,50 @@ public class IterationService {
             throw new ConflictException(ErrorCode.ITERATION_NAME_DUPLICATE,
                     ErrorCode.ITERATION_NAME_DUPLICATE.message());
         }
-        boolean becomingActive = status == IterationStatus.ACTIVE
-                && !IterationStatus.ACTIVE.name().equals(iteration.getStatus());
-        if (becomingActive && iterationMapper.countActive(project.getId(), iterationId) > 0) {
-            throw new ConflictException(ErrorCode.ITERATION_ACTIVE_CONFLICT,
-                    ErrorCode.ITERATION_ACTIVE_CONFLICT.message());
+
+        String baseBranch = iteration.getBaseBranch();
+        String baseSha = iteration.getBaseSha();
+        if (request.baseBranch() != null) {
+            BranchSnapshot branch = resolveUpdateBranch(project.getId(), request.baseBranch());
+            baseBranch = branch.baseBranch();
+            baseSha = branch.baseSha();
+        }
+        Set<Long> itemIds = request.itemIds() == null ? null : normalizeItemIds(request.itemIds());
+        if (itemIds != null) {
+            validateItems(project.getId(), itemIds);
         }
 
         boolean changed = nameChanged
                 || !Objects.equals(goal, iteration.getGoal())
                 || !status.name().equals(iteration.getStatus())
+                || !Objects.equals(baseBranch, iteration.getBaseBranch())
+                || !Objects.equals(baseSha, iteration.getBaseSha())
                 || !Objects.equals(startDate, iteration.getStartDate())
                 || !Objects.equals(endDate, iteration.getEndDate())
                 || sort != currentSort;
         if (changed) {
             try {
                 iterationMapper.updateIteration(iterationId, project.getId(), name, goal,
-                        status.name(), startDate, endDate, sort);
+                        status.name(), baseBranch, baseSha, startDate, endDate, sort);
             } catch (DuplicateKeyException ex) {
                 throw translateDuplicate(ex);
             }
-            log.info("iteration updated key={} iterationId={} status={}", key, iterationId,
-                    status.name());
+        }
+        if (itemIds != null && itemIdsDiffer(iterationId, itemIds)) {
+            iterationWorkItemMapper.deleteByIterationId(iterationId);
+            for (Long itemId : itemIds) {
+                iterationWorkItemMapper.insertIgnore(project.getId(), iterationId, itemId, null);
+            }
+        }
+        if (changed) {
+            log.info("iteration updated key={} iterationId={} status={} baseBranch={}", key,
+                    iterationId, status.name(), baseBranch);
         }
         return toResponse(requireIteration(project.getId(), iterationId));
     }
 
     /**
-     * 删除迭代：被工作项引用 3016。
-     *
-     * <p>计数口径为「未删除工作项」（设计 §4.1）。软删工作项仍持有 iteration_id，
-     * 由外键 {@code ON DELETE SET NULL} 兜底清理，不阻塞删除。</p>
+     * 删除迭代：被未删除工作项关联引用 3016。
      */
     @Transactional
     public void delete(String key, long iterationId) {
@@ -206,6 +236,119 @@ public class IterationService {
         }
         iterationMapper.deleteIteration(iterationId, project.getId());
         log.info("iteration deleted key={} iterationId={}", key, iterationId);
+    }
+
+    private boolean itemIdsDiffer(long iterationId, Set<Long> desired) {
+        Set<Long> existing = new LinkedHashSet<>(
+                iterationWorkItemMapper.findWorkItemIdsByIterationId(iterationId));
+        return !existing.equals(desired);
+    }
+
+    private IterationStatus resolveCreateStatus(long projectId, String raw) {
+        if (raw == null || raw.isBlank()) {
+            List<IterationStatus> enabled = stageSettingService.enabledStages(projectId);
+            if (!enabled.isEmpty()) {
+                return enabled.get(0);
+            }
+            return IterationStatus.defaultStatus();
+        }
+        IterationStatus status = parseStatus(raw);
+        requireStageEnabled(projectId, status);
+        return status;
+    }
+
+    private static IterationStatus parseStatus(String raw) {
+        IterationStatus status = IterationStatus.from(raw);
+        if (status == null) {
+            throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
+                    "status 只允许 DEV/SELF_TEST/INTEGRATION_TEST/PRODUCT_ACCEPTANCE/"
+                            + "PRE_RELEASE_VERIFY/GRAY/RELEASED");
+        }
+        return status;
+    }
+
+    private void requireStageEnabled(long projectId, IterationStatus status) {
+        if (!stageSettingService.isStageEnabled(projectId, status)) {
+            throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
+                    "迭代阶段未启用：" + status.label() + "（" + status.name() + "）");
+        }
+    }
+
+    private BranchSnapshot resolveCreateBranch(long projectId, String rawBranch) {
+        String branch = trimToNull(rawBranch);
+        if (iterationBranchPort.repositoryConfigured(projectId)) {
+            if (branch == null) {
+                throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
+                        "项目已绑定仓库，baseBranch 必填");
+            }
+            return resolveExistingBranch(projectId, branch);
+        }
+        return new BranchSnapshot(branch, null);
+    }
+
+    private BranchSnapshot resolveUpdateBranch(long projectId, String rawBranch) {
+        String branch = trimToNull(rawBranch);
+        boolean configured = iterationBranchPort.repositoryConfigured(projectId);
+        if (branch == null) {
+            if (configured) {
+                throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
+                        "项目已绑定仓库，baseBranch 必填");
+            }
+            return new BranchSnapshot(null, null);
+        }
+        if (!configured) {
+            return new BranchSnapshot(branch, null);
+        }
+        return resolveExistingBranch(projectId, branch);
+    }
+
+    private BranchSnapshot resolveExistingBranch(long projectId, String branch) {
+        if (branch.length() > BRANCH_MAX_LENGTH) {
+            throw new BadRequestException(ErrorCode.VALIDATION_FAILED, "基线分支名称过长");
+        }
+        String sha = iterationBranchPort.resolveBranchHeadSha(projectId, branch);
+        if (sha == null || sha.isBlank()) {
+            throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
+                    "基线分支不存在：" + branch);
+        }
+        return new BranchSnapshot(branch, sha.trim());
+    }
+
+    private Set<Long> normalizeItemIds(List<Long> rawIds) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (rawIds == null) {
+            return ids;
+        }
+        for (Long id : rawIds) {
+            if (id == null || id <= 0) {
+                throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
+                        "itemIds 含非法工作项 ID");
+            }
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    private Map<Long, ItemSummary> validateItems(long projectId, Set<Long> itemIds) {
+        Map<Long, ItemSummary> result = new HashMap<>();
+        if (itemIds.isEmpty()) {
+            return result;
+        }
+        List<ItemSummary> found = workItemLinkPort.findActiveItems(projectId, itemIds);
+        for (ItemSummary summary : found) {
+            result.put(summary.id(), summary);
+        }
+        if (result.size() != itemIds.size()) {
+            List<Long> missing = new ArrayList<>();
+            for (Long id : itemIds) {
+                if (!result.containsKey(id)) {
+                    missing.add(id);
+                }
+            }
+            throw new BadRequestException(ErrorCode.VALIDATION_FAILED,
+                    "工作项不存在、已删除或不属于当前项目：" + missing);
+        }
+        return result;
     }
 
     private Iteration requireIteration(long projectId, long iterationId) {
@@ -225,9 +368,6 @@ public class IterationService {
         return project;
     }
 
-    /**
-     * 归档项目只读（与 {@code WorkflowStateService#requireActive} 同语义，返回 3003）。
-     */
     private void requireActive(Project project) {
         if (project.isArchived()) {
             throw new ConflictException(ErrorCode.PROJECT_ARCHIVED,
@@ -246,10 +386,15 @@ public class IterationService {
         return trimmed;
     }
 
-    /**
-     * 可选文本：trim 后空串存 NULL，避免出现「空白 goal」。
-     */
     private static String normalizeOptional(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static String trimToNull(String raw) {
         if (raw == null) {
             return null;
         }
@@ -263,9 +408,6 @@ public class IterationService {
         }
     }
 
-    /**
-     * 把数据库唯一约束冲突翻译成业务码：名称唯一 → 3014，ACTIVE 唯一 → 3015。
-     */
     private static ConflictException translateDuplicate(DuplicateKeyException ex) {
         String message = ex.getMostSpecificCause() == null
                 ? "" : Objects.toString(ex.getMostSpecificCause().getMessage(), "");
@@ -277,26 +419,55 @@ public class IterationService {
                 ErrorCode.ITERATION_NAME_DUPLICATE.message());
     }
 
+    private IterationResponse toResponse(long projectId, Iteration iteration,
+            ProjectItemCounts counts) {
+        Map<Long, ItemSummary> itemMap = new LinkedHashMap<>();
+        for (ItemSummary summary : workItemLinkPort.findMountedItems(projectId, iteration.getId())) {
+            itemMap.put(summary.id(), summary);
+        }
+        return toResponseWithCounts(iteration, counts, itemMap);
+    }
+
     private IterationResponse toResponse(Iteration iteration) {
         ProjectItemCounts counts = workItemStatsPort
                 .countsByIterationIds(List.of(iteration.getId()))
                 .getOrDefault(iteration.getId(), EMPTY_COUNTS);
-        return toResponse(iteration, counts);
+        Map<Long, ItemSummary> itemMap = new LinkedHashMap<>();
+        for (ItemSummary summary : workItemLinkPort.findMountedItems(iteration.getProjectId(),
+                iteration.getId())) {
+            itemMap.put(summary.id(), summary);
+        }
+        return toResponseWithCounts(iteration, counts, itemMap);
     }
 
-    private static IterationResponse toResponse(Iteration iteration, ProjectItemCounts counts) {
+    private static IterationResponse toResponseWithCounts(Iteration iteration,
+            ProjectItemCounts counts, Map<Long, ItemSummary> itemMap) {
+        List<IterationWorkItemSummary> items = new ArrayList<>();
+        for (ItemSummary summary : itemMap.values()) {
+            items.add(new IterationWorkItemSummary(summary.id(), summary.itemKey(),
+                    summary.title(), summary.type()));
+        }
+        IterationStatus parsed = IterationStatus.from(iteration.getStatus());
+        String statusLabel = parsed == null ? iteration.getStatus() : parsed.label();
         return new IterationResponse(
                 iteration.getId(),
                 iteration.getName(),
                 iteration.getGoal(),
                 iteration.getStatus(),
+                statusLabel,
+                iteration.getBaseBranch(),
+                iteration.getBaseSha(),
                 iteration.getStartDate(),
                 iteration.getEndDate(),
                 iteration.getSort() == null ? 0 : iteration.getSort(),
                 counts.itemCount(),
                 counts.doneItemCount(),
+                items,
                 iteration.getCreatedAt(),
                 iteration.getUpdatedAt());
+    }
+
+    private record BranchSnapshot(String baseBranch, String baseSha) {
     }
 
     private static final ProjectItemCounts EMPTY_COUNTS = new ProjectItemCounts(0, 0);

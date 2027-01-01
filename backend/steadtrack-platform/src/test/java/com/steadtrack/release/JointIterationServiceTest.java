@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -66,6 +67,11 @@ import com.steadtrack.release.spi.PublishQueueAdvanceEvent;
 import com.steadtrack.release.spi.ReleaseGitLabGateway;
 import com.steadtrack.release.spi.ReleaseLifecycleListener;
 import com.steadtrack.release.spi.ReleaseLifecycleListener.MemberStateEvent;
+import com.steadtrack.release.spi.ReleaseResolutionCompatibilityPort;
+import com.steadtrack.release.spi.ReleaseResolutionCompatibilityPort.CompatibilityRequest;
+import com.steadtrack.release.spi.ReleaseResolutionCompatibilityPort.CompatibilityResult;
+import com.steadtrack.release.spi.ReleaseResolutionCompatibilityPort.CompatibilityStatus;
+import java.util.function.Function;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -120,6 +126,10 @@ class JointIterationServiceTest {
 
     private final AtomicLong seq = new AtomicLong(100);
     private String remoteBaseSha = BASE_1;
+    private Function<CompatibilityRequest, CompatibilityResult> compatibilityHandler =
+            req -> new CompatibilityResult(CompatibilityStatus.UNKNOWN, "未配置探测");
+    private ReleaseResolutionCompatibilityPort compatibilityPort =
+            req -> compatibilityHandler.apply(req);
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -165,7 +175,8 @@ class JointIterationServiceTest {
 
         policyService = new ProjectReleasePolicyService(repository, projectMapper, projectRolePort);
         service = new JointIterationService(repository, policyService, projectMapper,
-                projectRolePort, gwProvider, listenerProvider, null, eventPublisher);
+                projectRolePort, gwProvider, listenerProvider, null, eventPublisher,
+                compatibilityPort);
     }
 
     @Test
@@ -344,6 +355,203 @@ class JointIterationServiceTest {
     }
 
     @Test
+    void bumpRevisionCleansOldIntegrationAndResolutionBranchesAfterCommit() {
+        registerDefaultCandidates();
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
+                "分支清理 bump", null, null, "main", List.of(401L, 402L), false, "idem-bump-clean"),
+                null, ownerPrincipal);
+        long jiId = created.detail().id();
+        ManifestRevision r1 = revById.values().stream()
+                .filter(r -> r.getJointIterationId() == jiId && r.getRevision() == 1)
+                .findFirst().orElseThrow();
+        r1.setIntegrationBranch("integration/ji-" + jiId + "/r1");
+        attachResolvedConflict(jiId, 402L, SHA_44_RES, List.of());
+
+        service.updateMembers("STEADTRACK", jiId,
+                new UpdateMembersRequest(MemberMutationAction.REMOVE, null, 401L, "移除"),
+                ownerPrincipal);
+
+        verify(gitLabGateway).deleteBranch(10L, "integration/ji-" + jiId + "/r1");
+        verify(gitLabGateway).deleteBranch(10L, "resolve/ji-" + jiId + "/STEADTRACK-44/r1");
+        JointIterationEvent event = eventsByJi.get(jiId).stream()
+                .filter(e -> "BRANCH_CLEANUP_SUCCEEDED".equals(e.getEventType()))
+                .findFirst().orElseThrow();
+        assertThat((List<?>) event.getData().get("deletedBranches")).hasSize(2);
+    }
+
+    @Test
+    void cancelCleansCurrentRevisionWhitelistedBranches() {
+        registerDefaultCandidates();
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
+                "分支清理 cancel", null, null, "main", List.of(401L, 402L), false, "idem-cancel-clean"),
+                null, ownerPrincipal);
+        long jiId = created.detail().id();
+        ManifestRevision r1 = revById.values().stream()
+                .filter(r -> r.getJointIterationId() == jiId && r.getRevision() == 1)
+                .findFirst().orElseThrow();
+        r1.setIntegrationBranch("integration/ji-" + jiId + "/r1");
+        attachResolvedConflict(jiId, 402L, SHA_44_RES, List.of());
+
+        service.cancel("STEADTRACK", jiId, new CancelJointIterationRequest("不发了"), ownerPrincipal);
+
+        verify(gitLabGateway).deleteBranch(10L, "integration/ji-" + jiId + "/r1");
+        verify(gitLabGateway).deleteBranch(10L, "resolve/ji-" + jiId + "/STEADTRACK-44/r1");
+    }
+
+    @Test
+    void branchCleanupNeverDeletesBaseProtectedOrOtherIterationBranches() {
+        registerDefaultCandidates();
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
+                "分支越界保护", null, null, "main", List.of(401L, 402L), false, "idem-protect"),
+                null, ownerPrincipal);
+        long jiId = created.detail().id();
+        ManifestRevision r1 = revById.values().stream()
+                .filter(r -> r.getJointIterationId() == jiId && r.getRevision() == 1)
+                .findFirst().orElseThrow();
+        r1.setIntegrationBranch("main");
+        List<JointIterationMember> members = listRevMembers(r1.getId());
+        members.get(0).setResolutionBranch("integration/ji-" + (jiId + 1) + "/r1");
+        members.get(1).setResolutionBranch("refs/heads/protected");
+
+        service.updateMembers("STEADTRACK", jiId,
+                new UpdateMembersRequest(MemberMutationAction.REMOVE, null, 401L, "移除"),
+                ownerPrincipal);
+        service.cancel("STEADTRACK", jiId, new CancelJointIterationRequest("取消"), ownerPrincipal);
+
+        verify(gitLabGateway, never()).deleteBranch(anyLong(), anyString());
+        assertThat(eventsByJi.get(jiId))
+                .noneMatch(e -> "BRANCH_CLEANUP_SUCCEEDED".equals(e.getEventType()));
+    }
+
+    @Test
+    void branchCleanupFailureRecordsRetryableEventAndRetrySucceeds() {
+        registerDefaultCandidates();
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
+                "清理失败重试", null, null, "main", List.of(401L, 402L), false, "idem-retry-clean"),
+                null, ownerPrincipal);
+        long jiId = created.detail().id();
+        ManifestRevision r1 = revById.values().stream()
+                .filter(r -> r.getJointIterationId() == jiId && r.getRevision() == 1)
+                .findFirst().orElseThrow();
+        String branch = "resolve/ji-" + jiId + "/STEADTRACK-44/r1";
+        r1.setIntegrationBranch("integration/ji-" + jiId + "/r1");
+        attachResolvedConflict(jiId, 402L, SHA_44_RES, List.of());
+        doThrow(new IllegalStateException("GitLab 503"))
+                .doAnswer(inv -> null)
+                .when(gitLabGateway).deleteBranch(10L, branch);
+
+        service.updateMembers("STEADTRACK", jiId,
+                new UpdateMembersRequest(MemberMutationAction.REMOVE, null, 401L, "移除"),
+                ownerPrincipal);
+
+        JointIterationEvent failed = eventsByJi.get(jiId).stream()
+                .filter(e -> "BRANCH_CLEANUP_FAILED".equals(e.getEventType()))
+                .findFirst().orElseThrow();
+        assertThat(failed.getRevisionId()).isEqualTo(r1.getId());
+        assertThat(failed.getData()).containsEntry("retryable", true);
+        assertThat(String.valueOf(failed.getData().get("failedBranches"))).contains(branch);
+
+        service.retryBranchCleanup("STEADTRACK", jiId, ownerPrincipal);
+
+        verify(gitLabGateway, org.mockito.Mockito.times(2)).deleteBranch(10L, branch);
+        assertThat(eventsByJi.get(jiId))
+                .anyMatch(e -> "BRANCH_CLEANUP_SUCCEEDED".equals(e.getEventType())
+                        && "重试清理旧版本临时分支成功（共 1 个）".equals(e.getMessage()));
+    }
+
+    @Test
+    void rebaseBaseKeepsCompatiblyResolvedMemberWhenProbeReturnsCompatible() {
+        registerDefaultCandidates();
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
+                "兼容保留", null, null, "main", List.of(401L, 402L), false, "idem-compat"),
+                null, ownerPrincipal);
+        long jiId = created.detail().id();
+        ConflictResolution cr = attachResolvedConflict(jiId, 402L, SHA_44_RES,
+                List.of("backend/src/Order.java"));
+        compatibilityHandler = req -> new CompatibilityResult(
+                CompatibilityStatus.COMPATIBLE, "merge-tree 干净");
+        remoteBaseSha = BASE_2;
+
+        JointIterationDetailResponse rebased = service.rebaseBase("STEADTRACK", jiId,
+                new RebaseBaseRequest(null, "拉齐"), ownerPrincipal);
+
+        assertThat(rebased.currentRevision()).isEqualTo(2);
+        assertThat(rebased.selectedRevision().baseSha()).isEqualTo(BASE_2);
+        var kept = rebased.selectedRevision().members().stream()
+                .filter(m -> m.workItemId() == 402L).findFirst().orElseThrow();
+        assertThat(kept.effectiveSha()).isEqualTo(SHA_44_RES);
+        assertThat(kept.resolutionId()).isEqualTo(cr.getId());
+        assertThat(kept.memberStatus()).isEqualTo(MemberStatus.RESOLVED);
+        assertThat(cr.getApprovalStatus()).isNotEqualTo(ConflictApprovalStatus.INVALIDATED);
+        assertThat(eventsByJi.get(jiId))
+                .noneMatch(e -> "RESOLUTION_INVALIDATED".equals(e.getEventType()));
+    }
+
+    @Test
+    void rebaseBaseConservativelyResetsIncompatibleOrFailingProbeAndRecordsReasons() {
+        registerDefaultCandidates();
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
+                "不兼容重置", null, null, "main", List.of(401L, 402L), false, "idem-incompat"),
+                null, ownerPrincipal);
+        long jiId = created.detail().id();
+        ConflictResolution cr = attachResolvedConflict(jiId, 402L, SHA_44_RES,
+                List.of("backend/src/Order.java"));
+        compatibilityHandler = req -> new CompatibilityResult(
+                CompatibilityStatus.INCOMPATIBLE, "重叠文件冲突");
+        remoteBaseSha = BASE_2;
+
+        JointIterationDetailResponse rebased = service.rebaseBase("STEADTRACK", jiId,
+                new RebaseBaseRequest(null, "拉齐"), ownerPrincipal);
+
+        var reset = rebased.selectedRevision().members().stream()
+                .filter(m -> m.workItemId() == 402L).findFirst().orElseThrow();
+        assertThat(reset.effectiveSha()).isEqualTo(SHA_44);
+        assertThat(reset.resolutionId()).isNull();
+        assertThat(reset.memberStatus()).isEqualTo(MemberStatus.INVALIDATED);
+        assertThat(cr.getApprovalStatus()).isEqualTo(ConflictApprovalStatus.INVALIDATED);
+        JointIterationEvent event = eventsByJi.get(jiId).stream()
+                .filter(e -> "RESOLUTION_INVALIDATED".equals(e.getEventType()))
+                .findFirst().orElseThrow();
+        assertThat(event.getMessage()).contains("基线兼容性探测");
+        assertThat((List<?>) event.getData().get("decisions")).hasSize(1);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> decision = (Map<String, Object>)
+                ((List<?>) event.getData().get("decisions")).get(0);
+        assertThat(decision.get("compatible")).isEqualTo(false);
+        assertThat((String) decision.get("reason")).contains("无法干净合入新基线");
+    }
+
+    @Test
+    void rebaseBaseFallsBackToConservativeResetWhenProbeThrows() {
+        registerDefaultCandidates();
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
+                "探测异常", null, null, "main", List.of(401L, 402L), false, "idem-ex"),
+                null, ownerPrincipal);
+        long jiId = created.detail().id();
+        ConflictResolution cr = attachResolvedConflict(jiId, 402L, SHA_44_RES, List.of());
+        compatibilityHandler = req -> {
+            throw new IllegalStateException("merge-tree 超时");
+        };
+        remoteBaseSha = BASE_2;
+
+        JointIterationDetailResponse rebased = service.rebaseBase("STEADTRACK", jiId,
+                new RebaseBaseRequest(null, "拉齐"), ownerPrincipal);
+
+        var reset = rebased.selectedRevision().members().stream()
+                .filter(m -> m.workItemId() == 402L).findFirst().orElseThrow();
+        assertThat(reset.effectiveSha()).isEqualTo(SHA_44);
+        assertThat(reset.memberStatus()).isEqualTo(MemberStatus.INVALIDATED);
+        assertThat(cr.getApprovalStatus()).isEqualTo(ConflictApprovalStatus.INVALIDATED);
+        JointIterationEvent event = eventsByJi.get(jiId).stream()
+                .filter(e -> "RESOLUTION_INVALIDATED".equals(e.getEventType()))
+                .findFirst().orElseThrow();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> decision = (Map<String, Object>)
+                ((List<?>) event.getData().get("decisions")).get(0);
+        assertThat((String) decision.get("reason")).contains("调用异常").contains("merge-tree 超时");
+    }
+
+    @Test
     void rebaseBaseAndCancelManageLifecycleAndReleaseOwnership() {
         registerDefaultCandidates();
         CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
@@ -499,9 +707,16 @@ class JointIterationServiceTest {
     @Test
     void listUsesBatchQueriesWithoutCallingGitLabGatewayInLoop() {
         registerDefaultCandidates();
-        service.create("STEADTRACK", new CreateJointIterationRequest(
+        CreateOutcome created = service.create("STEADTRACK", new CreateJointIterationRequest(
                 "批量列表测试", null, null, "main", List.of(401L), false, "list-1"),
                 null, ownerPrincipal);
+        JointIteration ji = jiMap.get(created.detail().id());
+        ji.setIterationStage("INTEGRATION_TEST");
+        ManifestRevision rev = revById.values().stream()
+                .filter(r -> r.getJointIterationId() == ji.getId())
+                .findFirst().orElseThrow();
+        rev.setMrUrl("https://gitlab.example.com/team/steadtrack/-/merge_requests/215");
+        rev.setIntegrationBranch("integration/ji-1/r1");
         // 重置 mock 调用计数以验证 list 本身不调 GitLab 且使用批量查询
         org.mockito.Mockito.clearInvocations(gitLabGateway, repository);
 
@@ -509,9 +724,60 @@ class JointIterationServiceTest {
                 "STEADTRACK", null, null, null, null, 1, 20, ownerPrincipal);
         assertThat(page.total()).isEqualTo(1L);
         assertThat(page.list()).hasSize(1);
+        assertThat(page.list().get(0).iterationStage()).isEqualTo("INTEGRATION_TEST");
+        assertThat(page.list().get(0).currentRevisionMrUrl())
+                .isEqualTo("https://gitlab.example.com/team/steadtrack/-/merge_requests/215");
+        assertThat(page.list().get(0).currentRevisionIntegrationBranch())
+                .isEqualTo("integration/ji-1/r1");
         verify(gitLabGateway, never()).getBranchHeadSha(anyLong(), anyString());
         verify(repository).findCurrentRevisionsByJointIterationIds(any());
         verify(repository).listMembersByRevisionIds(any());
+    }
+
+    private ConflictResolution attachResolvedConflict(long jiId, long workItemId,
+            String resolvedSha, List<String> conflictFiles) {
+        JointIteration ji = jiMap.get(jiId);
+        ManifestRevision rev = revById.values().stream()
+                .filter(r -> r.getJointIterationId() == jiId
+                        && r.getRevision() == ji.getCurrentRevision())
+                .findFirst().orElseThrow();
+        List<JointIterationMember> members = listRevMembers(rev.getId());
+        JointIterationMember target = members.stream()
+                .filter(m -> m.getWorkItemId() == workItemId).findFirst().orElseThrow();
+        List<JointIterationMember> preceding = members.stream()
+                .filter(m -> m.getMergeOrder() < target.getMergeOrder()).toList();
+        String hash = ManifestRevisionRules.computeResolvedAgainstHash(
+                rev.getBaseSha(), target.getSourceSha(),
+                ManifestRevisionRules.toMemberSnapshots(preceding));
+        ConflictResolution cr = new ConflictResolution();
+        cr.setId(seq.incrementAndGet());
+        cr.setResolutionKey("res_" + jiId + "_" + rev.getRevision() + "_" + workItemId);
+        cr.setJointIterationId(jiId);
+        cr.setRevisionId(rev.getId());
+        cr.setRevision(rev.getRevision());
+        cr.setMemberId(target.getId());
+        cr.setMemberWorkItemId(workItemId);
+        cr.setResolutionBranch("resolve/ji-" + jiId + "/" + target.getItemKey()
+                + "/r" + rev.getRevision());
+        cr.setBaseSha(rev.getBaseSha());
+        cr.setSourceSha(target.getSourceSha());
+        cr.setResolvedCommitSha(resolvedSha);
+        cr.setResolvedAgainstHash(hash);
+        cr.setConflictFiles(conflictFiles);
+        cr.setResolverType(ProducerType.AI);
+        cr.setRuleRiskLevel(RiskLevel.MEDIUM);
+        cr.setFinalRiskLevel(RiskLevel.MEDIUM);
+        cr.setApprovalStatus(ConflictApprovalStatus.NOT_REQUIRED);
+        resolutionsById.put(cr.getId(), cr);
+
+        target.setEffectiveSha(resolvedSha);
+        target.setResolutionId(cr.getId());
+        target.setResolutionKey(cr.getResolutionKey());
+        target.setResolutionBranch(cr.getResolutionBranch());
+        target.setResolvedAgainstHash(hash);
+        target.setConflictFiles(conflictFiles);
+        target.setMemberStatus(MemberStatus.RESOLVED);
+        return cr;
     }
 
     private void registerDefaultCandidates() {

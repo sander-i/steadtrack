@@ -32,8 +32,14 @@ public class Iteration {
 
     private String goal;
 
-    /** {@link IterationStatus} 名称：PLANNED / ACTIVE / COMPLETED。 */
+    /** {@link IterationStatus} 名称：七阶段之一，默认 DEV。 */
     private String status;
+
+    /** 基线分支，可空；项目配置仓库时必填。 */
+    private String baseBranch;
+
+    /** 基线分支 HEAD 快照（40 位 SHA），可空。 */
+    private String baseSha;
 
     private LocalDate startDate;
 

@@ -480,6 +480,7 @@ export interface JointIterationSummaryResponse {
   projectKey: string
   iterationId: string | null
   iterationName: string | null
+  iterationStage: string | null
   title: string
   baseRef: string
   status: JointIterationStatus
@@ -488,6 +489,8 @@ export interface JointIterationSummaryResponse {
   queuePosition: number | null
   enqueuedAt: string | null
   currentRevisionStatus: ManifestRevisionStatus | null
+  currentRevisionMrUrl: string | null
+  currentRevisionIntegrationBranch: string | null
   riskLevel: RiskLevel | null
   memberCount: number
   unresolvedConflictCount: number
@@ -690,6 +693,7 @@ export interface JointIterationDetailResponse {
   projectKey: string
   iterationId: string | null
   iterationName: string | null
+  iterationStage: string | null
   title: string
   description: string | null
   baseRef: string

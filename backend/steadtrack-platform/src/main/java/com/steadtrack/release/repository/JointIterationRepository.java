@@ -82,7 +82,8 @@ public class JointIterationRepository {
                     + "ji.enqueued_at, ji.release_snapshot_id, ji.idempotency_key, ji.version, "
                     + "ji.created_by, ji.updated_by, ji.created_at, ji.updated_at, "
                     + "ji.published_at, ji.rolled_back_at, ji.canceled_at, "
-                    + "p.key AS project_key, it.name AS iteration_name";
+                    + "p.key AS project_key, it.name AS iteration_name, "
+                    + "it.status AS iteration_stage";
 
     private static final String REVISION_COLUMNS =
             "r.id, r.joint_iteration_id, r.revision, r.status, r.base_ref, r.base_sha, "
@@ -1918,6 +1919,7 @@ public class JointIterationRepository {
         ji.setCanceledAt(offset(rs, "canceled_at"));
         ji.setProjectKey(rs.getString("project_key"));
         ji.setIterationName(rs.getString("iteration_name"));
+        ji.setIterationStage(rs.getString("iteration_stage"));
         return ji;
     }
 

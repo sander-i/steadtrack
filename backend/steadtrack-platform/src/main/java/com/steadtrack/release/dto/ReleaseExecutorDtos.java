@@ -378,7 +378,7 @@ public final class ReleaseExecutorDtos {
             String releaseCommitSha,
             String verifiedTreeSha,
             String releaseTag,
-            String promotedArtifactRef,
+            String artifactRef,
             List<String> cleanedBranches,
             String summary) {
     }

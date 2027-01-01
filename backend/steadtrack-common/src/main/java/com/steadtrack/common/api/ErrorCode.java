@@ -168,6 +168,7 @@ public enum ErrorCode {
     RELEASE_FORBIDDEN(9019, 403, "无权限执行该发布编排操作"),
     RELEASE_GITLAB_ERROR(9020, 502, "GitLab 发布网关调用失败"),
     RELEASE_BRANCH_PROTECTED(9021, 403, "禁止向受保护分支写入"),
+    RELEASE_ARTIFACT_PROMOTION_FAILED(9022, 502, "制品晋升失败或未配置晋升适配器"),
 
     // ------------------------------------------------------------------
     // 10xxx 集成治理与 Provider 插件

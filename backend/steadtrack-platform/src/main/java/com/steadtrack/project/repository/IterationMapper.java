@@ -51,18 +51,6 @@ public interface IterationMapper extends BaseMapper<Iteration> {
             @Param("excludeId") long excludeId);
 
     /**
-     * 项目内 ACTIVE 迭代数量，排除指定 ID。
-     *
-     * <p>并发下两个请求可能同时通过该检查，最终由部分唯一索引
-     * {@code uk_iteration_one_active} 兜底（→ 3015）。</p>
-     */
-    @Select("""
-            SELECT count(*) FROM iteration
-             WHERE project_id = #{projectId} AND status = 'ACTIVE' AND id <> #{excludeId}
-            """)
-    long countActive(@Param("projectId") long projectId, @Param("excludeId") long excludeId);
-
-    /**
      * 更新全部可变字段；{@code updated_at} 由数据库触发器维护。
      */
     @Update("""
@@ -70,6 +58,8 @@ public interface IterationMapper extends BaseMapper<Iteration> {
                SET name = #{name},
                    goal = #{goal},
                    status = #{status},
+                   base_branch = #{baseBranch},
+                   base_sha = #{baseSha},
                    start_date = #{startDate},
                    end_date = #{endDate},
                    sort = #{sort},
@@ -81,6 +71,8 @@ public interface IterationMapper extends BaseMapper<Iteration> {
             @Param("name") String name,
             @Param("goal") String goal,
             @Param("status") String status,
+            @Param("baseBranch") String baseBranch,
+            @Param("baseSha") String baseSha,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate,
             @Param("sort") int sort);

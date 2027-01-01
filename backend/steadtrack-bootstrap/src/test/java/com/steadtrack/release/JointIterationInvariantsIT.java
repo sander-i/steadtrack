@@ -76,6 +76,8 @@ class JointIterationInvariantsIT extends AiTestSupport {
     static void registerReleaseGitLabProperties(DynamicPropertyRegistry registry) {
         registry.add("steadtrack.release.gitlab-base-url", GITLAB::baseUrl);
         registry.add("steadtrack.release.gitlab-token", () -> GITLAB_TOKEN);
+        registry.add("steadtrack.release.artifact-promote.base-url", GITLAB::baseUrl);
+        registry.add("steadtrack.release.artifact-promote.token", () -> GITLAB_TOKEN);
     }
 
     @BeforeEach
@@ -332,7 +334,7 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 "releaseCommitSha", releaseCommit,
                 "verifiedTreeSha", simTree,
                 "releaseTag", "release/JI-" + jiId + "-r4",
-                "promotedArtifactRef", "release-ji" + jiId + "-r4-99999999",
+                "artifactRef", "rc-ji" + jiId + "-r4-99999999",
                 "cleanedBranches", List.of("integration/ji-" + jiId + "/r4")));
 
         ResponseEntity<String> publishedDetail = exchange(
@@ -694,7 +696,8 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 "published", true,
                 "releaseCommitSha", "abababababababababababababababababababab",
                 "verifiedTreeSha", "4444444444444444444444444444444444444444",
-                "releaseTag", "release/JI-" + jiId + "-r2"));
+                "releaseTag", "release/JI-" + jiId + "-r2",
+                "artifactRef", "rc-ji" + jiId + "-r2"));
 
         ResponseEntity<String> forwardFixBlock = exchange(
                 "/api/v1/projects/" + key + "/releases/" + jiId + "/rollback",
@@ -745,7 +748,8 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 "published", true,
                 "releaseCommitSha", BASE_S1,
                 "verifiedTreeSha", "tree_a_1",
-                "releaseTag", "release/JI-" + ji1 + "-r1"));
+                "releaseTag", "release/JI-" + ji1 + "-r1",
+                "artifactRef", "rc-ji" + ji1 + "-r1"));
 
         // JI-2 应自动基于 S1 生成 r2，保持 QUEUED 并自动派发 r2 PRECHECK
         JsonNode ji2AfterDrift = body(exchange("/api/v1/projects/" + key + "/releases/" + ji2,
@@ -792,7 +796,8 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 "published", true,
                 "releaseCommitSha", BASE_S2,
                 "verifiedTreeSha", "tree_b_2",
-                "releaseTag", "release/JI-" + ji2 + "-r2"));
+                "releaseTag", "release/JI-" + ji2 + "-r2",
+                "artifactRef", "rc-ji" + ji2 + "-r2"));
         assertThat(body(exchange("/api/v1/projects/" + key + "/releases/" + ji2,
                 HttpMethod.GET, emptyEntity(admin))).path("data").path("status").asText())
                 .isEqualTo("PUBLISHED");
@@ -829,7 +834,8 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 "published", true,
                 "releaseCommitSha", baseS3,
                 "verifiedTreeSha", "tree_c_1",
-                "releaseTag", "release/JI-" + ji3 + "-r1"));
+                "releaseTag", "release/JI-" + ji3 + "-r1",
+                "artifactRef", "rc-ji" + ji3 + "-r1"));
 
         JsonNode ji4Strict = body(exchange("/api/v1/projects/" + key + "/releases/" + ji4,
                 HttpMethod.GET, emptyEntity(admin))).path("data");
@@ -937,6 +943,56 @@ class JointIterationInvariantsIT extends AiTestSupport {
                 admin, etag);
         assertThat(wsPut.getStatusCode()).as(wsPut.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(heartbeat().getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void jointIterationSummaryAndDetailExposeLinkedIterationStage() {
+        String admin = adminToken();
+        String key = nextKey();
+        long projectId = createProject(admin, key).path("id").asLong();
+        String gitlabPid = String.valueOf(1000 + projectId);
+        GITLAB.setBranchHead(gitlabPid, "main", BASE_S0);
+        configureReleaseProject(admin, key, gitlabPid);
+
+        ResponseEntity<String> iterResp = exchange("/api/v1/projects/" + key + "/iterations",
+                HttpMethod.POST, jsonEntity(Map.of("name", "联合发布迭代"), admin));
+        assertThat(iterResp.getStatusCode()).as(iterResp.getBody()).isEqualTo(HttpStatus.OK);
+        long iterationId = body(iterResp).path("data").path("id").asLong();
+
+        long itemId = registerManualItem(admin, key, gitlabPid, "环境映射任务",
+                "feat/env-stage", SHA_TASK1, List.of("backend/src/Env.java"));
+
+        ResponseEntity<String> created = exchange("/api/v1/projects/" + key + "/releases",
+                HttpMethod.POST, jsonEntity(Map.of(
+                        "title", "迭代阶段映射测试",
+                        "iterationId", iterationId,
+                        "baseRef", "main",
+                        "workItemIds", List.of(itemId),
+                        "autoPrecheck", false), admin));
+        assertThat(created.getStatusCode()).as(created.getBody()).isEqualTo(HttpStatus.CREATED);
+        long jiId = body(created).path("data").path("id").asLong();
+        assertThat(body(created).path("data").path("iterationStage").asText()).isEqualTo("DEV");
+
+        ResponseEntity<String> patched = exchange(
+                "/api/v1/projects/" + key + "/iterations/" + iterationId,
+                HttpMethod.PATCH, jsonEntity(Map.of("status", "INTEGRATION_TEST"), admin));
+        assertThat(patched.getStatusCode()).as(patched.getBody()).isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<String> detailResp = exchange(
+                "/api/v1/projects/" + key + "/releases/" + jiId,
+                HttpMethod.GET, emptyEntity(admin));
+        assertThat(detailResp.getStatusCode()).as(detailResp.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(body(detailResp).path("data").path("iterationStage").asText())
+                .isEqualTo("INTEGRATION_TEST");
+
+        ResponseEntity<String> listResp = exchange("/api/v1/projects/" + key + "/releases",
+                HttpMethod.GET, emptyEntity(admin));
+        assertThat(listResp.getStatusCode()).as(listResp.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode summary = body(listResp).path("data").path("list").get(0);
+        assertThat(summary.path("id").asLong()).isEqualTo(jiId);
+        assertThat(summary.path("iterationStage").asText()).isEqualTo("INTEGRATION_TEST");
+        assertThat(summary.has("currentRevisionMrUrl")).isTrue();
+        assertThat(summary.has("currentRevisionIntegrationBranch")).isTrue();
     }
 
     private void completeAiToAcceptance(String admin, String itemKey, String sha,
@@ -1110,6 +1166,7 @@ class JointIterationInvariantsIT extends AiTestSupport {
             try {
                 server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
                 server.createContext("/api/v4/", this::handle);
+                server.createContext("/promote", this::handlePromote);
                 server.start();
             } catch (IOException ex) {
                 throw new IllegalStateException("启动受控 GitLab HTTP 测试端点失败", ex);
@@ -1148,6 +1205,26 @@ class JointIterationInvariantsIT extends AiTestSupport {
         String getMrState(String pid, long iid) {
             MrState st = mrsByPid.getOrDefault(pid, Map.of()).get(iid);
             return st == null ? null : st.state;
+        }
+
+        private void handlePromote(HttpExchange exchange) throws IOException {
+            String auth = exchange.getRequestHeaders().getFirst("Authorization");
+            if (!("Bearer " + GITLAB_TOKEN).equals(auth)) {
+                sendJson(exchange, 401, Map.of("error", "unauthorized"));
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJson(exchange, 405, Map.of("error", "method not allowed"));
+                return;
+            }
+            String body = new String(exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8);
+            JsonNode payload = mapper.readTree(body);
+            String artifactRef = payload.path("artifactRef").asText("");
+            String releaseTag = payload.path("releaseTag").asText("");
+            sendJson(exchange, 200, Map.of(
+                    "promotedArtifactRef", "prod-" + artifactRef,
+                    "deploymentReceipt", "receipt-" + releaseTag));
         }
 
         private void handle(HttpExchange exchange) throws IOException {

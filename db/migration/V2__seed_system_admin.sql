@@ -30,7 +30,7 @@ VALUES (
     'admin',
     '${admin_password_hash}',
     '系统管理员',
-    'admin@example.com',
+    'admin@steadtrack.local',
     'ACTIVE',
     true
 )

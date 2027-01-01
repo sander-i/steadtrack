@@ -8,6 +8,7 @@
  */
 import { request } from '@/api/client'
 import type { PageResult, StateCategory } from '@/api/types'
+import type { IterationRefRecord } from '@/api/iterations'
 
 export type WorkItemType = 'REQUIREMENT' | 'BUG' | 'TASK'
 export type WorkItemPriority = 'P0' | 'P1' | 'P2' | 'P3'
@@ -555,6 +556,14 @@ export function submitVerification(
 export function listChildren(itemKey: string): Promise<ChildrenResponse> {
   return request<ChildrenResponse>({
     url: `${itemPath(itemKey)}/children`,
+    method: 'GET',
+  }).then((res) => res.data)
+}
+
+/** 工作项自身及全部后代挂载的去重迭代（需求聚合读取）。 */
+export function listWorkItemIterations(itemKey: string): Promise<IterationRefRecord[]> {
+  return request<IterationRefRecord[]>({
+    url: `${itemPath(itemKey)}/iterations`,
     method: 'GET',
   }).then((res) => res.data)
 }

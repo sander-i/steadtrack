@@ -9,7 +9,25 @@
  */
 import { request } from '@/api/client'
 
-export type IterationStatus = 'PLANNED' | 'ACTIVE' | 'COMPLETED'
+export type IterationStageCode =
+  | 'DEV'
+  | 'SELF_TEST'
+  | 'INTEGRATION_TEST'
+  | 'PRODUCT_ACCEPTANCE'
+  | 'PRE_RELEASE_VERIFY'
+  | 'GRAY'
+  | 'RELEASED'
+
+/** 后端阶段代码（固定七阶段，项目可启停）；保留 string 兼容未知阶段回显。 */
+export type IterationStatus = IterationStageCode | (string & {})
+
+/** 迭代关联工作项摘要（IterationWorkItemSummary）。 */
+export interface IterationWorkItemSummary {
+  id: string
+  itemKey: string
+  title: string
+  type: string
+}
 
 /** 迭代响应（IterationResponse）。 */
 export interface IterationRecord {
@@ -17,13 +35,43 @@ export interface IterationRecord {
   name: string
   goal: string | null
   status: IterationStatus
+  statusLabel?: string | null
+  baseBranch: string | null
+  baseSha?: string | null
   startDate: string | null
   endDate: string | null
   sort: number
   itemTotal: number
   itemDone: number
+  items?: IterationWorkItemSummary[]
   createdAt: string
   updatedAt: string
+}
+
+/** 工作项聚合挂载的迭代摘要（IterationRefResponse）。 */
+export interface IterationRefRecord {
+  id: string
+  name: string
+  status: IterationStatus
+  baseBranch: string | null
+}
+
+/** 项目迭代阶段设置（IterationStageSettingResponse）。 */
+export interface IterationStageSetting {
+  stageCode: IterationStageCode | (string & {})
+  label: string
+  order: number
+  enabled: boolean
+}
+
+export interface IterationStageSettingsRecord {
+  version: string
+  stages: IterationStageSetting[]
+}
+
+export interface IterationStageTogglePayload {
+  stageCode: string
+  enabled: boolean
 }
 
 /** 里程碑响应（MilestoneResponse）。 */
@@ -45,6 +93,8 @@ export interface IterationCreatePayload {
   name: string
   goal?: string | null
   status?: IterationStatus
+  baseBranch?: string | null
+  itemIds?: string[]
   startDate?: string | null
   endDate?: string | null
   sort?: number
@@ -55,6 +105,8 @@ export interface IterationUpdatePayload {
   name?: string
   goal?: string | null
   status?: IterationStatus
+  baseBranch?: string | null
+  itemIds?: string[]
   startDate?: string | null
   endDate?: string | null
   sort?: number
@@ -119,6 +171,37 @@ export function deleteIteration(projectKey: string, id: string): Promise<void> {
     url: `${projectPath(projectKey, 'iterations')}/${encodeURIComponent(id)}`,
     method: 'DELETE',
   }).then(() => undefined)
+}
+
+// ---------------------------------------------------------------------------
+// 迭代阶段设置（项目设置 · 迭代阶段）
+// ---------------------------------------------------------------------------
+
+function iterationStageSettingsPath(projectKey: string): string {
+  return `/projects/${encodeURIComponent(projectKey)}/settings/iteration-stages`
+}
+
+export function listIterationStageSettings(
+  projectKey: string,
+): Promise<IterationStageSettingsRecord> {
+  return request<IterationStageSettingsRecord>({
+    url: iterationStageSettingsPath(projectKey),
+    method: 'GET',
+  }).then((res) => res.data)
+}
+
+/** PUT 使用读取时返回的 version 作为 If-Match 乐观锁版本。 */
+export function updateIterationStageSettings(
+  projectKey: string,
+  version: string | number,
+  stages: IterationStageTogglePayload[],
+): Promise<IterationStageSettingsRecord> {
+  return request<IterationStageSettingsRecord>({
+    url: iterationStageSettingsPath(projectKey),
+    method: 'PUT',
+    headers: { 'If-Match': `"${String(version)}"` },
+    data: { stages },
+  }).then((res) => res.data)
 }
 
 // ---------------------------------------------------------------------------

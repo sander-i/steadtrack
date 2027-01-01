@@ -20,6 +20,8 @@ import {
   type ResolveConflictsRequest,
 } from '@/api/releases'
 import { isArchivedProject } from '@/features/project/projectPermissions'
+import { iterationStageKeys } from '@/api/queryKeys'
+import { listIterationStageSettings, type IterationStageSetting } from '@/api/iterations'
 import { useProjectContext } from '@/features/project/useProjectContext'
 import CopyableCode from './CopyableCode.vue'
 import ReleaseAuditTimeline from './ReleaseAuditTimeline.vue'
@@ -40,6 +42,7 @@ import {
   resolveReleaseErrorMessage,
   shortSha,
 } from './releaseFormat'
+import { releaseStageBadge } from './releaseEnvironments'
 import { releaseKeys, rememberReleaseKey } from './releaseQueryKeys'
 
 const route = useRoute()
@@ -133,6 +136,21 @@ const detail = computed<JointIterationDetailResponse | null>(
   () => detailQuery.data.value ?? null,
 )
 const selectedRevision = computed(() => detail.value?.selectedRevision ?? null)
+
+const stageSettingsQuery = useQuery({
+  queryKey: computed(() => iterationStageKeys.settings(projectKey.value)),
+  queryFn: () => listIterationStageSettings(projectKey.value),
+  enabled: computed(() => Boolean(projectKey.value)),
+  retry: false,
+})
+
+const stageSettings = computed<IterationStageSetting[] | undefined>(
+  () => stageSettingsQuery.data.value?.stages,
+)
+
+const detailStageBadge = computed(() =>
+  releaseStageBadge(detail.value?.iterationStage ?? null, stageSettings.value),
+)
 
 watch(
   detail,
@@ -632,6 +650,14 @@ watch(releaseId, () => {
               data-test="detail-status-tag"
             >
               {{ jointIterationStatusText(detail.status) }}
+            </el-tag>
+            <el-tag
+              v-if="detailStageBadge"
+              size="small"
+              :type="detailStageBadge.tone"
+              data-test="detail-env-tag"
+            >
+              {{ detailStageBadge.text }}
             </el-tag>
             <span class="detail-branch">
               目标基线：<code>{{ formatBranchShortName(detail.baseRef) }}</code>

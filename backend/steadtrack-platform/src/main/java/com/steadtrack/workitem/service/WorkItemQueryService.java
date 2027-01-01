@@ -19,6 +19,7 @@ import com.steadtrack.project.repository.ProjectMapper;
 import com.steadtrack.workitem.domain.ActivityRow;
 import com.steadtrack.workitem.domain.ExternalLink;
 import com.steadtrack.workitem.domain.FacetCountRow;
+import com.steadtrack.workitem.domain.IterationRefRow;
 import com.steadtrack.workitem.domain.MyWorkQuery;
 import com.steadtrack.workitem.domain.MyWorkSummaryRow;
 import com.steadtrack.workitem.domain.WorkItem;
@@ -29,6 +30,7 @@ import com.steadtrack.workitem.domain.WorkItemViewRow;
 import com.steadtrack.workitem.dto.ActivityResponse;
 import com.steadtrack.workitem.dto.ExternalLinkResponse;
 import com.steadtrack.workitem.dto.FacetValue;
+import com.steadtrack.workitem.dto.IterationRefResponse;
 import com.steadtrack.workitem.dto.MyWorkSummaryResponse;
 import com.steadtrack.workitem.dto.ParentChainNode;
 import com.steadtrack.workitem.dto.SearchProjectItem;
@@ -128,6 +130,27 @@ public class WorkItemQueryService {
                 .map(row -> new FacetValue(row.getValue(),
                         row.getItemCount() == null ? 0L : row.getItemCount()))
                 .toList();
+    }
+
+    /**
+     * 工作项自身及所有后代挂载的去重迭代（需求详情「关联迭代」区域）。
+     */
+    public List<IterationRefResponse> iterations(String itemKey) {
+        ItemContext context = requireContext(itemKey);
+        requireMember(context.project());
+        requirePermission(context.project(), ProjectPermission.VIEW);
+        if (context.item().getDeletedAt() != null) {
+            throw new NotFoundException(ErrorCode.WORK_ITEM_DELETED,
+                    ErrorCode.WORK_ITEM_DELETED.message());
+        }
+        return workItemMapper.findMountedIterationsInSubtree(context.item().getId()).stream()
+                .map(WorkItemQueryService::toIterationRef)
+                .toList();
+    }
+
+    private static IterationRefResponse toIterationRef(IterationRefRow row) {
+        return new IterationRefResponse(row.getId(), row.getName(), row.getStatus(),
+                row.getBaseBranch());
     }
 
     /**

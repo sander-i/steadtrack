@@ -268,7 +268,8 @@ class HttpReleaseGitLabGatewayTest {
                                 + "\"merge_tree_sha\":\"tree9988\",\"has_conflicts\":false}");
             }
             if ("POST".equals(method) && path.endsWith("/repository/tags")) {
-                return new ResponseSpec(201, "{\"name\":\"release/JI-12-r3\"}");
+                return new ResponseSpec(201,
+                        "{\"name\":\"release/JI-12-r3\",\"commit\":{\"id\":\"rel999\"}}");
             }
             if ("POST".equals(method) && path.endsWith("/merge_requests/214/notes")) {
                 return new ResponseSpec(201, "{\"id\":1}");
@@ -339,6 +340,137 @@ class HttpReleaseGitLabGatewayTest {
                 .satisfies(ex -> {
                     assertThat(ex.getMessage()).doesNotContain(SECRET_TOKEN);
                     assertThat(ex.getMessage()).contains("***");
+                });
+    }
+
+    @Test
+    void createTagCreatesWhenMissingAndConfirmsTargetCommit() {
+        handlerRef.set((method, path, body) -> {
+            if ("GET".equals(method) && path.endsWith("/repository/tags/release%2FJI-12-r3")) {
+                return new ResponseSpec(404, "{\"message\":\"404 Tag Not Found\"}");
+            }
+            if ("POST".equals(method) && path.endsWith("/repository/tags")) {
+                return new ResponseSpec(201,
+                        "{\"name\":\"release/JI-12-r3\",\"commit\":{\"id\":\"rel999\"}}");
+            }
+            return new ResponseSpec(500, "{}");
+        });
+
+        gateway.createTag(101L, "release/JI-12-r3", "rel999", "release tag");
+
+        assertThat(methods).containsExactly("GET", "POST");
+        assertThat(paths.get(0)).isEqualTo("/api/v4/projects/88/repository/tags/release%2FJI-12-r3");
+        assertThat(bodies.get(1)).contains("\"tag_name\":\"release/JI-12-r3\"")
+                .contains("\"ref\":\"rel999\"");
+        assertThat(tokens).containsOnly(SECRET_TOKEN);
+    }
+
+    @Test
+    void createTagConfirmsViaGetWhenPostBodyOmitsCommit() {
+        handlerRef.set((method, path, body) -> {
+            if ("GET".equals(method) && path.endsWith("/repository/tags/release%2FJI-12-r3")) {
+                return paths.size() == 1
+                        ? new ResponseSpec(404, "{}")
+                        : new ResponseSpec(200, "{\"commit\":{\"id\":\"rel999\"}}");
+            }
+            if ("POST".equals(method) && path.endsWith("/repository/tags")) {
+                return new ResponseSpec(201, "{\"name\":\"release/JI-12-r3\"}");
+            }
+            return new ResponseSpec(500, "{}");
+        });
+
+        gateway.createTag(101L, "release/JI-12-r3", "rel999", "release tag");
+        assertThat(methods).containsExactly("GET", "POST", "GET");
+    }
+
+    @Test
+    void createTagIsIdempotentWhenExistingTagPointsToSameCommit() {
+        handlerRef.set((method, path, body) -> new ResponseSpec(200,
+                "{\"name\":\"release/JI-12-r3\",\"commit\":{\"id\":\"rel999\"}}"));
+
+        gateway.createTag(101L, "release/JI-12-r3", "REL999", "release tag");
+
+        assertThat(methods).containsExactly("GET");
+        assertThat(tokens).containsOnly(SECRET_TOKEN);
+    }
+
+    @Test
+    void createTagRejectsExistingTagPointingToDifferentCommitWithoutOverwrite() {
+        handlerRef.set((method, path, body) -> new ResponseSpec(200,
+                "{\"name\":\"release/JI-12-r3\",\"commit\":{\"id\":\"othersha\"}}"));
+
+        assertThatThrownBy(() -> gateway.createTag(101L, "release/JI-12-r3", "rel999", "release tag"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("拒绝覆盖");
+        assertThat(methods).containsExactly("GET");
+    }
+
+    @Test
+    void createTagPropagatesAuthFailureWithoutCreating() {
+        handlerRef.set((method, path, body) -> new ResponseSpec(401,
+                "{\"message\":\"401 Unauthorized\"}"));
+
+        assertThatThrownBy(() -> gateway.createTag(101L, "release/JI-12-r3", "rel999", "release tag"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("HTTP 401");
+        assertThat(methods).containsExactly("GET");
+    }
+
+    @Test
+    void createTagPropagatesServerErrorOnCreate() {
+        handlerRef.set((method, path, body) -> {
+            if ("GET".equals(method)) {
+                return new ResponseSpec(404, "{}");
+            }
+            return new ResponseSpec(502, "{\"message\":\"bad gateway\"}");
+        });
+
+        assertThatThrownBy(() -> gateway.createTag(101L, "release/JI-12-r3", "rel999", "release tag"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("HTTP 502");
+        assertThat(methods).containsExactly("GET", "POST");
+    }
+
+    @Test
+    void createTagReportsNetworkErrorAndTimeoutWithoutSecrets() throws Exception {
+        HttpClient network = mock(HttpClient.class);
+        when(network.send(any(), any())).thenThrow(
+                new java.net.ConnectException("connect failed " + SECRET_TOKEN));
+        var offline = new HttpReleaseGitLabGateway("http://127.0.0.1:1", SECRET_TOKEN, null,
+                repository, mapper, network);
+        assertThatThrownBy(() -> offline.createTag(101L, "release/JI-12-r3", "rel999", "msg"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    assertThat(ex.getMessage()).contains("网络或 TLS 错误");
+                    assertThat(ex.getMessage()).doesNotContain(SECRET_TOKEN);
+                });
+
+        HttpClient timeout = mock(HttpClient.class);
+        when(timeout.send(any(), any())).thenThrow(new HttpTimeoutException(SECRET_TOKEN));
+        var slow = new HttpReleaseGitLabGateway("http://127.0.0.1:1", SECRET_TOKEN, null,
+                repository, mapper, timeout);
+        assertThatThrownBy(() -> slow.createTag(101L, "release/JI-12-r3", "rel999", "msg"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    assertThat(ex.getMessage()).contains("请求超时");
+                    assertThat(ex.getMessage()).doesNotContain(SECRET_TOKEN);
+                });
+    }
+
+    @Test
+    void createTagRedactsTokenFromCreateFailureBody() {
+        handlerRef.set((method, path, body) -> {
+            if ("GET".equals(method)) {
+                return new ResponseSpec(404, "{}");
+            }
+            return new ResponseSpec(400, "{\"message\":[\"invalid token " + SECRET_TOKEN + "\"]}");
+        });
+
+        assertThatThrownBy(() -> gateway.createTag(101L, "release/JI-12-r3", "rel999", "msg"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    assertThat(ex.getMessage()).contains("***");
+                    assertThat(ex.getMessage()).doesNotContain(SECRET_TOKEN);
                 });
     }
 }

@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchProjectRole } from '@/api/projects'
-import { qk } from '@/api/queryKeys'
+import { qk, iterationStageKeys } from '@/api/queryKeys'
+import { listIterationStageSettings, type IterationStageSetting } from '@/api/iterations'
 import {
   allowsManifestMutation,
   cancelJointIteration,
@@ -29,6 +30,7 @@ import ReleaseQueueBar from './ReleaseQueueBar.vue'
 import RollbackConfirmDialog, { type RollbackTargetInfo } from './RollbackConfirmDialog.vue'
 import {
   RELEASE_POLL_INTERVAL_MS,
+  deriveGitLabBranchUrl,
   formatBranchShortName,
   formatReleaseDateTime,
   jointIterationStatusText,
@@ -38,7 +40,13 @@ import {
   resolveReleaseErrorMessage,
   riskLevelText,
   riskLevelTone,
+  safeExternalUrl,
 } from './releaseFormat'
+import {
+  groupReleasesByEnvironment,
+  releaseStageBadge,
+  type ReleaseEnvironmentGroup,
+} from './releaseEnvironments'
 import { releaseKeys, rememberReleaseKey } from './releaseQueryKeys'
 import { useReleaseBranches } from './useReleaseBranches'
 
@@ -231,6 +239,17 @@ const historyListQuery = useQuery({
   enabled: computed(() => Boolean(projectKey.value)),
 })
 
+const stageSettingsQuery = useQuery({
+  queryKey: computed(() => iterationStageKeys.settings(projectKey.value)),
+  queryFn: () => listIterationStageSettings(projectKey.value),
+  enabled: computed(() => Boolean(projectKey.value)),
+  retry: false,
+})
+
+const stageSettings = computed<IterationStageSetting[] | undefined>(
+  () => stageSettingsQuery.data.value?.stages,
+)
+
 const candidates = computed<DeliveryCandidateResponse[]>(
   () => candidatesQuery.data.value ?? [],
 )
@@ -267,6 +286,53 @@ watch(
   },
   { immediate: true },
 )
+
+// ---------------------------------------------------------------------------
+// 环境分组与筛选（环境复用项目迭代阶段设置）
+// ---------------------------------------------------------------------------
+const environmentFilter = ref<string>('ALL')
+
+const activeEnvGroups = computed<ReleaseEnvironmentGroup<JointIterationSummaryResponse>[]>(
+  () => groupReleasesByEnvironment(activeReleases.value, stageSettings.value),
+)
+
+const environmentFilterOptions = computed(() => [
+  { key: 'ALL', label: '全部环境' },
+  ...activeEnvGroups.value.map((group) => ({ key: group.key, label: group.label })),
+])
+
+const visibleActiveEnvGroups = computed(() =>
+  environmentFilter.value === 'ALL'
+    ? activeEnvGroups.value
+    : activeEnvGroups.value.filter((group) => group.key === environmentFilter.value),
+)
+
+watch(projectKey, () => {
+  environmentFilter.value = 'ALL'
+})
+
+watch(activeEnvGroups, (groups) => {
+  if (environmentFilter.value !== 'ALL' && !groups.some((g) => g.key === environmentFilter.value)) {
+    environmentFilter.value = 'ALL'
+  }
+})
+
+/** 卡片 GitLab 外链映射（仅来自当前版本数据，不猜测域名）。 */
+const releaseGitLabLinks = computed<Record<string, { mrUrl: string; branchUrl: string }>>(() => {
+  const map: Record<string, { mrUrl: string; branchUrl: string }> = {}
+  for (const item of [...activeReleases.value, ...historyReleases.value]) {
+    const mrUrl = safeExternalUrl(item.currentRevisionMrUrl)
+    map[item.id] = {
+      mrUrl,
+      branchUrl: deriveGitLabBranchUrl(item.currentRevisionMrUrl, item.currentRevisionIntegrationBranch),
+    }
+  }
+  return map
+})
+
+function stageBadgeOf(item: JointIterationSummaryResponse) {
+  return releaseStageBadge(item.iterationStage, stageSettings.value)
+}
 
 const localBranches = computed(() => [
   normalizeBranchName(policyQuery.data.value?.defaultBaseRef),
@@ -579,9 +645,39 @@ const latestPublishedId = computed<string | null>(() => {
         </el-button>
       </el-empty>
 
-      <div v-else class="active-cards" data-test="active-releases-list">
+      <div v-else class="active-env-wrap" data-test="active-releases-list">
+        <div
+          v-if="environmentFilterOptions.length > 1"
+          class="env-filter-bar"
+          data-test="release-env-filter"
+        >
+          <el-button
+            v-for="option in environmentFilterOptions"
+            :key="option.key"
+            size="small"
+            :type="environmentFilter === option.key ? 'primary' : 'default'"
+            :plain="environmentFilter !== option.key"
+            :data-test="`release-env-filter-${option.key}`"
+            @click="environmentFilter = option.key"
+          >
+            {{ option.label }}
+          </el-button>
+        </div>
+
+        <section
+          v-for="group in visibleActiveEnvGroups"
+          :key="group.key"
+          class="env-group"
+          :data-test="`release-env-group-${group.key}`"
+        >
+          <h3 class="env-group__title" data-test="release-env-group-title">
+            {{ group.label }}
+            <span class="env-group__count">{{ group.items.length }}</span>
+          </h3>
+
+          <div class="active-cards">
         <article
-          v-for="item in activeReleases"
+          v-for="item in group.items"
           :key="item.id"
           class="release-card"
           :class="{ 'is-drifted': item.baseDrifted }"
@@ -615,6 +711,14 @@ const latestPublishedId = computed<string | null>(() => {
                 data-test="active-release-risk"
               >
                 {{ riskLevelText(item.riskLevel) }}
+              </el-tag>
+              <el-tag
+                v-if="stageBadgeOf(item)"
+                size="small"
+                :type="stageBadgeOf(item)?.tone ?? 'info'"
+                data-test="active-release-env"
+              >
+                {{ stageBadgeOf(item)?.text }}
               </el-tag>
               <el-tag
                 v-if="item.baseDrifted"
@@ -668,6 +772,29 @@ const latestPublishedId = computed<string | null>(() => {
             </span>
             <span v-if="item.queuePosition !== null">排队序号：#{{ item.queuePosition }}</span>
             <span v-if="item.iterationName">所属迭代：{{ item.iterationName }}</span>
+            <span
+              v-if="releaseGitLabLinks[item.id]?.mrUrl || releaseGitLabLinks[item.id]?.branchUrl"
+              class="release-card__gitlab"
+            >
+              <a
+                v-if="releaseGitLabLinks[item.id]?.mrUrl"
+                :href="releaseGitLabLinks[item.id]?.mrUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-test="active-release-mr-link"
+              >
+                GitLab MR
+              </a>
+              <a
+                v-if="releaseGitLabLinks[item.id]?.branchUrl"
+                :href="releaseGitLabLinks[item.id]?.branchUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-test="active-release-branch-link"
+              >
+                集成分支
+              </a>
+            </span>
             <span>更新：{{ formatReleaseDateTime(item.updatedAt) }}</span>
           </div>
 
@@ -677,6 +804,8 @@ const latestPublishedId = computed<string | null>(() => {
             :unresolved-conflict-count="item.unresolvedConflictCount"
           />
         </article>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -753,6 +882,14 @@ const latestPublishedId = computed<string | null>(() => {
                 <div class="history-title-cell">
                   <code class="release-card__key cell-nowrap">{{ item.jointIterationKey }}</code>
                   <span class="history-title-cell__text" :title="item.title">{{ item.title }}</span>
+                  <el-tag
+                    v-if="stageBadgeOf(item)"
+                    size="small"
+                    :type="stageBadgeOf(item)?.tone ?? 'info'"
+                    data-test="history-release-env"
+                  >
+                    {{ stageBadgeOf(item)?.text }}
+                  </el-tag>
                 </div>
               </td>
               <td class="cell-nowrap">
@@ -886,6 +1023,54 @@ const latestPublishedId = computed<string | null>(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.active-env-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.env-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.env-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.env-group__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v3-ink-1, #2c261e);
+}
+
+.env-group__count {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--v3-ink-3, #69635a);
+}
+
+.release-card__gitlab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.release-card__gitlab a {
+  color: var(--el-color-primary, #2563eb);
+  text-decoration: none;
+}
+
+.release-card__gitlab a:hover {
+  text-decoration: underline;
 }
 
 .release-card {

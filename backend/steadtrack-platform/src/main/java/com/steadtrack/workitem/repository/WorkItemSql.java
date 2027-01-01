@@ -24,7 +24,7 @@ final class WorkItemSql {
             wi.priority, wi.severity,
             wi.assignee_id, au.display_name AS assignee_name,
             au.avatar_url AS assignee_avatar_url,
-            wi.iteration_id, it.name AS iteration_name,
+            it.id AS iteration_id, it.name AS iteration_name,
             wi.milestone_id, ms.name AS milestone_name,
             wi.reporter_id, ru.display_name AS reporter_name,
             wi.module, wi.labels, wi.estimate_hours, wi.start_date, wi.due_date,
@@ -44,7 +44,14 @@ final class WorkItemSql {
             LEFT JOIN work_item parent ON parent.id = wi.parent_id AND parent.deleted_at IS NULL
             LEFT JOIN app_user au ON au.id = wi.assignee_id
             JOIN app_user ru ON ru.id = wi.reporter_id
-            LEFT JOIN iteration it ON it.id = wi.iteration_id
+            LEFT JOIN LATERAL (
+                SELECT i.id, i.name
+                  FROM iteration_work_item iwi
+                  JOIN iteration i ON i.id = iwi.iteration_id
+                 WHERE iwi.work_item_id = wi.id
+                 ORDER BY i.id
+                 LIMIT 1
+            ) it ON TRUE
             LEFT JOIN milestone ms ON ms.id = wi.milestone_id
             LEFT JOIN LATERAL (
                 WITH RECURSIVE sub AS (
@@ -117,11 +124,17 @@ final class WorkItemSql {
             </if>
             <if test="q.iterationNone or (q.iterationIds != null and q.iterationIds.size() > 0)">
                AND (
-               <if test="q.iterationNone">wi.iteration_id IS NULL</if>
+               <if test="q.iterationNone">NOT EXISTS (
+                   SELECT 1 FROM iteration_work_item iwi_none
+                    WHERE iwi_none.work_item_id = wi.id)
+               </if>
                <if test="q.iterationNone and q.iterationIds != null and q.iterationIds.size() > 0"> OR </if>
                <if test="q.iterationIds != null and q.iterationIds.size() > 0">
-                   wi.iteration_id IN
-                   <foreach collection="q.iterationIds" item="value" open="(" separator="," close=")">#{value}</foreach>
+                   EXISTS (
+                       SELECT 1 FROM iteration_work_item iwi_filter
+                        WHERE iwi_filter.work_item_id = wi.id
+                          AND iwi_filter.iteration_id IN
+                          <foreach collection="q.iterationIds" item="value" open="(" separator="," close=")">#{value}</foreach>)
                </if>
                )
             </if>

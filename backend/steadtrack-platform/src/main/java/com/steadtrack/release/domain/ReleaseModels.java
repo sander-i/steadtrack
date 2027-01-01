@@ -99,6 +99,8 @@ public final class ReleaseModels {
         // 只读关联扩展字段
         private String projectKey;
         private String iterationName;
+        /** 关联迭代的阶段代码（iteration.status），未关联迭代时为空。 */
+        private String iterationStage;
         private String latestRemoteBaseSha;
         private boolean baseDrifted;
 

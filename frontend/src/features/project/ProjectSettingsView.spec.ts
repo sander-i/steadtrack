@@ -96,6 +96,19 @@ const stubs = {
   ProjectMemberPanel: panelStub('ProjectMemberPanel', 'member-panel'),
   ProjectStatePanel: panelStub('ProjectStatePanel', 'state-panel'),
   IterationPanel: panelStub('IterationPanel', 'iteration-panel'),
+  IterationStageSettingsPanel: defineComponent({
+    name: 'IterationStageSettingsPanel',
+    props: {
+      canManage: { type: Boolean, default: false },
+    },
+    setup(props) {
+      return () =>
+        h('div', {
+          'data-test': 'iteration-stage-panel',
+          'data-can-manage': String(props.canManage),
+        })
+    },
+  }),
   ProjectRoleMatrix: panelStub('ProjectRoleMatrix', 'role-matrix'),
   ProjectAiConfigPanel: panelStub('ProjectAiConfigPanel', 'ai-config-panel'),
   ProjectWorkspacePanel: panelStub('ProjectWorkspacePanel', 'workspace-panel'),
@@ -217,16 +230,25 @@ describe('ProjectSettingsView 页签与权限', () => {
     expect(wrapper.text()).toContain('当前角色只读')
   })
 
-  it('MEMBER 页签可见性：隐藏成员 / 状态 / AI / 项目工作空间，保留迭代、发布策略（只读）与角色权限，基本信息只读', async () => {
+  it('MEMBER 页签可见性：隐藏成员 / 状态 / AI / 项目工作空间，保留迭代、迭代阶段（只读）、发布策略（只读）与角色权限，基本信息只读', async () => {
     const { wrapper } = await mountView({ role: 'MEMBER' })
 
-    expect(paneNames(wrapper)).toEqual(['basic', 'iterations', 'release', 'roles'])
+    expect(paneNames(wrapper)).toEqual([
+      'basic',
+      'iterations',
+      'iteration-stages',
+      'release',
+      'roles',
+    ])
     expect(wrapper.find('[data-test="basic-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="member-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="state-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="ai-config-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="workspace-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="iteration-panel"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="iteration-stage-panel"]').attributes('data-can-manage')).toBe(
+      'false',
+    )
     expect(wrapper.get('[data-test="release-policy-panel"]').attributes('data-can-manage')).toBe(
       'false',
     )
@@ -234,7 +256,7 @@ describe('ProjectSettingsView 页签与权限', () => {
     expect(wrapper.text()).toContain('当前角色只读')
   })
 
-  it('OWNER 八个页签全部可见且含发布策略、AI 自动化与项目工作空间页签', async () => {
+  it('OWNER 九个页签全部可见且含迭代阶段、发布策略、AI 自动化与项目工作空间页签', async () => {
     const { wrapper } = await mountView({ role: 'OWNER', tab: 'ai' })
 
     expect(paneNames(wrapper)).toEqual([
@@ -242,6 +264,7 @@ describe('ProjectSettingsView 页签与权限', () => {
       'members',
       'states',
       'iterations',
+      'iteration-stages',
       'release',
       'roles',
       'ai',
@@ -303,7 +326,17 @@ describe('ProjectSettingsView 页签与权限', () => {
     expect(wrapper.find('[data-test="basic-panel"]').exists()).toBe(false)
   })
 
-  it('OWNER 八个页签全部可见且基本信息为可编辑面板', async () => {
+  it('OWNER 打开 tab=iteration-stages 显示迭代阶段面板并传入 canManage', async () => {
+    const { wrapper, router } = await mountView({ role: 'OWNER', tab: 'iteration-stages' })
+
+    expect(router.currentRoute.value.query.tab).toBe('iteration-stages')
+    expect(tabsVm(wrapper).props('modelValue')).toBe('iteration-stages')
+    expect(wrapper.get('[data-test="iteration-stage-panel"]').attributes('data-can-manage')).toBe(
+      'true',
+    )
+  })
+
+  it('OWNER 九个页签全部可见且基本信息为可编辑面板', async () => {
     const { wrapper } = await mountView({ role: 'OWNER' })
 
     expect(paneNames(wrapper)).toEqual([
@@ -311,6 +344,7 @@ describe('ProjectSettingsView 页签与权限', () => {
       'members',
       'states',
       'iterations',
+      'iteration-stages',
       'release',
       'roles',
       'ai',
@@ -320,6 +354,9 @@ describe('ProjectSettingsView 页签与权限', () => {
     expect(wrapper.find('[data-test="member-panel"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="state-panel"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="iteration-panel"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="iteration-stage-panel"]').attributes('data-can-manage')).toBe(
+      'true',
+    )
     expect(wrapper.find('[data-test="release-policy-panel"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="role-matrix"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="ai-config-panel"]').exists()).toBe(true)

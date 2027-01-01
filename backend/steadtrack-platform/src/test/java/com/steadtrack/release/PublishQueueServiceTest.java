@@ -25,6 +25,7 @@ import com.steadtrack.release.domain.ReleaseEnums.ReleaseEventType;
 import com.steadtrack.release.domain.ReleaseEnums.ReleaseRunType;
 import com.steadtrack.release.domain.ReleaseEnums.RiskLevel;
 import com.steadtrack.release.domain.ReleaseModels.JointIteration;
+import com.steadtrack.release.domain.ReleaseModels.JointIterationEvent;
 import com.steadtrack.release.domain.ReleaseModels.ManifestRevision;
 import com.steadtrack.release.domain.ReleaseModels.ProjectReleasePolicy;
 import com.steadtrack.release.domain.ReleaseModels.ReleaseRun;
@@ -38,6 +39,9 @@ import com.steadtrack.release.service.ConflictResolutionService;
 import com.steadtrack.release.service.JointIterationService;
 import com.steadtrack.release.service.PublishQueueService;
 import com.steadtrack.release.spi.PublishQueueAdvanceEvent;
+import com.steadtrack.release.spi.ReleaseArtifactPromotionPort;
+import com.steadtrack.release.spi.ReleaseArtifactPromotionPort.PromotionRequest;
+import com.steadtrack.release.spi.ReleaseArtifactPromotionPort.PromotionResult;
 import com.steadtrack.release.spi.ReleaseGitLabGateway;
 import com.steadtrack.release.spi.ReleaseGitLabGateway.MergeMrCommand;
 import com.steadtrack.release.spi.ReleaseGitLabGateway.MergeResult;
@@ -45,8 +49,10 @@ import com.steadtrack.release.spi.ReleaseGitLabGateway.MergeResultStatus;
 import com.steadtrack.release.spi.ReleaseLifecycleListener;
 import com.steadtrack.release.spi.ReleaseLifecycleListener.PublishedEvent;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -62,6 +68,11 @@ class PublishQueueServiceTest {
     private JointIterationService jointIterationService;
     private ReleaseLifecycleListener listener;
     private PublishQueueService service;
+    private Function<PromotionRequest, PromotionResult> promotionHandler =
+            req -> new PromotionResult("promoted:" + req.artifactRef(), "receipt:" + req.releaseTag());
+    private ReleaseArtifactPromotionPort artifactPromotionPort =
+            req -> promotionHandler.apply(req);
+    private final List<PromotionRequest> promotionRequests = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -70,9 +81,16 @@ class PublishQueueServiceTest {
         conflictResolutionService = mock(ConflictResolutionService.class);
         jointIterationService = mock(JointIterationService.class);
         listener = mock(ReleaseLifecycleListener.class);
+        promotionHandler = req -> {
+            promotionRequests.add(req);
+            return new PromotionResult("promoted:" + req.artifactRef(),
+                    "receipt:" + req.releaseTag());
+        };
+        promotionRequests.clear();
+        artifactPromotionPort = req -> promotionHandler.apply(req);
         service = new PublishQueueService(
                 repository, gitLabGateway, conflictResolutionService, jointIterationService,
-                new ObjectMapper(), List.of(listener));
+                new ObjectMapper(), List.of(listener), artifactPromotionPort, "production");
 
         when(repository.findProjectWorkspace(101L)).thenReturn(Optional.of(
                 new ProjectWorkspaceInfo(101L, "/ws",
@@ -421,6 +439,190 @@ class PublishQueueServiceTest {
         verify(repository, org.mockito.Mockito.atLeastOnce())
                 .resequencePublishQueue(101L, "refs/heads/main");
         verify(repository, never()).insertRun(any());
+    }
+
+    @Test
+    void atomicPublishTagFailureKeepsFrozenRetryableStateAndDoesNotPublish() {
+        JointIteration ji = jointIteration(12L, JointIterationStatus.PUBLISHING, 3);
+        ji.setFrozenRevision(3);
+        ManifestRevision rev = revision(34L, 12L, 3, ManifestRevisionStatus.FROZEN, "base0");
+        rev.setVerifiedTreeSha("tree9988");
+        rev.setIntegrationHeadSha("head333");
+        rev.setMrIid(215L);
+        rev.setArtifactRef("artifact:rc-ji12-r3");
+
+        when(repository.findJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.lockJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.findPublishingByBranch(101L, "refs/heads/main"))
+                .thenReturn(Optional.of(ji));
+        when(repository.findRevisionByNumber(12L, 3)).thenReturn(Optional.of(rev));
+        when(repository.lockRevision(34L)).thenReturn(Optional.of(rev));
+        when(repository.findProjectReleasePolicy(101L)).thenReturn(defaultPolicy());
+        when(gitLabGateway.getBranchHeadSha(101L, "refs/heads/main")).thenReturn("base0");
+        when(gitLabGateway.mergeMergeRequest(any(MergeMrCommand.class))).thenReturn(
+                new MergeResult(MergeResultStatus.MERGED, List.of(), false, "merged",
+                        "release_sha_1", "tree9988", null));
+        doThrow(new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR, "tag 冲突"))
+                .when(gitLabGateway).createTag(101L, "release/JI-12-r3", "release_sha_1",
+                        "Joint iteration release JI-12 r3");
+
+        assertThatThrownBy(() -> service.executeAtomicPublishViaGateway(12L, 99L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELEASE_GITLAB_ERROR);
+
+        verify(repository, never()).insertReleaseSnapshot(any());
+        verify(repository, never()).markJointIterationPublished(anyLong(), anyLong(), anyLong());
+        verify(repository).updateRevisionStatus(eq(34L), eq(ManifestRevisionStatus.FROZEN),
+                anyString());
+        ArgumentCaptor<JointIterationEvent> eventCaptor =
+                ArgumentCaptor.forClass(JointIterationEvent.class);
+        verify(repository).appendEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getEventType())
+                .isEqualTo(ReleaseEventType.PUBLISH_TAG_FAILED);
+        assertThat(eventCaptor.getValue().getData()).containsEntry("retryable", true);
+        assertThat(promotionRequests).isEmpty();
+        assertThat(ji.getStatus()).isEqualTo(JointIterationStatus.PUBLISHING);
+    }
+
+    @Test
+    void atomicPublishPromotionFailureFailsClosedAndDoesNotPublish() {
+        JointIteration ji = jointIteration(12L, JointIterationStatus.PUBLISHING, 3);
+        ji.setFrozenRevision(3);
+        ManifestRevision rev = revision(34L, 12L, 3, ManifestRevisionStatus.FROZEN, "base0");
+        rev.setVerifiedTreeSha("tree9988");
+        rev.setIntegrationHeadSha("head333");
+        rev.setMrIid(215L);
+        rev.setArtifactRef("artifact:rc-ji12-r3");
+
+        when(repository.findJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.lockJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.findPublishingByBranch(101L, "refs/heads/main"))
+                .thenReturn(Optional.of(ji));
+        when(repository.findRevisionByNumber(12L, 3)).thenReturn(Optional.of(rev));
+        when(repository.lockRevision(34L)).thenReturn(Optional.of(rev));
+        when(repository.findProjectReleasePolicy(101L)).thenReturn(defaultPolicy());
+        when(gitLabGateway.getBranchHeadSha(101L, "refs/heads/main")).thenReturn("base0");
+        when(gitLabGateway.mergeMergeRequest(any(MergeMrCommand.class))).thenReturn(
+                new MergeResult(MergeResultStatus.MERGED, List.of(), false, "merged",
+                        "release_sha_1", "tree9988", null));
+        promotionHandler = req -> {
+            throw new IllegalStateException("制品晋升超时");
+        };
+
+        assertThatThrownBy(() -> service.executeAtomicPublishViaGateway(12L, 99L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELEASE_ARTIFACT_PROMOTION_FAILED);
+
+        verify(repository, never()).insertReleaseSnapshot(any());
+        verify(repository).updateRevisionStatus(eq(34L), eq(ManifestRevisionStatus.FROZEN),
+                anyString());
+        ArgumentCaptor<JointIterationEvent> eventCaptor =
+                ArgumentCaptor.forClass(JointIterationEvent.class);
+        verify(repository).appendEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getEventType())
+                .isEqualTo(ReleaseEventType.PUBLISH_PROMOTE_FAILED);
+        assertThat(eventCaptor.getValue().getData())
+                .containsEntry("targetEnvironment", "production")
+                .containsEntry("retryable", true);
+    }
+
+    @Test
+    void retryPublishAfterTagFailureOnlyTagsPromotesAndFinalizesWithoutMergingAgain() {
+        JointIteration ji = jointIteration(12L, JointIterationStatus.PUBLISHING, 3);
+        ji.setFrozenRevision(3);
+        ManifestRevision rev = revision(34L, 12L, 3, ManifestRevisionStatus.FROZEN, "base0");
+        rev.setVerifiedTreeSha("tree9988");
+        rev.setMrIid(215L);
+        rev.setArtifactRef("artifact:rc-ji12-r3");
+
+        JointIterationEvent failureEvent = new JointIterationEvent();
+        failureEvent.setJointIterationId(12L);
+        failureEvent.setRevisionId(34L);
+        failureEvent.setEventType(ReleaseEventType.PUBLISH_TAG_FAILED);
+        failureEvent.setData(new java.util.LinkedHashMap<>(java.util.Map.of(
+                "releaseCommitSha", "release_sha_1",
+                "verifiedTreeSha", "tree9988",
+                "releaseTag", "release/JI-12-r3",
+                "artifactRef", "artifact:rc-ji12-r3",
+                "targetEnvironment", "production",
+                "failureReason", "tag 失败",
+                "retryable", true)));
+        when(repository.findJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.lockJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.listEvents(12L)).thenReturn(List.of(failureEvent));
+        when(repository.findRevision(34L)).thenReturn(Optional.of(rev));
+        when(repository.lockRevision(34L)).thenReturn(Optional.of(rev));
+        when(repository.findLatestStableSnapshot(101L, "refs/heads/main", null))
+                .thenReturn(Optional.empty());
+        when(repository.insertReleaseSnapshot(any())).thenAnswer(inv -> {
+            ReleaseSnapshot s = inv.getArgument(0);
+            s.setId(10L);
+            s.setPublishedAt(OffsetDateTime.now());
+            return s;
+        });
+        when(repository.listWorkItemIdsByRevision(34L)).thenReturn(List.of(401L));
+        when(repository.listRevisions(12L)).thenReturn(List.of(rev));
+        when(repository.listMembers(34L)).thenReturn(List.of());
+        when(repository.listQueuedByBranch(101L, "refs/heads/main")).thenReturn(List.of());
+
+        ReleaseSnapshot snapshot = service.retryPublishTagAndFinalize(12L, 99L);
+
+        assertThat(snapshot.getReleaseArtifactRef())
+                .isEqualTo("promoted:artifact:rc-ji12-r3");
+        verify(gitLabGateway).createTag(101L, "release/JI-12-r3", "release_sha_1",
+                "Joint iteration release JI-12 r3");
+        verify(gitLabGateway, never()).mergeMergeRequest(any());
+        verify(repository).updateRevisionStatus(34L, ManifestRevisionStatus.PUBLISHED, null);
+        assertThat(promotionRequests).hasSize(1);
+        assertThat(promotionRequests.get(0).targetEnvironment()).isEqualTo("production");
+    }
+
+    @Test
+    void completePublishFromExecutorFailsClosedWhenPromotionFailsOrTimesOut() {
+        JointIteration ji1 = jointIteration(12L, JointIterationStatus.PUBLISHING, 3);
+        ji1.setFrozenRevision(3);
+        ManifestRevision rev1 = revision(34L, 12L, 3, ManifestRevisionStatus.FROZEN, "base0");
+        rev1.setVerifiedTreeSha("tree9988");
+        rev1.setArtifactRef("artifact:rc-ji12-r3");
+        when(repository.findJointIteration(12L)).thenReturn(Optional.of(ji1));
+        when(repository.lockJointIteration(12L)).thenReturn(Optional.of(ji1));
+        when(repository.lockRevision(34L)).thenReturn(Optional.of(rev1));
+        when(gitLabGateway.getCommitTreeSha(101L, "release_sha_s1")).thenReturn("tree9988");
+        promotionHandler = req -> {
+            throw new IllegalStateException("timeout");
+        };
+
+        assertThatThrownBy(() -> service.completePublishFromExecutor(12L, 34L,
+                new PublishResult(true, "release_sha_s1", "tree9988",
+                        "release/JI-12-r3", "artifact:rc-ji12-r3", List.of(), "ok"), 99L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELEASE_ARTIFACT_PROMOTION_FAILED);
+        verify(repository, never()).insertReleaseSnapshot(any());
+        verify(repository, never()).markJointIterationPublished(anyLong(), anyLong(), anyLong());
+    }
+
+    @Test
+    void completePublishFromExecutorIsIdempotentAfterAlreadyPublished() {
+        JointIteration ji = jointIteration(12L, JointIterationStatus.PUBLISHED, 3);
+        ManifestRevision rev = revision(34L, 12L, 3, ManifestRevisionStatus.PUBLISHED, "base0");
+        ReleaseSnapshot existing = new ReleaseSnapshot();
+        existing.setId(77L);
+        when(repository.findJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.lockJointIteration(12L)).thenReturn(Optional.of(ji));
+        when(repository.lockRevision(34L)).thenReturn(Optional.of(rev));
+        when(repository.findReleaseSnapshotByJointIteration(12L))
+                .thenReturn(Optional.of(existing));
+
+        ReleaseSnapshot result = service.completePublishFromExecutor(12L, 34L,
+                new PublishResult(true, "release_sha_s1", "tree9988",
+                        "release/JI-12-r3", "artifact:rc-ji12-r3", List.of(), "ok"), 99L);
+
+        assertThat(result.getId()).isEqualTo(77L);
+        assertThat(promotionRequests).isEmpty();
+        verify(repository, never()).insertReleaseSnapshot(any());
     }
 
     private static ProjectReleasePolicy defaultPolicy() {

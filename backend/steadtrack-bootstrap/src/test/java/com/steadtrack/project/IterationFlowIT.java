@@ -41,7 +41,7 @@ class IterationFlowIT extends ApiTestSupport {
         // 空列表
         assertThat(listIterations(token, key)).isEmpty();
 
-        // 新建：缺省 PLANNED、sort 0、计数 0
+        // 新建：缺省 DEV（首个启用阶段）、sort 0、计数 0
         JsonNode created = createIteration(token, key, Map.of(
                 "name", "2026-12 迭代",
                 "goal", "完成通知模块",
@@ -52,7 +52,7 @@ class IterationFlowIT extends ApiTestSupport {
         assertThat(created.path("id").isTextual()).isTrue();
         assertThat(created.path("name").asText()).isEqualTo("2026-12 迭代");
         assertThat(created.path("goal").asText()).isEqualTo("完成通知模块");
-        assertThat(created.path("status").asText()).isEqualTo("PLANNED");
+        assertThat(created.path("status").asText()).isEqualTo("DEV");
         assertThat(created.path("startDate").asText()).isEqualTo("2026-12-01");
         assertThat(created.path("endDate").asText()).isEqualTo("2026-12-15");
         assertThat(created.path("sort").isNumber()).isTrue();
@@ -82,7 +82,7 @@ class IterationFlowIT extends ApiTestSupport {
         assertThat(updatedData.path("goal").asText()).isEqualTo("完成通知与工时");
         assertThat(updatedData.path("endDate").asText()).isEqualTo("2026-12-20");
         assertThat(updatedData.path("sort").asInt()).isEqualTo(5);
-        assertThat(updatedData.path("status").asText()).isEqualTo("PLANNED");
+        assertThat(updatedData.path("status").asText()).isEqualTo("DEV");
 
         // 清空 goal（空字符串 → null）
         ResponseEntity<String> cleared = exchange(iterationUrl(key, id), HttpMethod.PATCH,
@@ -90,21 +90,24 @@ class IterationFlowIT extends ApiTestSupport {
         assertThat(cleared.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(body(cleared).path("data").path("goal").isNull()).isTrue();
 
-        // 状态切 ACTIVE → COMPLETED
+        // 状态切 SELF_TEST → RELEASED（七阶段）
         ResponseEntity<String> active = exchange(iterationUrl(key, id), HttpMethod.PATCH,
-                jsonEntity(Map.of("status", "ACTIVE"), token));
+                jsonEntity(Map.of("status", "SELF_TEST"), token));
         assertThat(active.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(body(active).path("data").path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(body(active).path("data").path("status").asText()).isEqualTo("SELF_TEST");
         ResponseEntity<String> completed = exchange(iterationUrl(key, id), HttpMethod.PATCH,
-                jsonEntity(Map.of("status", "COMPLETED"), token));
+                jsonEntity(Map.of("status", "RELEASED"), token));
         assertThat(completed.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(body(completed).path("data").path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(body(completed).path("data").path("status").asText()).isEqualTo("RELEASED");
 
         // 非法状态 → 400 1001
         ResponseEntity<String> badStatus = exchange(iterationUrl(key, id), HttpMethod.PATCH,
                 jsonEntity(Map.of("status", "DONE"), token));
         assertThat(badStatus.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(body(badStatus).path("code").asInt()).isEqualTo(1001);
+        ResponseEntity<String> legacyStatus = exchange(iterationUrl(key, id), HttpMethod.PATCH,
+                jsonEntity(Map.of("status", "ACTIVE"), token));
+        assertThat(legacyStatus.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
         // 日期倒挂 → 400 1001
         ResponseEntity<String> badDates = exchange(iterationUrl(key, id), HttpMethod.PATCH,
@@ -159,11 +162,11 @@ class IterationFlowIT extends ApiTestSupport {
     }
 
     // ------------------------------------------------------------------
-    // ③ 第二个 ACTIVE 3015
+    // ③ 七阶段不限制单 ACTIVE，可并行多个迭代处于同一阶段
     // ------------------------------------------------------------------
 
     @Test
-    void secondActiveIterationReturns3015() {
+    void multipleIterationsMayShareSameStage() {
         String token = adminToken();
         String key = nextKey();
         createProject(key, token);
@@ -171,30 +174,197 @@ class IterationFlowIT extends ApiTestSupport {
         long firstId = createIteration(token, key, Map.of("name", "Sprint 1")).path("id").asLong();
         long secondId = createIteration(token, key, Map.of("name", "Sprint 2")).path("id").asLong();
 
-        // 第一个切 ACTIVE
         ResponseEntity<String> firstActive = exchange(iterationUrl(key, firstId), HttpMethod.PATCH,
-                jsonEntity(Map.of("status", "ACTIVE"), token));
+                jsonEntity(Map.of("status", "INTEGRATION_TEST"), token));
         assertThat(firstActive.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(body(firstActive).path("data").path("statusLabel").asText()).isNotBlank();
 
-        // 第二个切 ACTIVE → 409 3015
-        ResponseEntity<String> conflict = exchange(iterationUrl(key, secondId), HttpMethod.PATCH,
-                jsonEntity(Map.of("status", "ACTIVE"), token));
-        assertThat(conflict.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(body(conflict).path("code").asInt()).isEqualTo(3015);
-
-        // 直接以 ACTIVE 新建 → 3015
-        ResponseEntity<String> createActive = postIteration(token, key,
-                Map.of("name", "Sprint 3", "status", "ACTIVE"));
-        assertThat(createActive.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(body(createActive).path("code").asInt()).isEqualTo(3015);
-
-        // 第一个完成后，第二个可以切 ACTIVE（COMPLETED → ACTIVE 允许）
-        exchange(iterationUrl(key, firstId), HttpMethod.PATCH,
-                jsonEntity(Map.of("status", "COMPLETED"), token));
         ResponseEntity<String> secondActive = exchange(iterationUrl(key, secondId), HttpMethod.PATCH,
-                jsonEntity(Map.of("status", "ACTIVE"), token));
+                jsonEntity(Map.of("status", "INTEGRATION_TEST"), token));
         assertThat(secondActive.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(body(secondActive).path("data").path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(body(secondActive).path("data").path("status").asText())
+                .isEqualTo("INTEGRATION_TEST");
+
+        // 可直接以七阶段之一新建（不再有单 ACTIVE 冲突）
+        ResponseEntity<String> createGray = postIteration(token, key,
+                Map.of("name", "Sprint 3", "status", "GRAY"));
+        assertThat(createGray.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(body(createGray).path("data").path("status").asText()).isEqualTo("GRAY");
+    }
+
+    // ------------------------------------------------------------------
+    // ③b 项目阶段开关：默认七阶段、读写、至少一个启用、禁用阶段不可新进
+    // ------------------------------------------------------------------
+
+    @Test
+    void iterationStageSettingsReadWriteAndEnforced() {
+        String token = adminToken();
+        String key = nextKey();
+        createProject(key, token);
+
+        ResponseEntity<String> getResponse = exchange(
+                "/api/v1/projects/" + key + "/settings/iteration-stages",
+                HttpMethod.GET, emptyEntity(token));
+        assertThat(getResponse.getStatusCode()).as(getResponse.getBody())
+                .isEqualTo(HttpStatus.OK);
+        JsonNode settings = body(getResponse).path("data");
+        assertThat(settings.path("stages")).hasSize(7);
+        assertThat(settings.path("stages").get(0).path("stageCode").asText()).isEqualTo("DEV");
+        assertThat(settings.path("stages").get(6).path("stageCode").asText())
+                .isEqualTo("RELEASED");
+        for (JsonNode stage : settings.path("stages")) {
+            assertThat(stage.path("enabled").asBoolean()).isTrue();
+        }
+        long version = settings.path("version").asLong();
+
+        long id = createIteration(token, key, Map.of("name", "Sprint 1")).path("id").asLong();
+        // 先切到 GRAY，稍后禁用 GRAY 验证已有迭代仍可读、能迁出但不能新进
+        ResponseEntity<String> toGray = exchange(iterationUrl(key, id), HttpMethod.PATCH,
+                jsonEntity(Map.of("status", "GRAY"), token));
+        assertThat(toGray.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        String settingsUrl = "/api/v1/projects/" + key + "/settings/iteration-stages";
+        // 全部禁用 → 400
+        String allOff = "{\"stages\":["
+                + "{\"stageCode\":\"DEV\",\"enabled\":false},"
+                + "{\"stageCode\":\"SELF_TEST\",\"enabled\":false},"
+                + "{\"stageCode\":\"INTEGRATION_TEST\",\"enabled\":false},"
+                + "{\"stageCode\":\"PRODUCT_ACCEPTANCE\",\"enabled\":false},"
+                + "{\"stageCode\":\"PRE_RELEASE_VERIFY\",\"enabled\":false},"
+                + "{\"stageCode\":\"GRAY\",\"enabled\":false},"
+                + "{\"stageCode\":\"RELEASED\",\"enabled\":false}]}";
+        ResponseEntity<String> rejectAll = exchange(settingsUrl, HttpMethod.PUT,
+                putEntity(allOff, token, "\"" + version + "\""));
+        assertThat(rejectAll.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // 版本不匹配 → 409
+        String disableGray = "{\"stages\":[{\"stageCode\":\"GRAY\",\"enabled\":false}]}";
+        ResponseEntity<String> stale = exchange(settingsUrl, HttpMethod.PUT,
+                putEntity(disableGray, token, "\"" + (version + 5) + "\""));
+        assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // 禁用 GRAY（其余保持启用）
+        ResponseEntity<String> disable = exchange(settingsUrl, HttpMethod.PUT,
+                putEntity(disableGray, token, "\"" + version + "\""));
+        assertThat(disable.getStatusCode()).as(disable.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode updatedSettings = body(disable).path("data");
+        assertThat(updatedSettings.path("version").asLong()).isEqualTo(version + 1);
+        for (JsonNode stage : updatedSettings.path("stages")) {
+            boolean expected = !"GRAY".equals(stage.path("stageCode").asText());
+            assertThat(stage.path("enabled").asBoolean()).isEqualTo(expected);
+        }
+
+        // 已有迭代仍可读
+        JsonNode list = listIterations(token, key);
+        assertThat(findIteration(list, id).path("status").asText()).isEqualTo("GRAY");
+        // 新进禁用阶段 → 400
+        ResponseEntity<String> enterDisabled = exchange(iterationUrl(key, id), HttpMethod.PATCH,
+                jsonEntity(Map.of("status", "GRAY"), token));
+        // 状态未变时不视为新进；先切出再切回验证
+        assertThat(enterDisabled.getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<String> leaveGray = exchange(iterationUrl(key, id), HttpMethod.PATCH,
+                jsonEntity(Map.of("status", "DEV"), token));
+        assertThat(leaveGray.getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<String> backToGray = exchange(iterationUrl(key, id), HttpMethod.PATCH,
+                jsonEntity(Map.of("status", "GRAY"), token));
+        assertThat(backToGray.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(body(backToGray).path("code").asInt()).isEqualTo(1001);
+        ResponseEntity<String> createGray = postIteration(token, key,
+                Map.of("name", "Sprint 2", "status", "GRAY"));
+        assertThat(createGray.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void iterationStageSettingsPermissions() {
+        String token = adminToken();
+        String key = nextKey();
+        createProject(key, token);
+
+        String memberName = uniqueUsername();
+        long memberId = createUser(memberName);
+        invite(token, key, memberId, "MEMBER");
+        String memberToken = loginAccessToken(memberName, PASSWORD);
+        String url = "/api/v1/projects/" + key + "/settings/iteration-stages";
+
+        // VIEW 可读
+        ResponseEntity<String> read = exchange(url, HttpMethod.GET, emptyEntity(memberToken));
+        assertThat(read.getStatusCode()).as(read.getBody()).isEqualTo(HttpStatus.OK);
+
+        // MEMBER 无 MANAGE_PROJECT → 403
+        String body = "{\"stages\":[{\"stageCode\":\"DEV\",\"enabled\":false}]}";
+        String version = read.getHeaders().getETag();
+        ResponseEntity<String> write = exchange(url, HttpMethod.PUT,
+                putEntity(body, memberToken, version));
+        assertThat(write.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // 非成员 → 403
+        String outsiderName = uniqueUsername();
+        createUser(outsiderName);
+        String outsiderToken = loginAccessToken(outsiderName, PASSWORD);
+        ResponseEntity<String> outsider = exchange(url, HttpMethod.GET,
+                emptyEntity(outsiderToken));
+        assertThat(outsider.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    // ------------------------------------------------------------------
+    // ③c T6：迭代挂载工作项、同一需求子项可挂不同迭代、聚合去重
+    // ------------------------------------------------------------------
+
+    @Test
+    void iterationMountsItemsAndWorkItemAggregatesIterations() {
+        String token = adminToken();
+        String key = nextKey();
+        createProject(key, token);
+
+        String requirementKey = createItem(token, key, Map.of(
+                "type", "REQUIREMENT", "title", "父需求")).path("itemKey").asText();
+        String childKey = createItem(token, key, Map.of(
+                "type", "TASK", "title", "子任务")).path("itemKey").asText();
+        ResponseEntity<String> attach = exchange("/api/v1/work-items/" + requirementKey + "/children",
+                HttpMethod.POST, jsonEntity(Map.of("childKey", childKey), token));
+        assertThat(attach.getStatusCode()).as(attach.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode child = body(attach).path("data").path("list").get(0);
+        long childId = child.path("id").asLong();
+        long parentId = body(exchange("/api/v1/work-items/" + requirementKey, HttpMethod.GET,
+                emptyEntity(token))).path("data").path("id").asLong();
+
+        // 两个迭代分别挂同一个需求的父项与子项
+        JsonNode first = createIteration(token, key, Map.of(
+                "name", "迭代一", "itemIds", java.util.List.of(parentId)));
+        JsonNode second = createIteration(token, key, Map.of(
+                "name", "迭代二", "itemIds", java.util.List.of(childId)));
+        assertThat(first.path("items")).hasSize(1);
+        assertThat(second.path("items")).hasSize(1);
+        assertThat(second.path("itemTotal").asInt()).isEqualTo(1);
+
+        // 重复挂载同一工作项到同一迭代：幂等去重
+        long firstId = first.path("id").asLong();
+        ResponseEntity<String> update = exchange(iterationUrl(key, firstId), HttpMethod.PATCH,
+                jsonEntity(Map.of("itemIds", java.util.List.of(parentId, parentId)), token));
+        assertThat(update.getStatusCode()).as(update.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(body(update).path("data").path("items")).hasSize(1);
+
+        // 需求的聚合接口返回自身及子项挂载的迭代（去重）
+        ResponseEntity<String> aggregated = exchange(
+                "/api/v1/work-items/" + requirementKey + "/iterations",
+                HttpMethod.GET, emptyEntity(token));
+        assertThat(aggregated.getStatusCode()).as(aggregated.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode refs = body(aggregated).path("data");
+        assertThat(refs).hasSize(2);
+        assertThat(refs.get(0).path("id").asLong()).isEqualTo(firstId);
+        assertThat(refs.get(1).path("id").asLong()).isEqualTo(second.path("id").asLong());
+        assertThat(refs.get(0).path("baseBranch").isNull()).isTrue();
+
+        // 跨项目工作项不可挂载
+        String otherKey = nextKey();
+        createProject(otherKey, token);
+        String otherItem = createItem(token, otherKey, Map.of(
+                "type", "TASK", "title", "他项目任务")).path("itemKey").asText();
+        long otherItemId = body(exchange("/api/v1/work-items/" + otherItem, HttpMethod.GET,
+                emptyEntity(token))).path("data").path("id").asLong();
+        ResponseEntity<String> cross = postIteration(token, key, Map.of(
+                "name", "迭代三", "itemIds", java.util.List.of(otherItemId)));
+        assertThat(cross.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     // ------------------------------------------------------------------
@@ -385,6 +555,19 @@ class IterationFlowIT extends ApiTestSupport {
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    private org.springframework.http.HttpEntity<String> putEntity(String jsonBody, String token,
+            String ifMatch) {
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        if (token != null) {
+            headers.setBearerAuth(token);
+        }
+        if (ifMatch != null) {
+            headers.set("If-Match", ifMatch);
+        }
+        return new org.springframework.http.HttpEntity<>(jsonBody, headers);
     }
 
     private JsonNode states(String token, String key) {

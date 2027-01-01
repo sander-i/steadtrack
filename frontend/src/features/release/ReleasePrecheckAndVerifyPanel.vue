@@ -8,9 +8,12 @@ import {
   formatBranchShortName,
   manifestRevisionStatusText,
   manifestRevisionStatusTone,
+  parseGitLabPipeline,
   parsePrecheckReport,
+  resolveGitLabFailureLink,
   riskLevelText,
   riskLevelTone,
+  safeExternalUrl,
   shortSha,
 } from './releaseFormat'
 
@@ -40,6 +43,19 @@ const precheck = computed(() => parsePrecheckReport(props.revision.precheckRepor
 
 const integrationBranchUrl = computed(() =>
   deriveGitLabBranchUrl(props.revision.mrUrl, props.revision.integrationBranch),
+)
+
+const pipelineInfo = computed(() => parseGitLabPipeline(props.revision.validationReport))
+const pipelineUrl = computed(() => safeExternalUrl(pipelineInfo.value?.url))
+const mrUrl = computed(() => safeExternalUrl(props.revision.mrUrl))
+
+const failureJumpLink = computed(() =>
+  resolveGitLabFailureLink({
+    mrUrl: props.revision.mrUrl,
+    integrationBranch: props.revision.integrationBranch,
+    integrationHeadSha: props.revision.integrationHeadSha,
+    pipelineUrl: pipelineUrl.value,
+  }),
 )
 
 const validationEntries = computed<Array<{ key: string; value: string }>>(() => {
@@ -253,6 +269,21 @@ const hasL2Findings = computed(
           :description="revision.failureReason"
           data-test="revision-failure-reason"
         />
+        <div
+          v-if="revision.failureReason && failureJumpLink"
+          class="failure-jump"
+          data-test="failure-gitlab-jump"
+        >
+          <a
+            :href="failureJumpLink.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="verify-link"
+            data-test="failure-gitlab-link"
+          >
+            {{ failureJumpLink.label }} ↗
+          </a>
+        </div>
 
         <dl class="verify-kv">
           <div class="verify-kv__item">
@@ -279,8 +310,8 @@ const hasL2Findings = computed(
             <dt>GitLab 合并请求（MR）</dt>
             <dd>
               <a
-                v-if="revision.mrUrl"
-                :href="revision.mrUrl"
+                v-if="mrUrl"
+                :href="mrUrl"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="verify-link"
@@ -289,6 +320,26 @@ const hasL2Findings = computed(
                 {{ revision.mrIid ? `MR !${revision.mrIid}` : '查看合并请求' }}
               </a>
               <span v-else class="muted" data-test="integration-no-mr">尚未创建 MR</span>
+            </dd>
+          </div>
+
+          <div class="verify-kv__item">
+            <dt>GitLab CI 流水线</dt>
+            <dd>
+              <a
+                v-if="pipelineUrl"
+                :href="pipelineUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="verify-link"
+                data-test="integration-pipeline-link"
+              >
+                查看流水线{{ pipelineInfo?.status ? `（${pipelineInfo.status}）` : '' }}
+              </a>
+              <span v-else-if="pipelineInfo?.status" data-test="integration-pipeline-status">
+                {{ pipelineInfo.status }}
+              </span>
+              <span v-else class="muted" data-test="integration-no-pipeline">—</span>
             </dd>
           </div>
 

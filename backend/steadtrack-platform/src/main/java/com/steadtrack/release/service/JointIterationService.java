@@ -63,6 +63,7 @@ import com.steadtrack.release.spi.PublishQueueAdvanceEvent;
 import com.steadtrack.release.spi.ReleaseGitLabGateway;
 import com.steadtrack.release.spi.ReleaseLifecycleListener;
 import com.steadtrack.release.spi.ReleaseLifecycleListener.MemberStateEvent;
+import com.steadtrack.release.spi.ReleaseResolutionCompatibilityPort;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -109,6 +110,7 @@ public class JointIterationService implements DeliveryCandidateIngress {
     private final ObjectProvider<ReleaseLifecycleListener> lifecycleListeners;
     private final TransactionTemplate transactionTemplate;
     private final ApplicationEventPublisher eventPublisher;
+    private final ReleaseResolutionCompatibilityPort resolutionCompatibilityPort;
 
     /**
      * 兼容构造器（供不注入事务模板与事件发布器的纯单元测试调用）。
@@ -121,11 +123,27 @@ public class JointIterationService implements DeliveryCandidateIngress {
             ObjectProvider<ReleaseGitLabGateway> gitLabGatewayProvider,
             ObjectProvider<ReleaseLifecycleListener> lifecycleListeners) {
         this(repository, policyService, projectMapper, projectRolePort,
-                gitLabGatewayProvider, lifecycleListeners, null, null);
+                gitLabGatewayProvider, lifecycleListeners, null, null, null);
     }
 
     /**
-     * 完整构造器：支持编程式短事务分段与队列推进事件发布。
+     * 兼容构造器：不含冲突解决兼容性探测端口。
+     */
+    public JointIterationService(
+            JointIterationRepository repository,
+            ProjectReleasePolicyService policyService,
+            ProjectMapper projectMapper,
+            ProjectRolePort projectRolePort,
+            ObjectProvider<ReleaseGitLabGateway> gitLabGatewayProvider,
+            ObjectProvider<ReleaseLifecycleListener> lifecycleListeners,
+            PlatformTransactionManager transactionManager,
+            ApplicationEventPublisher eventPublisher) {
+        this(repository, policyService, projectMapper, projectRolePort,
+                gitLabGatewayProvider, lifecycleListeners, transactionManager, eventPublisher, null);
+    }
+
+    /**
+     * 完整构造器：支持编程式短事务分段、队列推进事件发布与基线兼容性探测。
      */
     @Autowired
     public JointIterationService(
@@ -136,7 +154,8 @@ public class JointIterationService implements DeliveryCandidateIngress {
             ObjectProvider<ReleaseGitLabGateway> gitLabGatewayProvider,
             ObjectProvider<ReleaseLifecycleListener> lifecycleListeners,
             @Autowired(required = false) PlatformTransactionManager transactionManager,
-            @Autowired(required = false) ApplicationEventPublisher eventPublisher) {
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher,
+            @Autowired(required = false) ReleaseResolutionCompatibilityPort resolutionCompatibilityPort) {
         this.repository = repository;
         this.policyService = policyService;
         this.projectMapper = projectMapper;
@@ -146,6 +165,7 @@ public class JointIterationService implements DeliveryCandidateIngress {
         this.transactionTemplate = transactionManager == null
                 ? null : new TransactionTemplate(transactionManager);
         this.eventPublisher = eventPublisher;
+        this.resolutionCompatibilityPort = resolutionCompatibilityPort;
     }
 
     /**
@@ -666,6 +686,7 @@ public class JointIterationService implements DeliveryCandidateIngress {
                     ji.getProjectKey(),
                     ji.getIterationId(),
                     ji.getIterationName(),
+                    ji.getIterationStage(),
                     ji.getTitle(),
                     ji.getBaseRef(),
                     ji.getStatus(),
@@ -674,6 +695,8 @@ public class JointIterationService implements DeliveryCandidateIngress {
                     ji.getQueuePosition(),
                     ji.getEnqueuedAt(),
                     currentRev == null ? null : currentRev.getStatus(),
+                    currentRev == null ? null : currentRev.getMrUrl(),
+                    currentRev == null ? null : currentRev.getIntegrationBranch(),
                     currentRev == null ? RiskLevel.LOW : currentRev.getRiskLevel(),
                     members.size(),
                     unresolvedCount,
@@ -804,6 +827,7 @@ public class JointIterationService implements DeliveryCandidateIngress {
                 ji.getProjectKey(),
                 ji.getIterationId(),
                 ji.getIterationName(),
+                ji.getIterationStage(),
                 ji.getTitle(),
                 ji.getDescription(),
                 ji.getBaseRef(),
@@ -1148,6 +1172,10 @@ public class JointIterationService implements DeliveryCandidateIngress {
                 currentRev.setStatus(ManifestRevisionStatus.SUPERSEDED);
                 repository.updateRevision(currentRev);
             }
+            if (currentRev != null) {
+                scheduleRevisionBranchCleanup(ji, currentRev, currentMembers, principal.userId(),
+                        "联合迭代集已取消");
+            }
 
             repository.deactivateAllMembersByJointIteration(ji.getId());
             for (JointIterationMember m : currentMembers) {
@@ -1309,13 +1337,24 @@ public class JointIterationService implements DeliveryCandidateIngress {
             currentRev.setSupersededByRevision(nextRevisionNum);
             repository.updateRevision(currentRev);
         }
+        scheduleRevisionBranchCleanup(ji, currentRev, previousMembers, actorId,
+                "已被清单版本 r" + nextRevisionNum + " 取代");
 
         // 2. 停用旧版本成员行释放局部唯一索引，再执行依赖失效引擎计算新版本成员
         repository.deactivateMembersByRevision(currentRev.getId());
 
+        ResolutionCompatibilityEvaluator.Evaluation compatibilityEvaluation = null;
+        if (baseShaChanged && !keepResolutionsOnBaseChange) {
+            compatibilityEvaluation = ResolutionCompatibilityEvaluator.evaluate(
+                    resolutionCompatibilityPort, ji.getProjectId(), targetBaseSha,
+                    candidateTargetMembers);
+        }
+        Set<Long> compatibleWorkItemIds = compatibilityEvaluation == null
+                ? Set.of() : compatibilityEvaluation.compatibleWorkItemIds();
         ManifestRevisionRules.InvalidationOutcome invalidation =
                 ManifestRevisionRules.evaluateDependencyInvalidation(
-                        targetBaseSha, baseShaChanged, keepResolutionsOnBaseChange,
+                        currentRev.getBaseSha(), targetBaseSha, baseShaChanged,
+                        keepResolutionsOnBaseChange, compatibleWorkItemIds,
                         candidateTargetMembers);
         if (!invalidation.invalidatedResolutionIds().isEmpty()) {
             repository.invalidateConflictResolutions(invalidation.invalidatedResolutionIds());
@@ -1407,12 +1446,24 @@ public class JointIterationService implements DeliveryCandidateIngress {
         }
 
         if (!invalidation.invalidatedWorkItemIds().isEmpty()) {
+            Map<String, Object> invalidationData = new LinkedHashMap<>(mapOf(
+                    "invalidatedWorkItemIds", invalidation.invalidatedWorkItemIds(),
+                    "invalidatedResolutionIds", invalidation.invalidatedResolutionIds()));
+            if (compatibilityEvaluation != null) {
+                invalidationData.putAll(compatibilityEvaluation.toEventData(
+                        compatibilityEvaluation.decisions()));
+            }
+            String compatibilitySuffix = compatibilityEvaluation != null
+                    && !compatibilityEvaluation.resetDecisions().isEmpty()
+                    ? "（基线兼容性探测判定 " + compatibilityEvaluation.resetDecisions().size()
+                            + " 个不兼容或无法判定，按保守策略重置）"
+                    : "";
             appendEvent(ji.getId(), savedNextRev.getId(), nextRevisionNum, ji.getProjectId(),
                     ReleaseEventType.RESOLUTION_INVALIDATED, actorId,
                     "基线或前序成员变更导致 " + invalidation.invalidatedWorkItemIds().size()
-                            + " 个成员的旧冲突解决依赖失效，已强制重置回 source_sha",
-                    mapOf("invalidatedWorkItemIds", invalidation.invalidatedWorkItemIds(),
-                            "invalidatedResolutionIds", invalidation.invalidatedResolutionIds()));
+                            + " 个成员的旧冲突解决依赖失效，已强制重置回 source_sha"
+                            + compatibilitySuffix,
+                    invalidationData);
             for (JointIterationMember m : savedNextMembers) {
                 if (m.getMemberStatus() == MemberStatus.INVALIDATED) {
                     notifyListeners(l -> l.onMemberConflictOrUpdated(new MemberStateEvent(
@@ -1611,6 +1662,249 @@ public class JointIterationService implements DeliveryCandidateIngress {
                         jiId, revNum, mrIid, ex.getMessage());
             }
         });
+    }
+
+    /**
+     * 重试清理此前失败的旧版本临时分支，保留失败事件对应的重试入口。
+     *
+     * @param projectKey 项目 Key
+     * @param jointIterationId 联合迭代集 ID
+     * @param principal 当前登录用户
+     * @return 更新后的详情视图
+     */
+    public JointIterationDetailResponse retryBranchCleanup(String projectKey, long jointIterationId,
+            SteadTrackPrincipal principal) {
+        Project project = requireManage(projectKey, principal);
+        requireActiveProject(project);
+        JointIteration ji = requireJointIterationInProject(jointIterationId, project.getId());
+        retryFailedRevisionBranchCleanup(ji.getId(), project.getId(),
+                principal == null ? null : principal.userId());
+        return buildDetail(jointIterationId, null, principal);
+    }
+
+    /**
+     * 扫描 {@code BRANCH_CLEANUP_FAILED} 事件并重新删除其中仍属契约白名单的临时分支。
+     *
+     * @param jiId 联合迭代集 ID
+     * @param projectId 项目 ID
+     * @param actorId 操作人 ID（系统触发可空）
+     * @return 本次尝试清理的分支数量
+     */
+    public int retryFailedRevisionBranchCleanup(long jiId, long projectId, Long actorId) {
+        List<JointIterationEvent> events = repository.listEvents(jiId);
+        Map<Integer, LinkedHashSet<String>> branchesByRevision = new LinkedHashMap<>();
+        Map<Integer, Long> revisionIds = new LinkedHashMap<>();
+        for (JointIterationEvent e : events) {
+            if (!ReleaseEventType.BRANCH_CLEANUP_FAILED.equals(e.getEventType())
+                    || e.getRevision() == null) {
+                continue;
+            }
+            int revNum = e.getRevision();
+            if (e.getRevisionId() != null) {
+                revisionIds.putIfAbsent(revNum, e.getRevisionId());
+            }
+            Object raw = e.getData() == null ? null : e.getData().get("failedBranches");
+            List<String> candidates = new ArrayList<>();
+            if (raw instanceof Collection<?> c) {
+                for (Object o : c) {
+                    if (o != null) {
+                        candidates.add(String.valueOf(o));
+                    }
+                }
+            } else if (raw != null) {
+                candidates.add(String.valueOf(raw));
+            }
+            for (String candidate : candidates) {
+                String allowed = normalizeWhitelistedCleanupBranch(candidate, jiId, revNum);
+                if (allowed != null) {
+                    branchesByRevision.computeIfAbsent(revNum, k -> new LinkedHashSet<>())
+                            .add(allowed);
+                }
+            }
+        }
+        if (branchesByRevision.isEmpty()) {
+            return 0;
+        }
+
+        ReleaseGitLabGateway gateway = gitLabGatewayProvider == null
+                ? null : gitLabGatewayProvider.getIfAvailable();
+        int attempted = 0;
+        List<String> succeededBranches = new ArrayList<>();
+        List<String> failedBranches = new ArrayList<>();
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (Map.Entry<Integer, LinkedHashSet<String>> entry : branchesByRevision.entrySet()) {
+            int revNum = entry.getKey();
+            for (String branch : entry.getValue()) {
+                attempted++;
+                if (gateway == null) {
+                    failedBranches.add(branch);
+                    errors.put(branch, "GitLab 网关未配置");
+                    continue;
+                }
+                try {
+                    gateway.deleteBranch(projectId, branch);
+                    succeededBranches.add(branch);
+                } catch (RuntimeException ex) {
+                    failedBranches.add(branch);
+                    errors.put(branch, safeCleanupError(ex));
+                    log.warn("重试清理旧版本临时分支失败 jiId={} rev={} branch={} err={}",
+                            jiId, revNum, branch, ex.getMessage());
+                }
+            }
+        }
+        Long revisionIdForEvent = revisionIds.values().stream().findFirst().orElse(null);
+        Integer revisionForEvent = branchesByRevision.keySet().stream().findFirst().orElse(null);
+        if (!failedBranches.isEmpty()) {
+            appendEvent(jiId, revisionIdForEvent, revisionForEvent, projectId,
+                    ReleaseEventType.BRANCH_CLEANUP_FAILED, actorId,
+                    "重试清理旧版本临时分支仍有 " + failedBranches.size() + " 个失败",
+                    mapOf("revision", revisionForEvent,
+                            "failedBranches", failedBranches,
+                            "deletedBranches", succeededBranches,
+                            "errors", errors,
+                            "retryable", true,
+                            "retry", true));
+        } else {
+            appendEvent(jiId, revisionIdForEvent, revisionForEvent, projectId,
+                    ReleaseEventType.BRANCH_CLEANUP_SUCCEEDED, actorId,
+                    "重试清理旧版本临时分支成功（共 " + succeededBranches.size() + " 个）",
+                    mapOf("revision", revisionForEvent,
+                            "deletedBranches", succeededBranches,
+                            "retry", true));
+        }
+        return attempted;
+    }
+
+    private void scheduleRevisionBranchCleanup(JointIteration ji, ManifestRevision rev,
+            List<JointIterationMember> members, Long actorId, String reason) {
+        if (ji == null || rev == null) {
+            return;
+        }
+        List<String> branches = collectWhitelistedRevisionBranches(ji.getId(), rev, members);
+        if (branches.isEmpty()) {
+            return;
+        }
+        final long projectId = ji.getProjectId();
+        final long jiId = ji.getId();
+        final String jiKey = ji.getJointIterationKey();
+        final long revId = rev.getId();
+        final int revNum = rev.getRevision();
+        final String cleanupReason = reason;
+        runAfterCommit(() -> executeRevisionBranchCleanup(
+                projectId, jiId, jiKey, revId, revNum, branches, actorId, cleanupReason));
+    }
+
+    private void executeRevisionBranchCleanup(long projectId, long jiId, String jiKey,
+            long revId, int revNum, List<String> branches, Long actorId, String reason) {
+        ReleaseGitLabGateway gateway = gitLabGatewayProvider == null
+                ? null : gitLabGatewayProvider.getIfAvailable();
+        List<String> deleted = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (String candidate : branches) {
+            String branch = normalizeWhitelistedCleanupBranch(candidate, jiId, revNum);
+            if (branch == null) {
+                continue;
+            }
+            if (gateway == null) {
+                failed.add(branch);
+                errors.put(branch, "GitLab 网关未配置");
+                continue;
+            }
+            try {
+                gateway.deleteBranch(projectId, branch);
+                deleted.add(branch);
+            } catch (RuntimeException ex) {
+                failed.add(branch);
+                errors.put(branch, safeCleanupError(ex));
+                log.warn("清理旧版本临时分支失败 jiId={} jiKey={} rev={} branch={} err={}",
+                        jiId, jiKey, revNum, branch, ex.getMessage());
+            }
+        }
+        if (!failed.isEmpty()) {
+            appendEvent(jiId, revId, revNum, projectId,
+                    ReleaseEventType.BRANCH_CLEANUP_FAILED, actorId,
+                    "清理旧版本 r" + revNum + " 临时分支失败 " + failed.size()
+                            + " 个，可调用重试清理接口",
+                    mapOf("revision", revNum,
+                            "failedBranches", failed,
+                            "deletedBranches", deleted,
+                            "errors", errors,
+                            "reason", reason,
+                            "retryable", true));
+        } else {
+            appendEvent(jiId, revId, revNum, projectId,
+                    ReleaseEventType.BRANCH_CLEANUP_SUCCEEDED, actorId,
+                    "已清理旧版本 r" + revNum + " 的 " + deleted.size() + " 个临时分支",
+                    mapOf("revision", revNum,
+                            "deletedBranches", deleted,
+                            "reason", reason));
+        }
+    }
+
+    private List<String> collectWhitelistedRevisionBranches(long jiId, ManifestRevision rev,
+            List<JointIterationMember> members) {
+        int revNum = rev.getRevision();
+        LinkedHashSet<String> branches = new LinkedHashSet<>();
+        String integration = normalizeWhitelistedCleanupBranch(
+                rev.getIntegrationBranch(), jiId, revNum);
+        if (integration != null) {
+            branches.add(integration);
+        }
+        if (members != null) {
+            for (JointIterationMember member : members) {
+                if (member == null) {
+                    continue;
+                }
+                String resolution = normalizeWhitelistedCleanupBranch(
+                        member.getResolutionBranch(), jiId, revNum);
+                if (resolution != null) {
+                    branches.add(resolution);
+                }
+            }
+        }
+        return List.copyOf(branches);
+    }
+
+    /**
+     * 仅接受当前联合迭代集当前版本契约白名单内的分支名，
+     * 绝不允许基础分支、保护分支、当前版本或其它迭代分支通过。
+     *
+     * @param rawBranch 原始分支名
+     * @param jiId 联合迭代集 ID
+     * @param revNum 清单版本号
+     * @return 规范化后的可删除分支名；不在白名单内返回 {@code null}
+     */
+    static String normalizeWhitelistedCleanupBranch(String rawBranch, long jiId, int revNum) {
+        String trimmed = ManifestRevisionRules.trimToNull(rawBranch);
+        if (trimmed == null) {
+            return null;
+        }
+        String branch = trimmed.startsWith("refs/heads/")
+                ? trimmed.substring("refs/heads/".length()) : trimmed;
+        String integration = "integration/ji-" + jiId + "/r" + revNum;
+        if (branch.equals(integration) && ManifestRevisionRules.isIntegrationBranch(branch)) {
+            return branch;
+        }
+        String prefix = "resolve/ji-" + jiId + "/";
+        String suffix = "/r" + revNum;
+        if (branch.startsWith(prefix) && branch.endsWith(suffix)
+                && branch.length() > prefix.length() + suffix.length()
+                && ManifestRevisionRules.isResolutionBranch(branch)) {
+            String itemKey = branch.substring(prefix.length(), branch.length() - suffix.length());
+            if (!itemKey.isBlank() && !itemKey.contains("/")) {
+                return branch;
+            }
+        }
+        return null;
+    }
+
+    private static String safeCleanupError(RuntimeException ex) {
+        String message = ex.getMessage();
+        if (message == null || message.isBlank()) {
+            return ex.getClass().getSimpleName();
+        }
+        return message.length() > 300 ? message.substring(0, 300) : message;
     }
 
     /**

@@ -15,6 +15,7 @@ import com.steadtrack.project.domain.Project;
 import com.steadtrack.project.domain.StateCategory;
 import com.steadtrack.project.domain.WorkflowState;
 import com.steadtrack.project.repository.IterationMapper;
+import com.steadtrack.project.repository.IterationWorkItemMapper;
 import com.steadtrack.project.repository.MilestoneMapper;
 import com.steadtrack.project.repository.ProjectMapper;
 import com.steadtrack.project.repository.ProjectMemberMapper;
@@ -68,6 +69,7 @@ public class WorkItemCommandService {
     private final ProjectMemberMapper projectMemberMapper;
     private final WorkflowStateMapper workflowStateMapper;
     private final IterationMapper iterationMapper;
+    private final IterationWorkItemMapper iterationWorkItemMapper;
     private final MilestoneMapper milestoneMapper;
     private final UserQueryPort userQueryPort;
     private final PermissionService permissionService;
@@ -82,6 +84,7 @@ public class WorkItemCommandService {
             ProjectMemberMapper projectMemberMapper,
             WorkflowStateMapper workflowStateMapper,
             IterationMapper iterationMapper,
+            IterationWorkItemMapper iterationWorkItemMapper,
             MilestoneMapper milestoneMapper,
             UserQueryPort userQueryPort,
             PermissionService permissionService,
@@ -95,6 +98,7 @@ public class WorkItemCommandService {
         this.projectMemberMapper = projectMemberMapper;
         this.workflowStateMapper = workflowStateMapper;
         this.iterationMapper = iterationMapper;
+        this.iterationWorkItemMapper = iterationWorkItemMapper;
         this.milestoneMapper = milestoneMapper;
         this.userQueryPort = userQueryPort;
         this.permissionService = permissionService;
@@ -187,6 +191,10 @@ public class WorkItemCommandService {
         workItemMapper.insert(item);
 
         long actorId = principal.userId();
+        if (item.getIterationId() != null) {
+            iterationWorkItemMapper.insertIgnore(project.getId(), item.getIterationId(),
+                    item.getId(), actorId);
+        }
         eventService.append(item.getId(), "created", null, item.getItemKey(), actorId);
         // 必须同时写初始状态事件：old_value IS NULL 是区间重建判定初始状态的唯一依据。
         eventService.append(item.getId(), "state_id", null,
@@ -397,6 +405,14 @@ public class WorkItemCommandService {
         }
 
         long actorId = principal.userId();
+        if (request.isIterationIdPresent()) {
+            // 兼容旧单迭代字段：显式 PATCH iterationId 时以单值覆盖关联表。
+            iterationWorkItemMapper.deleteByWorkItemId(item.getId());
+            if (iterationId != null) {
+                iterationWorkItemMapper.insertIgnore(project.getId(), iterationId, item.getId(),
+                        actorId);
+            }
+        }
         appendIfChanged(item.getId(), "title", item.getTitle(), title, actorId, titleChanged);
         appendIfChanged(item.getId(), "description", item.getDescription(), description,
                 actorId, descriptionChanged);

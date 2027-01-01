@@ -237,10 +237,14 @@ public final class ReleaseEnums {
         public static final String PUBLISH_STARTED = "PUBLISH_STARTED";
         public static final String PUBLISHED = "PUBLISHED";
         public static final String PUBLISH_FAILED = "PUBLISH_FAILED";
+        public static final String PUBLISH_TAG_FAILED = "PUBLISH_TAG_FAILED";
+        public static final String PUBLISH_PROMOTE_FAILED = "PUBLISH_PROMOTE_FAILED";
         public static final String ROLLBACK_STARTED = "ROLLBACK_STARTED";
         public static final String ROLLED_BACK = "ROLLED_BACK";
         public static final String ROLLBACK_FAILED = "ROLLBACK_FAILED";
         public static final String CANCELED = "CANCELED";
+        public static final String BRANCH_CLEANUP_SUCCEEDED = "BRANCH_CLEANUP_SUCCEEDED";
+        public static final String BRANCH_CLEANUP_FAILED = "BRANCH_CLEANUP_FAILED";
 
         private ReleaseEventType() {
         }

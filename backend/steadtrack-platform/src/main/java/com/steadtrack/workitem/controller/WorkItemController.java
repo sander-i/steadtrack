@@ -12,6 +12,7 @@ import com.steadtrack.workitem.dto.ActivityResponse;
 import com.steadtrack.workitem.dto.ChildAttachRequest;
 import com.steadtrack.workitem.dto.ChildrenResponse;
 import com.steadtrack.workitem.dto.ExternalLinkResponse;
+import com.steadtrack.workitem.dto.IterationRefResponse;
 import com.steadtrack.workitem.dto.WorkItemCreateRequest;
 import com.steadtrack.workitem.dto.WorkItemEventResponse;
 import com.steadtrack.workitem.dto.WorkItemFacetsResponse;
@@ -118,6 +119,15 @@ public class WorkItemController {
         return ResponseEntity.ok()
                 .eTag(Etag.format(response.version()))
                 .body(ApiResponse.ok(response));
+    }
+
+    /**
+     * 工作项自身及所有后代挂载的去重迭代。
+     */
+    @GetMapping("/api/v1/work-items/{itemKey}/iterations")
+    public ApiResponse<java.util.List<IterationRefResponse>> iterations(
+            @PathVariable String itemKey) {
+        return ApiResponse.ok(queryService.iterations(itemKey));
     }
 
     /**

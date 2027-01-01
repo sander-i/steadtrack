@@ -60,6 +60,9 @@ playwright/.cache/
 logs/
 *.log
 
+# ---- 自检报告（本地存档，不入库） ----
+oss-preflight-reports/
+
 # ---- IDE / 编辑器 ----
 .idea/
 *.iml

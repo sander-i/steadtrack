@@ -358,6 +358,35 @@ public class JointIterationController {
                 projectKey, parseJointIterationId(releaseId), request, principal));
     }
 
+    /**
+     * 重试补打发布 Tag 并完成发布快照收尾（不重复 merge）。
+     */
+    @PostMapping("/projects/{projectKey}/releases/{id}/retry-publish-finalize")
+    @PreAuthorize("@perm.has(#projectKey, T(com.steadtrack.common.security.ProjectPermission).MANAGE_PROJECT)")
+    public ApiResponse<JointIterationDetailResponse> retryPublishFinalize(
+            @PathVariable("projectKey") String projectKey,
+            @PathVariable("id") String releaseId,
+            @AuthenticationPrincipal SteadTrackPrincipal principal) {
+        long jiId = parseJointIterationId(releaseId);
+        jointIterationService.getDetail(projectKey, jiId, null, principal);
+        publishQueueService.retryPublishTagAndFinalize(jiId,
+                principal == null ? null : principal.userId());
+        return ApiResponse.ok(jointIterationService.buildDetail(jiId, null, principal));
+    }
+
+    /**
+     * 重试清理旧版本临时分支。
+     */
+    @PostMapping("/projects/{projectKey}/releases/{id}/retry-branch-cleanup")
+    @PreAuthorize("@perm.has(#projectKey, T(com.steadtrack.common.security.ProjectPermission).MANAGE_PROJECT)")
+    public ApiResponse<JointIterationDetailResponse> retryBranchCleanup(
+            @PathVariable("projectKey") String projectKey,
+            @PathVariable("id") String releaseId,
+            @AuthenticationPrincipal SteadTrackPrincipal principal) {
+        return ApiResponse.ok(jointIterationService.retryBranchCleanup(
+                projectKey, parseJointIterationId(releaseId), principal));
+    }
+
     // ==================================================================
     // 3. 串行发布队列与项目发布策略
     // ==================================================================

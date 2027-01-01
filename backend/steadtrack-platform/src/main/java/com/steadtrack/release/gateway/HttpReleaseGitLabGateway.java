@@ -576,6 +576,20 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Tag 名称与目标提交不能为空");
         }
         String pid = requireConfiguredAndProject(projectId);
+        String tagPath = "/projects/" + pid + "/repository/tags/" + encodePath(safeTag);
+        HttpResult existingRes = send("GET", tagPath, null);
+        if (existingRes.status() != 404) {
+            if (!existingRes.ok()) {
+                throw gitlabFailure("查询标签 " + safeTag + " 失败", existingRes);
+            }
+            String existingSha = tagCommitSha(existingRes.body());
+            if (safeRef.equalsIgnoreCase(existingSha)) {
+                return;
+            }
+            throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
+                    "标签 " + safeTag + " 已存在且指向其他提交（" + abbreviate(existingSha)
+                            + "），拒绝覆盖");
+        }
         ObjectNode body = objectMapper.createObjectNode();
         body.put("tag_name", safeTag);
         body.put("ref", safeRef);
@@ -584,22 +598,48 @@ public class HttpReleaseGitLabGateway implements ReleaseGitLabGateway {
             body.put("message", truncate(safeMsg, 1000));
         }
         HttpResult res = send("POST", "/projects/" + pid + "/repository/tags", body.toString());
-        if (res.ok()) {
-            return;
-        }
-        if (res.status() == 400 || res.status() == 409) {
-            HttpResult existingRes = send("GET", "/projects/" + pid + "/repository/tags/"
-                    + encodePath(safeTag), null);
-            if (existingRes.ok()) {
-                JsonNode existing = readTree(existingRes.body());
-                String existingSha = trimToNull(text(existing == null ? null : existing.path("commit"),
-                        "id"));
-                if (safeRef.equalsIgnoreCase(existingSha)) {
-                    return;
+        if (!res.ok()) {
+            // 并发创建场景：若远端此时已存在同提交标签则视为幂等成功，否则原样抛错。
+            if (res.status() == 400 || res.status() == 409) {
+                HttpResult raceRes = send("GET", tagPath, null);
+                if (raceRes.ok()) {
+                    String raceSha = tagCommitSha(raceRes.body());
+                    if (safeRef.equalsIgnoreCase(raceSha)) {
+                        return;
+                    }
+                    if (raceSha != null) {
+                        throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
+                                "标签 " + safeTag + " 已存在且指向其他提交（" + abbreviate(raceSha)
+                                        + "），拒绝覆盖");
+                    }
                 }
             }
+            throw gitlabFailure("创建标签 " + safeTag + " 失败", res);
         }
-        throw gitlabFailure("创建标签 " + safeTag + " 失败", res);
+        String createdSha = tagCommitSha(res.body());
+        if (createdSha == null) {
+            HttpResult confirmRes = send("GET", tagPath, null);
+            if (!confirmRes.ok()) {
+                throw gitlabFailure("确认标签 " + safeTag + " 失败", confirmRes);
+            }
+            createdSha = tagCommitSha(confirmRes.body());
+        }
+        if (createdSha == null) {
+            throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
+                    "无法确认标签 " + safeTag + " 指向的提交");
+        }
+        if (!safeRef.equalsIgnoreCase(createdSha)) {
+            throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR,
+                    "标签 " + safeTag + " 创建后指向 " + abbreviate(createdSha) + "，与预期提交不一致");
+        }
+    }
+
+    private String tagCommitSha(String body) {
+        JsonNode node = readTree(body);
+        if (node == null) {
+            return null;
+        }
+        return trimToNull(text(node.path("commit"), "id"));
     }
 
     @Override

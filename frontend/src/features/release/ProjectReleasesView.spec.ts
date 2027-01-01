@@ -31,6 +31,7 @@ const apiMocks = vi.hoisted(() => ({
   rollbackJointIteration: vi.fn(),
   listWorkItems: vi.fn(),
   listIterations: vi.fn(),
+  listIterationStageSettings: vi.fn(),
   prompt: vi.fn(),
 }))
 
@@ -64,7 +65,11 @@ vi.mock('@/api/workitems', async (importOriginal) => {
 
 vi.mock('@/api/iterations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/iterations')>()
-  return { ...actual, listIterations: apiMocks.listIterations }
+  return {
+    ...actual,
+    listIterations: apiMocks.listIterations,
+    listIterationStageSettings: apiMocks.listIterationStageSettings,
+  }
 })
 
 vi.mock('@/features/project/useProjectContext', () => ({
@@ -394,6 +399,7 @@ describe('ProjectReleasesView', () => {
     )
     apiMocks.listWorkItems.mockResolvedValue({ list: [], total: 0, page: 1, size: 100 })
     apiMocks.listIterations.mockResolvedValue([])
+    apiMocks.listIterationStageSettings.mockResolvedValue({ version: '1', stages: [] })
     apiMocks.createJointIteration.mockResolvedValue(makeDetail())
     apiMocks.registerManualReleaseCandidate.mockResolvedValue(
       makeCandidate({
@@ -615,5 +621,68 @@ describe('ProjectReleasesView', () => {
       }),
       { silentError: true },
     )
+  })
+
+  it('进行中卡片按启用环境分组，显示环境标签与 GitLab MR/分支外链', async () => {
+    const { wrapper } = await mountView('/projects/STEADTRACK/releases?tab=active')
+    const group = wrapper.get('[data-test="release-env-group-sit"]')
+    expect(group.get('[data-test="release-env-group-title"]').text()).toContain('集成测试 sit')
+    const card = group.get('[data-test="active-release-card"]')
+    expect(card.get('[data-test="active-release-env"]').text()).toBe('集成测试 sit')
+    const mrLink = card.get('[data-test="active-release-mr-link"]')
+    expect(mrLink.attributes('href')).toBe(
+      'https://gitlab.example.com/team/steadtrack/-/merge_requests/215',
+    )
+    expect(mrLink.attributes('target')).toBe('_blank')
+    expect(mrLink.attributes('rel')).toBe('noopener noreferrer')
+    expect(card.get('[data-test="active-release-branch-link"]').attributes('href')).toBe(
+      'https://gitlab.example.com/team/steadtrack/-/tree/integration/ji-12/r3',
+    )
+  })
+
+  it('项目禁用迭代阶段后对应环境分组不渲染，记录不丢失并落入未关联环境分组', async () => {
+    apiMocks.listIterationStageSettings.mockResolvedValue({
+      version: '1',
+      stages: [
+        { stageCode: 'INTEGRATION_TEST', label: '集成测试', order: 3, enabled: false },
+      ],
+    })
+    const { wrapper } = await mountView('/projects/STEADTRACK/releases?tab=active')
+    expect(wrapper.find('[data-test="release-env-group-sit"]').exists()).toBe(false)
+    const group = wrapper.get('[data-test="release-env-group-unassigned"]')
+    expect(group.get('[data-test="release-env-group-title"]').text()).toContain('未关联环境')
+    const card = group.get('[data-test="active-release-card"]')
+    expect(card.get('[data-test="active-release-env"]').text()).toBe('集成测试（已禁用）')
+  })
+
+  it('阶段不在四环境映射内（DEV）时归入未关联环境且显示阶段名而非环境', async () => {
+    apiMocks.listJointIterations.mockImplementation(
+      async (_key: string, query: { status?: unknown }) => {
+        const statuses = Array.isArray(query.status) ? query.status : []
+        if (statuses.includes('PUBLISHED')) {
+          return { list: [], total: 0, page: 1, size: 20 }
+        }
+        return {
+          list: [
+            makeSummary({
+              iterationId: null,
+              iterationName: null,
+              iterationStage: 'DEV',
+              currentRevisionMrUrl: null,
+              currentRevisionIntegrationBranch: null,
+            }),
+          ],
+          total: 1,
+          page: 1,
+          size: 50,
+        }
+      },
+    )
+    const { wrapper } = await mountView('/projects/STEADTRACK/releases?tab=active')
+    const group = wrapper.get('[data-test="release-env-group-unassigned"]')
+    const card = group.get('[data-test="active-release-card"]')
+    expect(card.get('[data-test="active-release-env"]').text()).toBe('阶段：开发')
+    expect(card.find('[data-test="active-release-mr-link"]').exists()).toBe(false)
+    expect(card.find('[data-test="active-release-branch-link"]').exists()).toBe(false)
   })
 })

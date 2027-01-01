@@ -479,10 +479,40 @@ public final class ManifestRevisionRules {
             boolean baseShaChanged,
             boolean keepResolutionsOnBaseChange,
             List<JointIterationMember> orderedMembers) {
+        return evaluateDependencyInvalidation(null, newBaseSha, baseShaChanged,
+                keepResolutionsOnBaseChange, Set.of(), orderedMembers);
+    }
+
+    /**
+     * 基线兼容性感知的依赖失效判定。
+     *
+     * <p>规则 A：当基线变更且 {@code compatibleWorkItemIds} 明确包含某已解决成员时，
+     * 保留其 {@code effective_sha} 与解决引用；哈希校验基于旧基线计算，
+     * 以检测前序成员被重置/变更引起的规则 B 级联失效。未包含在兼容集合中的成员
+     * 在基线变更时一律重置回 {@code source_sha}。</p>
+     *
+     * @param previousBaseSha 上一版本基线 SHA（用于兼容保留成员的规则 B 级联校验）
+     * @param newBaseSha 新版本基线 SHA
+     * @param baseShaChanged 基线是否变化
+     * @param keepResolutionsOnBaseChange 是否无条件保留（历史兼容语义）
+     * @param compatibleWorkItemIds 经兼容性探测明确可保留的成员工作项 ID 集合
+     * @param orderedMembers 待评估成员列表
+     * @return 依赖失效处理结果
+     */
+    public static InvalidationOutcome evaluateDependencyInvalidation(
+            String previousBaseSha,
+            String newBaseSha,
+            boolean baseShaChanged,
+            boolean keepResolutionsOnBaseChange,
+            Set<Long> compatibleWorkItemIds,
+            List<JointIterationMember> orderedMembers) {
         if (orderedMembers == null || orderedMembers.isEmpty()) {
             return new InvalidationOutcome(List.of(), List.of(), List.of());
         }
         String normalizedBaseSha = safeLower(newBaseSha);
+        String normalizedPreviousBaseSha = safeLower(previousBaseSha);
+        Set<Long> compatibleIds = compatibleWorkItemIds == null
+                ? Set.of() : compatibleWorkItemIds;
         List<JointIterationMember> result = new ArrayList<>(orderedMembers.size());
         List<ManifestMemberSnapshot> precedingSnapshots = new ArrayList<>(orderedMembers.size());
         List<Long> invalidatedItemIds = new ArrayList<>();
@@ -502,10 +532,15 @@ public final class ManifestRevisionRules {
                     || trimToNull(m.getResolvedAgainstHash()) != null;
 
             if (hasResolution) {
-                String expectedHash = computeResolvedAgainstHash(normalizedBaseSha, sourceSha,
+                boolean compatKept = baseShaChanged && !keepResolutionsOnBaseChange
+                        && compatibleIds.contains(m.getWorkItemId());
+                boolean baseInvalidated = baseShaChanged && !keepResolutionsOnBaseChange
+                        && !compatKept;
+                String hashBase = compatKept && normalizedPreviousBaseSha != null
+                        ? normalizedPreviousBaseSha : normalizedBaseSha;
+                String expectedHash = computeResolvedAgainstHash(hashBase, sourceSha,
                         precedingSnapshots);
                 String actualHash = trimToNull(m.getResolvedAgainstHash());
-                boolean baseInvalidated = baseShaChanged && !keepResolutionsOnBaseChange;
                 boolean hashMismatch = actualHash == null || !expectedHash.equals(actualHash);
                 if (baseInvalidated || hashMismatch) {
                     if (m.getResolutionId() != null) {

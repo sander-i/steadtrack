@@ -5,12 +5,14 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.steadtrack.common.mybatis.typehandler.StringArrayTypeHandler;
 import com.steadtrack.workitem.domain.FacetCountRow;
 import com.steadtrack.workitem.domain.GroupItemCountRow;
+import com.steadtrack.workitem.domain.IterationRefRow;
 import com.steadtrack.workitem.domain.MyWorkQuery;
 import com.steadtrack.workitem.domain.MyWorkSummaryRow;
 import com.steadtrack.workitem.domain.ProjectItemCountRow;
 import com.steadtrack.workitem.domain.StateItemCountRow;
 import com.steadtrack.workitem.domain.WorkItem;
 import com.steadtrack.workitem.domain.WorkItemChainRow;
+import com.steadtrack.workitem.domain.WorkItemLinkRow;
 import com.steadtrack.workitem.domain.WorkItemQuery;
 import com.steadtrack.workitem.domain.WorkItemUpdate;
 import com.steadtrack.workitem.domain.WorkItemViewRow;
@@ -379,17 +381,18 @@ public interface WorkItemMapper extends BaseMapper<WorkItem> {
      */
     @Select("""
             <script>
-            SELECT wi.iteration_id AS iteration_id,
-                   count(*) AS item_count,
-                   count(*) FILTER (WHERE ws.category = 'done') AS done_item_count
-              FROM work_item wi
+            SELECT iwi.iteration_id AS iteration_id,
+                   count(DISTINCT wi.id) AS item_count,
+                   count(DISTINCT wi.id) FILTER (WHERE ws.category = 'done') AS done_item_count
+              FROM iteration_work_item iwi
+              JOIN work_item wi ON wi.id = iwi.work_item_id
               JOIN workflow_state ws ON ws.id = wi.state_id
              WHERE wi.deleted_at IS NULL
-               AND wi.iteration_id IN
+               AND iwi.iteration_id IN
                <foreach collection="iterationIds" item="iterationId" open="(" separator="," close=")">
                    #{iterationId}
                </foreach>
-             GROUP BY wi.iteration_id
+             GROUP BY iwi.iteration_id
             </script>
             """)
     List<GroupItemCountRow> countsByIterationIds(
@@ -453,4 +456,59 @@ public interface WorkItemMapper extends BaseMapper<WorkItem> {
              LIMIT 100
             """)
     List<FacetCountRow> labelFacets(@Param("projectId") long projectId);
+
+    /**
+     * 当前项目下指定 ID 的未删除工作项摘要（迭代挂载校验）。
+     */
+    @Select("""
+            <script>
+            SELECT id, item_key, title, type
+              FROM work_item
+             WHERE project_id = #{projectId}
+               AND deleted_at IS NULL
+               AND id IN
+               <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+             ORDER BY id
+            </script>
+            """)
+    List<WorkItemLinkRow> findActiveLinkRows(@Param("projectId") long projectId,
+            @Param("itemIds") Collection<Long> itemIds);
+
+    /**
+     * 迭代已挂载的未删除工作项摘要。
+     */
+    @Select("""
+            SELECT wi.id, wi.item_key, wi.title, wi.type
+              FROM iteration_work_item iwi
+              JOIN work_item wi ON wi.id = iwi.work_item_id
+             WHERE iwi.project_id = #{projectId}
+               AND iwi.iteration_id = #{iterationId}
+               AND wi.deleted_at IS NULL
+             ORDER BY wi.id
+            """)
+    List<WorkItemLinkRow> findMountedLinkRows(@Param("projectId") long projectId,
+            @Param("iterationId") long iterationId);
+
+    /**
+     * 工作项自身及所有后代挂载的去重迭代（递归 CTE，深度上限 19）。
+     */
+    @Select("""
+            WITH RECURSIVE sub AS (
+                SELECT id, 0 AS depth
+                  FROM work_item
+                 WHERE id = #{itemId}
+                UNION ALL
+                SELECT c.id, sub.depth + 1
+                  FROM work_item c
+                  JOIN sub ON c.parent_id = sub.id
+                 WHERE c.deleted_at IS NULL
+                   AND sub.depth BETWEEN 0 AND 19
+            )
+            SELECT DISTINCT i.id, i.name, i.status, i.base_branch
+              FROM sub
+              JOIN iteration_work_item iwi ON iwi.work_item_id = sub.id
+              JOIN iteration i ON i.id = iwi.iteration_id
+             ORDER BY i.id
+            """)
+    List<IterationRefRow> findMountedIterationsInSubtree(@Param("itemId") long itemId);
 }

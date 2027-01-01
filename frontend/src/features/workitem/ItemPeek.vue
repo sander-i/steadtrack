@@ -15,6 +15,7 @@ import {
   type WorkItemResponse,
 } from '@/api/workitems'
 import ItemPriorityTag from '@/features/workitem/components/ItemPriorityTag.vue'
+import ItemLinkedIterations from '@/features/workitem/components/ItemLinkedIterations.vue'
 import ItemSeverityTag from '@/features/workitem/components/ItemSeverityTag.vue'
 import ItemStateTag from '@/features/workitem/components/ItemStateTag.vue'
 import ItemTypeTag from '@/features/workitem/components/ItemTypeTag.vue'
@@ -239,6 +240,14 @@ onBeforeUnmount(() => {
                 </span>
               </div>
             </div>
+
+            <section class="peek__section">
+              <ItemLinkedIterations
+                :item-key="item.itemKey"
+                :project-key="projectKey"
+                compact
+              />
+            </section>
 
             <section class="peek__section">
               <div class="peek__section-title">描述</div>

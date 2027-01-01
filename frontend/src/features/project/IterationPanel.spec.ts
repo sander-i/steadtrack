@@ -14,6 +14,7 @@ import { ApiError } from '@/api/types'
 
 const mocks = vi.hoisted(() => ({
   listIterations: vi.fn(),
+  listIterationStageSettings: vi.fn(),
   listMilestones: vi.fn(),
   createIteration: vi.fn(),
   updateIteration: vi.fn(),
@@ -22,6 +23,10 @@ const mocks = vi.hoisted(() => ({
   updateMilestone: vi.fn(),
   deleteMilestone: vi.fn(),
   fetchProjectRole: vi.fn(),
+  fetchProjectWorkspace: vi.fn(),
+  listReleaseBranches: vi.fn(),
+  listWorkItems: vi.fn(),
+  listChildren: vi.fn(),
   listJointIterations: vi.fn(),
   listReleaseCandidates: vi.fn(),
   routerPush: vi.fn(),
@@ -33,6 +38,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/api/iterations', () => ({
   listIterations: mocks.listIterations,
+  listIterationStageSettings: mocks.listIterationStageSettings,
   listMilestones: mocks.listMilestones,
   createIteration: mocks.createIteration,
   updateIteration: mocks.updateIteration,
@@ -42,12 +48,22 @@ vi.mock('@/api/iterations', () => ({
   deleteMilestone: mocks.deleteMilestone,
 }))
 
+vi.mock('@/api/ai', () => ({
+  fetchProjectWorkspace: mocks.fetchProjectWorkspace,
+}))
+
+vi.mock('@/api/workitems', () => ({
+  listWorkItems: mocks.listWorkItems,
+  listChildren: mocks.listChildren,
+}))
+
 vi.mock('@/api/releases', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/releases')>()
   return {
     ...actual,
     listJointIterations: mocks.listJointIterations,
     listReleaseCandidates: mocks.listReleaseCandidates,
+    listReleaseBranches: mocks.listReleaseBranches,
   }
 })
 
@@ -158,7 +174,11 @@ const stubs = {
     emits: ['change'],
     template: '<div class="select"><slot /></div>',
   },
-  'el-option': { template: '<div />' },
+  'el-option': {
+    props: ['value', 'label', 'disabled'],
+    template:
+      '<div class="option" :data-value="value" :data-label="label" :data-disabled="String(!!disabled)" />',
+  },
   'el-dialog': {
     props: ['modelValue'],
     template: '<div class="dialog" v-if="modelValue"><slot /><slot name="footer" /></div>',
@@ -170,7 +190,12 @@ const stubs = {
     template: '<form><slot /></form>',
   },
   'el-form-item': { template: '<div><slot /></div>' },
-  'el-input': { template: '<input />' },
+  'el-input': {
+    props: ['modelValue', 'placeholder'],
+    emits: ['update:modelValue'],
+    template:
+      '<input :value="modelValue" :placeholder="placeholder" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
   'el-input-number': { template: '<input />' },
   'el-date-picker': { template: '<input />' },
   CreateReleaseDialog: defineComponent({
@@ -200,15 +225,41 @@ function iteration(overrides: Partial<IterationRecord> = {}): IterationRecord {
     id: '3',
     name: '2026-12 迭代',
     goal: '完成通知模块',
-    status: 'PLANNED',
+    status: 'DEV',
+    statusLabel: '开发',
+    baseBranch: 'main',
+    baseSha: null,
     startDate: '2026-12-01',
     endDate: '2026-12-15',
     sort: 0,
     itemTotal: 0,
     itemDone: 0,
+    items: [],
     createdAt: '',
     updatedAt: '',
     ...overrides,
+  }
+}
+
+function stageSettings(disabled: string[] = []) {
+  const labels: Record<string, string> = {
+    DEV: '开发',
+    SELF_TEST: '自测',
+    INTEGRATION_TEST: '集成测试',
+    PRODUCT_ACCEPTANCE: '用户/产品验收',
+    PRE_RELEASE_VERIFY: '预发验证',
+    GRAY: '灰度',
+    RELEASED: '上线',
+  }
+  const order = Object.keys(labels)
+  return {
+    version: '1',
+    stages: order.map((code, index) => ({
+      stageCode: code,
+      label: labels[code],
+      order: index + 1,
+      enabled: !disabled.includes(code),
+    })),
   }
 }
 
@@ -252,8 +303,43 @@ describe('IterationPanel', () => {
       mock.mockReset()
     }
     mocks.listIterations.mockResolvedValue([iteration()])
+    mocks.listIterationStageSettings.mockResolvedValue(stageSettings())
     mocks.listMilestones.mockResolvedValue([milestone()])
     mocks.fetchProjectRole.mockResolvedValue({ role: 'OWNER' })
+    mocks.fetchProjectWorkspace.mockResolvedValue({
+      projectId: '1',
+      projectKey: 'PAY',
+      projectName: '支付',
+      name: 'PAY',
+      workspacePath: '/workspace/PAY',
+      repositoryUrl: '',
+      gitlabProjectId: '',
+      defaultBranch: 'main',
+      previewUrlTemplate: '',
+      hasRepositoryLink: false,
+      hasPreviewTemplate: false,
+      repositoryMappingComplete: false,
+      version: '1',
+      updatedBy: null,
+      updatedByName: null,
+      updatedAt: null,
+    })
+    mocks.listReleaseBranches.mockResolvedValue({
+      defaultBranch: 'main',
+      branches: ['main', 'release/1.0'],
+    })
+    mocks.listWorkItems.mockResolvedValue({ list: [], total: 0, page: 1, size: 20 })
+    mocks.listChildren.mockResolvedValue({
+      parentKey: 'PAY-1',
+      parentType: 'REQUIREMENT',
+      depth: 1,
+      maxDepth: 5,
+      progress: { done: 0, total: 0, percent: 0 },
+      list: [],
+    })
+    mocks.createIteration.mockImplementation((_key: string, payload: Record<string, unknown>) =>
+      Promise.resolve(iteration({ id: '99', name: String(payload.name) })),
+    )
     mocks.deleteIteration.mockResolvedValue(undefined)
     mocks.deleteMilestone.mockResolvedValue(undefined)
     mocks.listJointIterations.mockResolvedValue({ list: [], total: 0, page: 1, size: 100 })
@@ -261,11 +347,19 @@ describe('IterationPanel', () => {
   })
 
   it('渲染迭代与里程碑列表', async () => {
+    mocks.listIterations.mockResolvedValue([
+      iteration({
+        items: [{ id: '12', itemKey: 'PAY-12', title: '支付子任务', type: 'TASK' }],
+        itemTotal: 1,
+      }),
+    ])
     const wrapper = mountPanel()
     await settle()
     expect(wrapper.text()).toContain('2026-12 迭代')
     expect(wrapper.text()).toContain('完成通知模块')
     expect(wrapper.text()).toContain('v1.0 发布')
+    expect(wrapper.find('[data-test="iteration-base-branch"]').text()).toBe('main')
+    expect(wrapper.find('[data-test="iteration-items"]').text()).toContain('PAY-12')
   })
 
   it('OWNER 可见新建 / 编辑 / 删除按钮', async () => {
@@ -315,16 +409,16 @@ describe('IterationPanel', () => {
     expect(wrapper.find('[data-test="iteration-error"]').text()).toContain('3016')
   })
 
-  it('切换 ACTIVE 冲突 3015：展示提示并保留原状态', async () => {
-    mocks.updateIteration.mockRejectedValue(new ApiError({ code: 3015, message: '已有进行中迭代' }))
+  it('切换阶段冲突 4003：展示提示并保留原状态', async () => {
+    mocks.updateIteration.mockRejectedValue(new ApiError({ code: 4003, message: '版本冲突' }))
     const wrapper = mountPanel()
     await settle()
     const select = wrapper.findComponent({ name: 'ElSelect' })
     expect(select.exists()).toBe(true)
-    select.vm.$emit('change', 'ACTIVE')
+    select.vm.$emit('change', 'GRAY')
     await settle()
-    expect(mocks.updateIteration).toHaveBeenCalledWith('PAY', '3', { status: 'ACTIVE' })
-    expect(wrapper.find('[data-test="iteration-error"]').text()).toContain('3015')
+    expect(mocks.updateIteration).toHaveBeenCalledWith('PAY', '3', { status: 'GRAY' })
+    expect(wrapper.find('[data-test="iteration-error"]').text()).toContain('数据已被他人修改')
   })
 
   it('里程碑达成开关调用 updateMilestone', async () => {
@@ -343,6 +437,7 @@ describe('IterationPanel', () => {
       projectKey: 'PAY',
       iterationId: '3',
       iterationName: '2026-12 迭代',
+      iterationStage: null,
       title: '支付联合发布',
       baseRef: 'main',
       status: 'ACTIVE',
@@ -351,6 +446,8 @@ describe('IterationPanel', () => {
       queuePosition: null,
       enqueuedAt: null,
       currentRevisionStatus: 'READY',
+      currentRevisionMrUrl: null,
+      currentRevisionIntegrationBranch: null,
       riskLevel: 'LOW',
       memberCount: 2,
       unresolvedConflictCount: 0,
@@ -442,5 +539,169 @@ describe('IterationPanel', () => {
       name: 'project-release-detail',
       params: { projectKey: 'PAY', releaseId: '901' },
     })
+  })
+
+  async function openIterationDialog(wrapper: ReturnType<typeof mountPanel>): Promise<void> {
+    await wrapper.get('[data-test="iteration-create"]').trigger('click')
+    await settle()
+    const nameInput = wrapper.find('input[placeholder="例如 2026-12 迭代"]')
+    await nameInput.setValue('迭代 A')
+  }
+
+  function savedIterationPayloads(): Array<Record<string, unknown>> {
+    return mocks.createIteration.mock.calls.map(
+      (call) => call[1] as Record<string, unknown>,
+    )
+  }
+
+  function requirementResult() {
+    return {
+      list: [
+        {
+          id: '11',
+          itemKey: 'PAY-1',
+          title: '支付主需求',
+          type: 'REQUIREMENT',
+          childTotal: 2,
+        },
+      ],
+      total: 1,
+      page: 1,
+      size: 20,
+    }
+  }
+
+  function childrenResult() {
+    return {
+      parentKey: 'PAY-1',
+      parentType: 'REQUIREMENT',
+      depth: 1,
+      maxDepth: 5,
+      progress: { done: 0, total: 2, percent: 0 },
+      list: [
+        {
+          id: '12',
+          itemKey: 'PAY-2',
+          title: '子任务一',
+          type: 'TASK',
+          childDone: 0,
+          childTotal: 0,
+          childPercent: 0,
+        },
+        {
+          id: '13',
+          itemKey: 'PAY-3',
+          title: '子任务二',
+          type: 'TASK',
+          childDone: 0,
+          childTotal: 0,
+          childPercent: 0,
+        },
+      ],
+    }
+  }
+
+  it('项目绑定仓库且未选基线分支：提交被拦截并提示必填', async () => {
+    mocks.fetchProjectWorkspace.mockResolvedValue({
+      projectId: '1',
+      projectKey: 'PAY',
+      projectName: '支付',
+      name: 'PAY',
+      workspacePath: '/workspace/PAY',
+      repositoryUrl: 'https://git.example.test/group/repo.git',
+      gitlabProjectId: '100',
+      defaultBranch: '',
+      previewUrlTemplate: '',
+      hasRepositoryLink: true,
+      hasPreviewTemplate: false,
+      repositoryMappingComplete: true,
+      version: '1',
+      updatedBy: null,
+      updatedByName: null,
+      updatedAt: null,
+    })
+    mocks.listReleaseBranches.mockResolvedValue({ defaultBranch: '', branches: [] })
+    const wrapper = mountPanel()
+    await settle()
+    await openIterationDialog(wrapper)
+
+    const saveButton = wrapper.findAll('button').find((button) => button.text() === '保存')
+    await saveButton!.trigger('click')
+    await settle()
+
+    expect(wrapper.find('[data-test="iteration-dialog-error"]').text()).toContain('请选择基线分支')
+    expect(mocks.createIteration).not.toHaveBeenCalled()
+  })
+
+  it('展开需求子工作项并勾选子项提交 itemIds，默认分支随表单提交', async () => {
+    mocks.listWorkItems.mockResolvedValue(requirementResult())
+    mocks.listChildren.mockResolvedValue(childrenResult())
+    const wrapper = mountPanel()
+    await settle()
+    await openIterationDialog(wrapper)
+
+    await wrapper.get('[data-test="picker-search-btn"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-test="picker-node-PAY-1"]').exists()).toBe(true)
+
+    await wrapper.get('[data-test="picker-expand-PAY-1"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-test="picker-node-PAY-2"]').exists()).toBe(true)
+
+    await wrapper.get('[data-test="picker-check-PAY-2"]').trigger('change')
+    await settle()
+    expect(wrapper.find('[data-test="picker-chip-PAY-2"]').exists()).toBe(true)
+
+    const saveButton = wrapper.findAll('button').find((button) => button.text() === '保存')
+    await saveButton!.trigger('click')
+    await settle()
+
+    expect(savedIterationPayloads()).toHaveLength(1)
+    expect(savedIterationPayloads()[0]).toMatchObject({
+      name: '迭代 A',
+      baseBranch: 'main',
+      itemIds: ['12'],
+    })
+  })
+
+  it('一个需求的两个子项可分别挂到不同迭代', async () => {
+    mocks.listWorkItems.mockResolvedValue(requirementResult())
+    mocks.listChildren.mockResolvedValue(childrenResult())
+    const wrapper = mountPanel()
+    await settle()
+
+    for (const [childKey, childId] of [
+      ['PAY-2', '12'],
+      ['PAY-3', '13'],
+    ] as const) {
+      await openIterationDialog(wrapper)
+      await wrapper.get('[data-test="picker-search-btn"]').trigger('click')
+      await settle()
+      await wrapper.get('[data-test="picker-expand-PAY-1"]').trigger('click')
+      await settle()
+      await wrapper.get(`[data-test="picker-check-${childKey}"]`).trigger('change')
+      await settle()
+      const saveButton = wrapper.findAll('button').find((button) => button.text() === '保存')
+      await saveButton!.trigger('click')
+      await settle()
+      expect(savedIterationPayloads().at(-1)).toMatchObject({ itemIds: [childId] })
+    }
+
+    expect(savedIterationPayloads().map((payload) => payload.itemIds)).toEqual([['12'], ['13']])
+  })
+
+  it('项目禁用阶段不出现在状态下拉选项中', async () => {
+    mocks.listIterationStageSettings.mockResolvedValue(stageSettings(['GRAY']))
+    const wrapper = mountPanel()
+    await settle()
+    await openIterationDialog(wrapper)
+
+    const stageSelect = wrapper.get('[data-test="iteration-form-stage"]')
+    const values = stageSelect
+      .findAll('.option')
+      .map((option) => option.attributes('data-value'))
+    expect(values).toContain('DEV')
+    expect(values).toContain('RELEASED')
+    expect(values).not.toContain('GRAY')
   })
 })

@@ -12,6 +12,7 @@ import {
   fetchWorkItem,
   getExternalLinks,
   listWorkItemEvents,
+  listWorkItemIterations,
   listWorkItems,
   patchWorkItem,
   restoreWorkItem,
@@ -112,6 +113,17 @@ describe('工作项 API 契约', () => {
     await expect(getExternalLinks('PAY 118')).resolves.toBe(links)
     expect(requestMock).toHaveBeenCalledWith({
       url: '/work-items/PAY%20118/external-links',
+      method: 'GET',
+    })
+  })
+
+  it('关联迭代：GET /work-items/{itemKey}/iterations 并对 itemKey 编码', async () => {
+    const iterations = [{ id: '3', name: '2026-12 迭代', status: 'DEV', baseBranch: 'main' }]
+    requestMock.mockResolvedValue({ data: iterations })
+
+    await expect(listWorkItemIterations('PAY 1')).resolves.toBe(iterations)
+    expect(requestMock).toHaveBeenCalledWith({
+      url: '/work-items/PAY%201/iterations',
       method: 'GET',
     })
   })

@@ -29,6 +29,9 @@ import com.steadtrack.release.repository.ReleaseQueueRepository;
 import com.steadtrack.release.repository.ReleaseQueueRepository.ProjectInfo;
 import com.steadtrack.release.repository.ReleaseQueueRepository.ProjectWorkspaceInfo;
 import com.steadtrack.release.spi.PublishQueueAdvanceEvent;
+import com.steadtrack.release.spi.ReleaseArtifactPromotionPort;
+import com.steadtrack.release.spi.ReleaseArtifactPromotionPort.PromotionRequest;
+import com.steadtrack.release.spi.ReleaseArtifactPromotionPort.PromotionResult;
 import com.steadtrack.release.spi.ReleaseGitLabGateway;
 import com.steadtrack.release.spi.ReleaseGitLabGateway.MergeMrCommand;
 import com.steadtrack.release.spi.ReleaseGitLabGateway.MergeResult;
@@ -49,6 +52,7 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -88,6 +92,8 @@ public class PublishQueueService {
     private final JointIterationService jointIterationService;
     private final ObjectMapper objectMapper;
     private final List<ReleaseLifecycleListener> lifecycleListeners;
+    private final ReleaseArtifactPromotionPort artifactPromotionPort;
+    private final String targetEnvironment;
     private final TransactionTemplate txTemplate;
 
     /**
@@ -101,7 +107,10 @@ public class PublishQueueService {
             JointIterationService jointIterationService,
             ObjectMapper objectMapper,
             @Autowired(required = false) List<ReleaseLifecycleListener> lifecycleListeners,
-            @Autowired(required = false) PlatformTransactionManager transactionManager) {
+            @Autowired(required = false) PlatformTransactionManager transactionManager,
+            @Autowired(required = false) ReleaseArtifactPromotionPort artifactPromotionPort,
+            @Value("${steadtrack.release.artifact-promote.target-environment:production}")
+            String targetEnvironment) {
         this.repository = repository;
         this.gitLabGateway = gitLabGateway;
         this.conflictResolutionService = conflictResolutionService;
@@ -109,6 +118,9 @@ public class PublishQueueService {
         this.objectMapper = objectMapper;
         this.lifecycleListeners = lifecycleListeners == null
                 ? List.of() : List.copyOf(lifecycleListeners);
+        this.artifactPromotionPort = artifactPromotionPort;
+        this.targetEnvironment = targetEnvironment == null || targetEnvironment.isBlank()
+                ? "production" : targetEnvironment.trim();
         if (transactionManager != null) {
             TransactionTemplate tpl = new TransactionTemplate(transactionManager);
             tpl.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
@@ -129,7 +141,23 @@ public class PublishQueueService {
             ObjectMapper objectMapper,
             List<ReleaseLifecycleListener> lifecycleListeners) {
         this(repository, gitLabGateway, conflictResolutionService, jointIterationService,
-                objectMapper, lifecycleListeners, null);
+                objectMapper, lifecycleListeners, null, null, "production");
+    }
+
+    /**
+     * 带制品晋升端口的测试构造器。
+     */
+    public PublishQueueService(
+            ReleaseQueueRepository repository,
+            ReleaseGitLabGateway gitLabGateway,
+            ConflictResolutionService conflictResolutionService,
+            JointIterationService jointIterationService,
+            ObjectMapper objectMapper,
+            List<ReleaseLifecycleListener> lifecycleListeners,
+            ReleaseArtifactPromotionPort artifactPromotionPort,
+            String targetEnvironment) {
+        this(repository, gitLabGateway, conflictResolutionService, jointIterationService,
+                objectMapper, lifecycleListeners, null, artifactPromotionPort, targetEnvironment);
     }
 
     private record PublishPreemptContext(
@@ -469,9 +497,9 @@ public class PublishQueueService {
         }
         final String verifiedActualTree = actualTreeSha;
 
-        // 短事务 2a：树哈希断言、落库发布快照、释放所有权、处理队头漂移；若树哈希失配在短事务内退回后抛出
+        // 短事务 2a：仅执行树哈希断言；若失配在短事务内退回后抛出
         PublishAbortOutcome[] abortHolder = new PublishAbortOutcome[1];
-        ReleaseSnapshot saved = executeInTx(() -> {
+        executeInTx(() -> {
             repository.lockBranchPublishQueue(ji.getProjectId(), normalizedBaseRef);
             JointIteration lockedJi = lockJointIterationAndVerifyBranch(
                     jiId, ji.getProjectId(), normalizedBaseRef);
@@ -486,32 +514,242 @@ public class PublishQueueService {
                 abortPublishLocked(lockedJi, lockedRev, actorId,
                         ErrorCode.RELEASE_TREE_SHA_MISMATCH, msg);
                 abortHolder[0] = new PublishAbortOutcome(ErrorCode.RELEASE_TREE_SHA_MISMATCH, msg);
-                return null;
             }
-
-            ReleaseSnapshot snapshot = finalizePublishedSnapshotLocked(
-                    lockedJi, lockedRev, releaseCommitSha, verifiedActualTree,
-                    releaseTag, lockedRev.getArtifactRef(), actorId);
-
-            // 标签创建与临时分支/MR 清理移至事务提交后执行，不持 DB 锁阻塞 HTTP
-            runAfterCommit(() -> {
-                try {
-                    gitLabGateway.createTag(lockedJi.getProjectId(), releaseTag, releaseCommitSha,
-                            "Joint iteration release " + lockedJi.getJointIterationKey()
-                                    + " r" + lockedRev.getRevision());
-                } catch (RuntimeException ex) {
-                    log.warn("创建发布 Tag 失败 jiId={} tag={} err={}",
-                            jiId, releaseTag, ex.getMessage());
-                }
-            });
-            return snapshot;
+            return null;
         });
-
         if (abortHolder[0] != null) {
             throw new BusinessException(abortHolder[0].errorCode(), abortHolder[0].message());
         }
+
+        // 事务外创建发布 Tag：Tag 失败不得写入 PUBLISHED 快照，保留未完成/可重试状态与事件
+        String tagMessage = "Joint iteration release " + ji.getJointIterationKey()
+                + " r" + rev.getRevision();
+        try {
+            gitLabGateway.createTag(ji.getProjectId(), releaseTag, releaseCommitSha, tagMessage);
+        } catch (RuntimeException ex) {
+            String msg = "创建发布 Tag " + releaseTag + " 失败："
+                    + safeErrorMessage(ex);
+            recordPublishTagFailure(jiId, rev.getId(), ji.getProjectId(), normalizedBaseRef,
+                    actorId, releaseTag, releaseCommitSha, verifiedActualTree, null, msg);
+            throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR, msg);
+        }
+
+        // 事务外晋升制品：未配置端口或失败时 fail closed，不得落 PUBLISHED 快照
+        PromotionOutcome promotion = promoteArtifactOrThrow(jiId, rev.getId(), ji.getProjectId(),
+                normalizedBaseRef, actorId, rev.getArtifactRef(), releaseTag, releaseCommitSha,
+                verifiedActualTree, true);
+
+        // 短事务 2b：Tag 与制品晋升均已成功，落库 PUBLISHED 快照并完成发布收尾
+        ReleaseSnapshot saved = executeInTx(() -> {
+            repository.lockBranchPublishQueue(ji.getProjectId(), normalizedBaseRef);
+            JointIteration lockedJi = lockJointIterationAndVerifyBranch(
+                    jiId, ji.getProjectId(), normalizedBaseRef);
+            ManifestRevision lockedRev = repository.lockRevision(rev.getId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_REVISION_NOT_FOUND));
+            if (lockedRev.getStatus() == ManifestRevisionStatus.PUBLISHED) {
+                return repository.findReleaseSnapshotByJointIteration(jiId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_NOT_FOUND));
+            }
+            if (lockedRev.getStatus() != ManifestRevisionStatus.FROZEN) {
+                throw new BusinessException(ErrorCode.RELEASE_INVALID_STATE,
+                        "清单版本状态不允许收口发布：" + lockedRev.getStatus());
+            }
+            return finalizePublishedSnapshotLocked(
+                    lockedJi, lockedRev, releaseCommitSha, verifiedActualTree,
+                    releaseTag, promotion.promotedArtifactRef(), promotion.deploymentReceipt(),
+                    actorId);
+        });
         return saved;
     }
+
+    private record PromotionOutcome(String promotedArtifactRef, String deploymentReceipt) {
+    }
+
+    /**
+     * 调用制品晋升端口并校验结果；未配置实现、返回不完整或抛异常均 fail closed。
+     *
+     * @param recordFailureInTx 是否在失败时记录可重试事件（网关路径需要；执行器路径由上层失败处理落库）
+     */
+    private PromotionOutcome promoteArtifactOrThrow(long jiId, long revisionId, long projectId,
+            String normalizedBaseRef, Long actorId, String artifactRef, String releaseTag,
+            String releaseCommitSha, String verifiedTreeSha, boolean recordFailureInTx) {
+        String safeArtifact = trimToNull(artifactRef);
+        String safeTag = trimToNull(releaseTag);
+        String safeSha = trimToNull(releaseCommitSha);
+        String failure;
+        if (safeArtifact == null) {
+            failure = "缺少已验证的构建产物引用，无法执行制品晋升";
+        } else if (artifactPromotionPort == null) {
+            failure = "未配置制品晋升适配器（ReleaseArtifactPromotionPort），发布已阻断";
+        } else {
+            try {
+                PromotionResult result = artifactPromotionPort.promote(new PromotionRequest(
+                        safeArtifact, safeTag, safeSha, targetEnvironment));
+                String promotedRef = result == null ? null : trimToNull(result.promotedArtifactRef());
+                String receipt = result == null ? null : trimToNull(result.deploymentReceipt());
+                if (promotedRef == null || receipt == null) {
+                    failure = "制品晋升适配器未返回生产制品引用或部署回执";
+                } else {
+                    return new PromotionOutcome(promotedRef, receipt);
+                }
+            } catch (RuntimeException ex) {
+                failure = "制品晋升失败：" + safeErrorMessage(ex);
+            }
+        }
+        String msg = failure.length() > 400 ? failure.substring(0, 400) : failure;
+        if (recordFailureInTx) {
+            recordPublishFailure(jiId, revisionId, projectId, normalizedBaseRef, actorId,
+                    ReleaseEventType.PUBLISH_PROMOTE_FAILED, releaseTag, releaseCommitSha,
+                    verifiedTreeSha, safeArtifact, msg);
+        }
+        throw new BusinessException(ErrorCode.RELEASE_ARTIFACT_PROMOTION_FAILED, msg);
+    }
+
+    /**
+     * 发布 Tag 失败后的安全重试：只补打 Tag 并完成 PUBLISHED 快照收尾，绝不重复 merge MR。
+     *
+     * @param jiId 联合迭代集 ID
+     * @param actorId 操作人 ID
+     * @return 不可变发布快照
+     */
+    public ReleaseSnapshot retryPublishTagAndFinalize(long jiId, Long actorId) {
+        JointIteration probe = repository.findJointIteration(jiId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_NOT_FOUND));
+        if (probe.getStatus() != JointIterationStatus.PUBLISHING) {
+            throw new BusinessException(ErrorCode.RELEASE_INVALID_STATE,
+                    "仅待完成 Tag 收尾的发布中集合允许重试，当前状态：" + probe.getStatus().label());
+        }
+        String normalizedBaseRef = ManifestRevisionRules.normalizeBaseRef(probe.getBaseRef());
+
+        List<JointIterationEvent> events = repository.listEvents(jiId);
+        JointIterationEvent failureEvent = null;
+        for (JointIterationEvent e : events) {
+            if (ReleaseEventType.PUBLISH_TAG_FAILED.equals(e.getEventType())
+                    || ReleaseEventType.PUBLISH_PROMOTE_FAILED.equals(e.getEventType())) {
+                failureEvent = e;
+            }
+        }
+        if (failureEvent == null || failureEvent.getData() == null) {
+            throw new BusinessException(ErrorCode.RELEASE_INVALID_STATE,
+                    "未找到待重试的发布 Tag 失败记录");
+        }
+        Map<String, Object> data = failureEvent.getData();
+        long revisionId = failureEvent.getRevisionId() != null
+                ? failureEvent.getRevisionId()
+                : repository.findRevisionByNumber(jiId, probe.getFrozenRevision() == null
+                                ? probe.getCurrentRevision() : probe.getFrozenRevision())
+                        .map(ManifestRevision::getId)
+                        .orElseThrow(() -> new BusinessException(
+                                ErrorCode.RELEASE_REVISION_NOT_FOUND));
+        String releaseCommitSha = textValue(data.get("releaseCommitSha"));
+        String verifiedTreeSha = textValue(data.get("verifiedTreeSha"));
+        if (releaseCommitSha == null || verifiedTreeSha == null) {
+            throw new BusinessException(ErrorCode.RELEASE_INVALID_STATE,
+                    "发布 Tag 失败记录缺少提交或树哈希信息，无法重试收尾");
+        }
+        ManifestRevision probeRev = repository.findRevision(revisionId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_REVISION_NOT_FOUND));
+        String releaseTag = Optional.ofNullable(textValue(data.get("releaseTag")))
+                .orElseGet(() -> buildReleaseTag(probe, probeRev));
+        String artifactRef = Optional.ofNullable(textValue(data.get("artifactRef")))
+                .orElse(probeRev.getArtifactRef());
+        String tagMessage = "Joint iteration release " + probe.getJointIterationKey()
+                + " r" + probeRev.getRevision();
+
+        try {
+            gitLabGateway.createTag(probe.getProjectId(), releaseTag, releaseCommitSha,
+                    tagMessage);
+        } catch (RuntimeException ex) {
+            String msg = "重试创建发布 Tag " + releaseTag + " 失败：" + safeErrorMessage(ex);
+            recordPublishTagFailure(jiId, revisionId, probe.getProjectId(), normalizedBaseRef,
+                    actorId, releaseTag, releaseCommitSha, verifiedTreeSha, artifactRef, msg);
+            throw new BusinessException(ErrorCode.RELEASE_GITLAB_ERROR, msg);
+        }
+
+        PromotionOutcome promotion = promoteArtifactOrThrow(jiId, revisionId,
+                probe.getProjectId(), normalizedBaseRef, actorId, artifactRef, releaseTag,
+                releaseCommitSha, verifiedTreeSha, true);
+
+        return executeInTx(() -> {
+            repository.lockBranchPublishQueue(probe.getProjectId(), normalizedBaseRef);
+            JointIteration lockedJi = lockJointIterationAndVerifyBranch(
+                    jiId, probe.getProjectId(), normalizedBaseRef);
+            ManifestRevision lockedRev = repository.lockRevision(revisionId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_REVISION_NOT_FOUND));
+            if (lockedRev.getStatus() == ManifestRevisionStatus.PUBLISHED) {
+                return repository.findReleaseSnapshotByJointIteration(jiId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_NOT_FOUND));
+            }
+            if (lockedRev.getStatus() != ManifestRevisionStatus.FROZEN) {
+                throw new BusinessException(ErrorCode.RELEASE_INVALID_STATE,
+                        "清单版本状态不允许收口发布：" + lockedRev.getStatus());
+            }
+            if (!verifiedTreeSha.equalsIgnoreCase(trimToNull(lockedRev.getVerifiedTreeSha()))) {
+                throw new BusinessException(ErrorCode.RELEASE_TREE_SHA_MISMATCH,
+                        "重试收尾前校验树哈希失配，拒绝继续发布");
+            }
+            return finalizePublishedSnapshotLocked(
+                    lockedJi, lockedRev, releaseCommitSha, verifiedTreeSha,
+                    releaseTag, promotion.promotedArtifactRef(), promotion.deploymentReceipt(),
+                    actorId);
+        });
+    }
+
+    private void recordPublishTagFailure(long jiId, long revisionId, long projectId,
+            String normalizedBaseRef, Long actorId, String releaseTag, String releaseCommitSha,
+            String verifiedTreeSha, String artifactRef, String failureMessage) {
+        recordPublishFailure(jiId, revisionId, projectId, normalizedBaseRef, actorId,
+                ReleaseEventType.PUBLISH_TAG_FAILED, releaseTag, releaseCommitSha,
+                verifiedTreeSha, artifactRef, failureMessage);
+    }
+
+    private void recordPublishFailure(long jiId, long revisionId, long projectId,
+            String normalizedBaseRef, Long actorId, String eventType, String releaseTag,
+            String releaseCommitSha, String verifiedTreeSha, String artifactRef,
+            String failureMessage) {
+        executeInTx(() -> {
+            repository.lockBranchPublishQueue(projectId, normalizedBaseRef);
+            JointIteration lockedJi = repository.lockJointIteration(jiId).orElse(null);
+            ManifestRevision lockedRev = repository.lockRevision(revisionId).orElse(null);
+            if (lockedJi == null || lockedRev == null) {
+                return null;
+            }
+            if (lockedRev.getStatus() == ManifestRevisionStatus.PUBLISHED) {
+                return null;
+            }
+            repository.updateRevisionStatus(lockedRev.getId(), ManifestRevisionStatus.FROZEN,
+                    failureMessage);
+            appendEvent(lockedJi, lockedRev, eventType, actorId,
+                    failureMessage,
+                    Map.of("releaseCommitSha", nullToEmpty(releaseCommitSha),
+                            "verifiedTreeSha", nullToEmpty(verifiedTreeSha),
+                            "releaseTag", nullToEmpty(releaseTag),
+                            "artifactRef", nullToEmpty(
+                                    artifactRef != null ? artifactRef
+                                            : lockedRev.getArtifactRef()),
+                            "targetEnvironment", targetEnvironment,
+                            "failureReason", nullToEmpty(failureMessage),
+                            "retryable", true));
+            return null;
+        });
+    }
+
+    private static String textValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
+    }
+
+    private static String safeErrorMessage(RuntimeException ex) {
+        String message = ex.getMessage();
+        if (message == null || message.isBlank()) {
+            return ex.getClass().getSimpleName();
+        }
+        return message.length() > 400 ? message.substring(0, 400) : message;
+    }
+
 
     /**
      * 执行器完成 {@code RELEASE_PUBLISH} 作业后的树哈希强校验与发布收口。
@@ -538,12 +776,22 @@ public class PublishQueueService {
         final String remoteTreeSha = preFetchedRemoteTree;
 
         PublishAbortOutcome[] abortHolder = new PublishAbortOutcome[1];
-        ReleaseSnapshot snapshot = executeInTx(() -> {
+        String[] meta = new String[4];
+        boolean[] alreadyPublished = new boolean[1];
+        ReleaseSnapshot[] existingSnapshot = new ReleaseSnapshot[1];
+        executeInTx(() -> {
             repository.lockBranchPublishQueue(probe.getProjectId(), normalizedBaseRef);
             JointIteration ji = lockJointIterationAndVerifyBranch(
                     jiId, probe.getProjectId(), normalizedBaseRef);
             ManifestRevision rev = repository.lockRevision(revisionId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_REVISION_NOT_FOUND));
+
+            if (rev.getStatus() == ManifestRevisionStatus.PUBLISHED) {
+                alreadyPublished[0] = true;
+                existingSnapshot[0] = repository.findReleaseSnapshotByJointIteration(jiId)
+                        .orElse(null);
+                return null;
+            }
 
             if (publishResult == null || !publishResult.published()
                     || trimToNull(publishResult.releaseCommitSha()) == null) {
@@ -580,17 +828,45 @@ public class PublishQueueService {
 
             String releaseTag = Optional.ofNullable(trimToNull(publishResult.releaseTag()))
                     .orElseGet(() -> buildReleaseTag(ji, rev));
-            String artifactRef = Optional.ofNullable(trimToNull(publishResult.promotedArtifactRef()))
+            String artifactRef = Optional.ofNullable(trimToNull(publishResult.artifactRef()))
                     .orElse(rev.getArtifactRef());
-            return finalizePublishedSnapshotLocked(
-                    ji, rev, releaseCommitSha, reportedTree,
-                    releaseTag, artifactRef, actorId != null ? actorId : rev.getApprovedBy());
+            meta[0] = releaseCommitSha;
+            meta[1] = reportedTree;
+            meta[2] = releaseTag;
+            meta[3] = artifactRef;
+            return null;
         });
 
         if (abortHolder[0] != null) {
             throw new BusinessException(abortHolder[0].errorCode(), abortHolder[0].message());
         }
-        return snapshot;
+        if (alreadyPublished[0]) {
+            if (existingSnapshot[0] == null) {
+                throw new BusinessException(ErrorCode.RELEASE_NOT_FOUND);
+            }
+            return existingSnapshot[0];
+        }
+
+        // 事务外通过晋升端口完成制品晋升；未配置或失败即 fail closed
+        PromotionOutcome promotion = promoteArtifactOrThrow(jiId, revisionId,
+                probe.getProjectId(), normalizedBaseRef, actorId, meta[3], meta[2], meta[0],
+                meta[1], false);
+
+        return executeInTx(() -> {
+            repository.lockBranchPublishQueue(probe.getProjectId(), normalizedBaseRef);
+            JointIteration ji = lockJointIterationAndVerifyBranch(
+                    jiId, probe.getProjectId(), normalizedBaseRef);
+            ManifestRevision rev = repository.lockRevision(revisionId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_REVISION_NOT_FOUND));
+            if (rev.getStatus() == ManifestRevisionStatus.PUBLISHED) {
+                return repository.findReleaseSnapshotByJointIteration(jiId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RELEASE_NOT_FOUND));
+            }
+            return finalizePublishedSnapshotLocked(
+                    ji, rev, meta[0], meta[1], meta[2], promotion.promotedArtifactRef(),
+                    promotion.deploymentReceipt(),
+                    actorId != null ? actorId : rev.getApprovedBy());
+        });
     }
 
     /**
@@ -784,7 +1060,7 @@ public class PublishQueueService {
 
     private ReleaseSnapshot finalizePublishedSnapshotLocked(JointIteration ji, ManifestRevision rev,
             String releaseCommitSha, String verifiedTreeSha, String releaseTag,
-            String artifactRef, Long actorId) {
+            String artifactRef, String deploymentReceipt, Long actorId) {
         String normalizedBaseRef = ManifestRevisionRules.normalizeBaseRef(ji.getBaseRef());
         Optional<ReleaseSnapshot> previous = repository.findLatestStableSnapshot(
                 ji.getProjectId(), normalizedBaseRef, null);
@@ -822,6 +1098,8 @@ public class PublishQueueService {
                         "releaseCommitSha", releaseCommitSha,
                         "verifiedTreeSha", verifiedTreeSha,
                         "releaseTag", releaseTag,
+                        "releaseArtifactRef", nullToEmpty(artifactRef),
+                        "deploymentReceipt", nullToEmpty(deploymentReceipt),
                         "rollbackMode", rollbackMode.name()));
 
         // 预先收集待清理的 MR 与分支列表，并在事务提交后异步/同步清理，避免锁内调 GitLab HTTP
