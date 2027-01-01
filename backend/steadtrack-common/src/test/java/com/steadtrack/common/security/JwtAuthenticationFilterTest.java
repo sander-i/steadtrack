@@ -1,6 +1,11 @@
 package com.steadtrack.common.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.steadtrack.common.api.ErrorCode;
@@ -11,6 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -69,17 +75,41 @@ class JwtAuthenticationFilterTest {
     @Test
     void revokedTokenWrites401AndDoesNotSetUserId() throws Exception {
         String token = provider.issue(7L, "bob", false, 0).token();
+        assertTokenRejected(token, new RevokedPort(), ErrorCode.ACCESS_TOKEN_REVOKED);
+    }
+
+    @Test
+    void fiveSegmentJweIsRejectedAsInvalid() throws Exception {
+        assertTokenRejected("header.key.iv.ciphertext.tag", new AllowAllPort(),
+                ErrorCode.ACCESS_TOKEN_INVALID);
+    }
+
+    @Test
+    void oversizedSignedTokenIsRejectedAsInvalid() throws Exception {
+        String token = provider.issue(7L, "x".repeat(4096), false, 0).token();
+        assertThat(token.length()).isGreaterThan(4096);
+        assertTokenRejected(token, new AllowAllPort(), ErrorCode.ACCESS_TOKEN_INVALID);
+    }
+
+    private void assertTokenRejected(String token, TokenRevocationPort revocationPort,
+            ErrorCode expectedError) throws Exception {
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(provider,
-                new RevokedPort(), new InvalidApiTokenPort(), objectMapper);
+                revocationPort, new InvalidApiTokenPort(), objectMapper);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + token);
         MockHttpServletResponse response = new MockHttpServletResponse();
-        FilterChain chain = (req, res) -> { };
+        MockFilterChain chain = new MockFilterChain();
 
-        filter.doFilter(request, response, chain);
+        try (var mdc = mockStatic(MDC.class, CALLS_REAL_METHODS)) {
+            filter.doFilter(request, response, chain);
+            mdc.verify(() -> MDC.put(eq("userId"), any()), never());
+        }
 
-        assertThat(response.getStatus()).isEqualTo(ErrorCode.ACCESS_TOKEN_REVOKED.httpStatus());
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(objectMapper.readTree(response.getContentAsString()).path("code").asInt())
+                .isEqualTo(expectedError.code());
+        assertThat(chain.getRequest()).isNull();
         assertThat(MDC.get("userId")).isNull();
     }
 

@@ -36,6 +36,9 @@ public class JwtTokenProvider {
     /** HS256 要求密钥 ≥ 256 bit。 */
     private static final int MIN_SECRET_BYTES = 32;
 
+    /** 进入 JJWT 解析前允许的最大令牌字符数。 */
+    private static final int MAX_TOKEN_LENGTH = 4096;
+
     private final SecretKey key;
     private final Duration accessTtl;
 
@@ -82,9 +85,18 @@ public class JwtTokenProvider {
     /**
      * 解析并校验签名/有效期/类型。
      *
-     * @throws JwtException 签名错误、过期、格式非法
+     * @throws JwtException 令牌超长、格式非法、签名错误或过期
      */
     public AccessTokenClaims parse(String token) {
+        if (token != null && token.length() > MAX_TOKEN_LENGTH) {
+            throw new JwtException("令牌长度超过上限 " + MAX_TOKEN_LENGTH + " 字符");
+        }
+
+        // 紧凑 JWS 恰有两个分隔符；遇到第三个即可在进入 JJWT 前拒绝 JWE 等其它格式。
+        if (token == null || token.chars().filter(c -> c == '.').limit(3).count() != 2) {
+            throw new JwtException("JWS 必须由 3 段组成");
+        }
+
         // 只接受 HS256：显式校验头部 alg，防止算法替换（如改为 none 或其它 HMAC 变体）。
         var parsed = Jwts.parser()
                 .verifyWith(key)
