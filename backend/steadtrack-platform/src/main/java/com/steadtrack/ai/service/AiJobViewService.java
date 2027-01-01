@@ -297,7 +297,50 @@ public class AiJobViewService {
                 mergeSetId,
                 toMergeSetSummary(mergeSet),
                 inMergeSet,
-                canMerge);
+                canMerge,
+                job.targetAgent(),
+                job.thinkingLevel(),
+                regentResultView(job));
+    }
+
+    /** 任务详情 DTO 的 regent 结果视图（status/handoffHint/remaining/artifacts/checks）。 */
+    private static Map<String, Object> regentResultView(Job job) {
+        Map<String, Object> result = job.result();
+        if (result == null || result.isEmpty()) {
+            return null;
+        }
+        boolean hasRegent = result.containsKey("regent") || result.containsKey("regentStatus")
+                || result.containsKey("handoffHint") || result.containsKey("remaining");
+        if (!hasRegent) {
+            return null;
+        }
+        Map<String, Object> view = new java.util.LinkedHashMap<>();
+        if (result.get("regentStatus") != null) {
+            view.put("status", result.get("regentStatus"));
+        }
+        if (result.get("handoffHint") != null) {
+            view.put("handoffHint", result.get("handoffHint"));
+        }
+        if (result.get("remaining") != null) {
+            view.put("remaining", result.get("remaining"));
+        }
+        Object regent = result.get("regent");
+        if (regent instanceof Map<?, ?> m) {
+            if (m.get("artifacts") != null) {
+                view.put("artifacts", m.get("artifacts"));
+            }
+            if (m.get("checks") != null) {
+                view.put("checks", m.get("checks"));
+            }
+        } else {
+            if (result.get("artifacts") != null) {
+                view.put("artifacts", result.get("artifacts"));
+            }
+            if (result.get("checks") != null) {
+                view.put("checks", result.get("checks"));
+            }
+        }
+        return view;
     }
 
     public AiJobEventResponse toEvent(JobEvent event) {
@@ -309,6 +352,8 @@ public class AiJobViewService {
                 event.eventType(),
                 event.message(),
                 event.data() == null ? Map.of() : event.data(),
-                event.createdAt());
+                event.createdAt(),
+                event.source(),
+                event.executorSeq());
     }
 }

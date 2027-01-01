@@ -635,7 +635,36 @@ public final class AiModels {
             Long targetNodePinBy,
             OffsetDateTime targetNodePinAt,
             OffsetDateTime targetNodePinExpiresAt,
-            String targetNodePinReason) {
+            String targetNodePinReason,
+            String targetAgent,
+            String thinkingLevel,
+            String terminalKind,
+            String terminalRequestHash,
+            OffsetDateTime terminalAt,
+            String retryAffinityNode,
+            int retryAffinityCount,
+            String assignedNodeName,
+            OffsetDateTime assignedAt) {
+
+        /** 兼容 V35 之前构造（未带 regent 协议扩展字段）。 */
+        public Job(long id, long projectId, long itemId, Stage stage, JobStatus status, int attempt,
+                String idempotencyKey, Map<String, Object> payload, Map<String, Object> result,
+                String errorCode, String errorMessage, String leaseOwner,
+                OffsetDateTime leaseExpiresAt, OffsetDateTime heartbeatAt,
+                OffsetDateTime nextAttemptAt, boolean cancelRequested, String cancellationReason,
+                OffsetDateTime startedAt, OffsetDateTime finishedAt, long createdBy,
+                OffsetDateTime createdAt, OffsetDateTime updatedAt, TriggerMode triggerMode,
+                ProjectConfigMode configSource, boolean scheduledStart, String targetNodeName,
+                Long mergeSetId, String targetNodePinSource, Long targetNodePinBy,
+                OffsetDateTime targetNodePinAt, OffsetDateTime targetNodePinExpiresAt,
+                String targetNodePinReason) {
+            this(id, projectId, itemId, stage, status, attempt, idempotencyKey, payload, result,
+                    errorCode, errorMessage, leaseOwner, leaseExpiresAt, heartbeatAt, nextAttemptAt,
+                    cancelRequested, cancellationReason, startedAt, finishedAt, createdBy, createdAt,
+                    updatedAt, triggerMode, configSource, scheduledStart, targetNodeName, mergeSetId,
+                    targetNodePinSource, targetNodePinBy, targetNodePinAt, targetNodePinExpiresAt,
+                    targetNodePinReason, null, null, null, null, null, null, 0, null, null);
+        }
 
         /** 兼容 V27 之前构造（未带绑定元数据）。 */
         public Job(long id, long projectId, long itemId, Stage stage, JobStatus status, int attempt,
@@ -709,7 +738,9 @@ public final class AiModels {
                     heartbeatAt, nextAttemptAt, cancelRequested, cancellationReason, startedAt,
                     finishedAt, createdBy, createdAt, updatedAt, triggerMode, configSource,
                     scheduledStart, targetNodeName, mergeSetId, targetNodePinSource,
-                    targetNodePinBy, targetNodePinAt, targetNodePinExpiresAt, targetNodePinReason);
+                    targetNodePinBy, targetNodePinAt, targetNodePinExpiresAt, targetNodePinReason,
+                    targetAgent, thinkingLevel, terminalKind, terminalRequestHash, terminalAt,
+                    retryAffinityNode, retryAffinityCount, assignedNodeName, assignedAt);
         }
 
         /** 返回替换 merge_set_id 后的副本。 */
@@ -719,7 +750,9 @@ public final class AiModels {
                     heartbeatAt, nextAttemptAt, cancelRequested, cancellationReason, startedAt,
                     finishedAt, createdBy, createdAt, updatedAt, triggerMode, configSource,
                     scheduledStart, targetNodeName, newMergeSetId, targetNodePinSource,
-                    targetNodePinBy, targetNodePinAt, targetNodePinExpiresAt, targetNodePinReason);
+                    targetNodePinBy, targetNodePinAt, targetNodePinExpiresAt, targetNodePinReason,
+                    targetAgent, thinkingLevel, terminalKind, terminalRequestHash, terminalAt,
+                    retryAffinityNode, retryAffinityCount, assignedNodeName, assignedAt);
         }
 
         /** 构造当前任务对应的硬绑定元数据对象。 */
@@ -777,7 +810,15 @@ public final class AiModels {
             String eventType,
             String message,
             Map<String, Object> data,
-            OffsetDateTime createdAt) {
+            OffsetDateTime createdAt,
+            String source,
+            Integer executorSeq) {
+
+        /** 兼容 V35 之前构造（无事件来源/执行器 seq）。 */
+        public JobEvent(long id, Long jobId, Long projectId, int seq, String eventType,
+                String message, Map<String, Object> data, OffsetDateTime createdAt) {
+            this(id, jobId, projectId, seq, eventType, message, data, createdAt, "PLATFORM", null);
+        }
     }
 
     /** 执行器节点（不包含 token_hash）；status 为心跳上报状态，manualOverride 为管理员强制覆盖。 */
@@ -802,7 +843,26 @@ public final class AiModels {
             long configVersion,
             Long appliedConfigVersion,
             Map<String, Object> appliedConfig,
-            boolean allowReleaseRuns) {
+            boolean allowReleaseRuns,
+            String apiProtocol,
+            String agentClass,
+            OffsetDateTime lastClaimAt) {
+
+        /** 兼容 V34 之前构造（无方言/分类/最近领取时间）。 */
+        public ExecutorNode(long id, String name, String status,
+                Map<String, Object> capabilities, OffsetDateTime lastHeartbeatAt, int activeJobs,
+                boolean online, String manualOverride, Long manualOverrideBy,
+                OffsetDateTime manualOverrideAt, String manualOverrideReason,
+                int maxConcurrency, String scheduleWindow, String scheduleTimezone,
+                boolean nightAutoAdvance, boolean drainMode, Map<String, Object> runtimeConfig,
+                long configVersion, Long appliedConfigVersion, Map<String, Object> appliedConfig,
+                boolean allowReleaseRuns) {
+            this(id, name, status, capabilities, lastHeartbeatAt, activeJobs, online,
+                    manualOverride, manualOverrideBy, manualOverrideAt, manualOverrideReason,
+                    maxConcurrency, scheduleWindow, scheduleTimezone, nightAutoAdvance, drainMode,
+                    runtimeConfig, configVersion, appliedConfigVersion, appliedConfig,
+                    allowReleaseRuns, "LEGACY", null, null);
+        }
 
         /** 兼容联合迭代发布引入 allowReleaseRuns 之前的 20 参构造。 */
         public ExecutorNode(long id, String name, String status,
@@ -815,7 +875,8 @@ public final class AiModels {
             this(id, name, status, capabilities, lastHeartbeatAt, activeJobs, online,
                     manualOverride, manualOverrideBy, manualOverrideAt, manualOverrideReason,
                     maxConcurrency, scheduleWindow, scheduleTimezone, nightAutoAdvance, drainMode,
-                    runtimeConfig, configVersion, appliedConfigVersion, appliedConfig, true);
+                    runtimeConfig, configVersion, appliedConfigVersion, appliedConfig, true,
+                    "LEGACY", null, null);
         }
 
         /** 兼容 STEADTRACK-51 之前构造（含手动覆盖字段，平台化策略使用默认值）。 */
@@ -825,7 +886,8 @@ public final class AiModels {
                 OffsetDateTime manualOverrideAt, String manualOverrideReason) {
             this(id, name, status, capabilities, lastHeartbeatAt, activeJobs, online,
                     manualOverride, manualOverrideBy, manualOverrideAt, manualOverrideReason,
-                    1, null, "Asia/Shanghai", false, false, Map.of(), 1L, null, Map.of(), true);
+                    1, null, "Asia/Shanghai", false, false, Map.of(), 1L, null, Map.of(), true,
+                    "LEGACY", null, null);
         }
 
         public ExecutorNode(long id, String name, String status,
@@ -834,6 +896,42 @@ public final class AiModels {
             this(id, name, status, capabilities, lastHeartbeatAt, activeJobs, online, null, null,
                     null, null);
         }
+    }
+
+    /** 心跳解析后的单 agent 白名单能力（仅含允许字段，未知键丢弃）。 */
+    public record AgentCapability(
+            String agentId,
+            String model,
+            Integer contextWindow,
+            List<String> thinkingLevels,
+            String defaultThinkingLevel,
+            String agentClass,
+            String adapter,
+            String transport,
+            List<String> stages,
+            Integer maxConcurrency,
+            String version,
+            Map<String, Object> raw) {
+    }
+
+    /** 节点上报的 agent 能力注册表条目（regen 平台对接 T-10，白名单解析后落库）。 */
+    public record ExecutorNodeAgent(
+            long id,
+            long nodeId,
+            String agentId,
+            String model,
+            Integer contextWindow,
+            List<String> thinkingLevels,
+            String defaultThinkingLevel,
+            String agentClass,
+            String adapter,
+            String transport,
+            List<String> stages,
+            Integer maxConcurrency,
+            String version,
+            String status,
+            OffsetDateTime lastSeenAt,
+            Map<String, Object> raw) {
     }
 
     /** 执行器节点自助接入码（STEADTRACK-40）：仅存 SHA-256 哈希，不包含明文。 */

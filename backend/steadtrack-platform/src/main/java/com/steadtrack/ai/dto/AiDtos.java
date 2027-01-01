@@ -128,7 +128,9 @@ public final class AiDtos {
             Boolean nightAutoAdvance,
             Boolean drainMode,
             Map<String, Object> runtimeConfig,
-            @JsonAlias("allowMergeRuns") Boolean allowReleaseRuns) {
+            @JsonAlias("allowMergeRuns") Boolean allowReleaseRuns,
+            String apiProtocol,
+            String agentClass) {
 
         /** 兼容联合迭代发布引入 allowReleaseRuns 之前的 9 参请求构造。 */
         public ExecutorNodeCreateRequest(String name, String token,
@@ -136,13 +138,22 @@ public final class AiDtos {
                 String scheduleTimezone, Boolean nightAutoAdvance, Boolean drainMode,
                 Map<String, Object> runtimeConfig) {
             this(name, token, capabilities, maxConcurrency, scheduleWindow, scheduleTimezone,
-                    nightAutoAdvance, drainMode, runtimeConfig, null);
+                    nightAutoAdvance, drainMode, runtimeConfig, null, null, null);
+        }
+
+        /** 兼容联合迭代发布引入 allowReleaseRuns 之前、未含 regent 方言字段的请求构造。 */
+        public ExecutorNodeCreateRequest(String name, String token,
+                Map<String, Object> capabilities, Integer maxConcurrency, String scheduleWindow,
+                String scheduleTimezone, Boolean nightAutoAdvance, Boolean drainMode,
+                Map<String, Object> runtimeConfig, Boolean allowReleaseRuns) {
+            this(name, token, capabilities, maxConcurrency, scheduleWindow, scheduleTimezone,
+                    nightAutoAdvance, drainMode, runtimeConfig, allowReleaseRuns, null, null);
         }
 
         /** 兼容 STEADTRACK-51 之前请求构造。 */
         public ExecutorNodeCreateRequest(String name, String token,
                 Map<String, Object> capabilities) {
-            this(name, token, capabilities, null, null, null, null, null, null, null);
+            this(name, token, capabilities, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -159,7 +170,9 @@ public final class AiDtos {
             Boolean nightAutoAdvance,
             Boolean drainMode,
             Map<String, Object> runtimeConfig,
-            @JsonAlias("allowMergeRuns") Boolean allowReleaseRuns) {
+            @JsonAlias("allowMergeRuns") Boolean allowReleaseRuns,
+            String apiProtocol,
+            String agentClass) {
 
         /** 兼容联合迭代发布引入 allowReleaseRuns 之前的 10 参请求构造。 */
         public ExecutorNodeUpdateRequest(String name, String token,
@@ -167,14 +180,34 @@ public final class AiDtos {
                 String scheduleWindow, String scheduleTimezone, Boolean nightAutoAdvance,
                 Boolean drainMode, Map<String, Object> runtimeConfig) {
             this(name, token, capabilities, enabled, maxConcurrency, scheduleWindow,
-                    scheduleTimezone, nightAutoAdvance, drainMode, runtimeConfig, null);
+                    scheduleTimezone, nightAutoAdvance, drainMode, runtimeConfig, null, null, null);
+        }
+
+        /** 兼容未含 regent 方言字段的请求构造。 */
+        public ExecutorNodeUpdateRequest(String name, String token,
+                Map<String, Object> capabilities, Boolean enabled, Integer maxConcurrency,
+                String scheduleWindow, String scheduleTimezone, Boolean nightAutoAdvance,
+                Boolean drainMode, Map<String, Object> runtimeConfig, Boolean allowReleaseRuns) {
+            this(name, token, capabilities, enabled, maxConcurrency, scheduleWindow,
+                    scheduleTimezone, nightAutoAdvance, drainMode, runtimeConfig, allowReleaseRuns,
+                    null, null);
         }
 
         /** 兼容 STEADTRACK-51 之前请求构造。 */
         public ExecutorNodeUpdateRequest(String name, String token,
                 Map<String, Object> capabilities, Boolean enabled) {
-            this(name, token, capabilities, enabled, null, null, null, null, null, null, null);
+            this(name, token, capabilities, enabled, null, null, null, null, null, null, null,
+                    null, null);
         }
+    }
+
+    /** 管理员轮换节点 token 响应：新 token 仅此一次返回，旧 token 进入宽限期。 */
+    public record ExecutorNodeTokenRotatedResponse(
+            long nodeId,
+            String nodeName,
+            String token,
+            OffsetDateTime issuedAt,
+            OffsetDateTime previousTokenExpiresAt) {
     }
 
     /** 管理员手动强制节点上线/下线（覆盖心跳自检）。 */
@@ -441,6 +474,22 @@ public final class AiDtos {
         }
     }
 
+    /** 节点上报的 agent 能力视图（来自 ai_executor_node_agent 白名单解析结果）。 */
+    public record ExecutorNodeAgentView(
+            String agentId,
+            String model,
+            Integer contextWindow,
+            List<String> thinkingLevels,
+            String defaultThinkingLevel,
+            String agentClass,
+            String adapter,
+            String transport,
+            List<String> stages,
+            Integer maxConcurrency,
+            String version,
+            String status) {
+    }
+
     public record ExecutorNodeResponse(
             long id,
             String name,
@@ -468,12 +517,38 @@ public final class AiDtos {
             Long appliedConfigVersion,
             Map<String, Object> appliedConfig,
             boolean configSynced,
-            boolean allowReleaseRuns) {
+            boolean allowReleaseRuns,
+            String apiProtocol,
+            String agentClass,
+            List<ExecutorNodeAgentView> agents,
+            Integer effectiveMaxConcurrency,
+            OffsetDateTime lastClaimAt,
+            String suggestedClass) {
 
         /** 兼容旧调用：保留 allowMergeRuns 序列化只读别名。 */
         @JsonGetter("allowMergeRuns")
         public boolean allowMergeRuns() {
             return allowReleaseRuns;
+        }
+
+        /** 兼容 regent 节点字段引入之前的 27 参构造。 */
+        public ExecutorNodeResponse(long id, String name, String status, boolean online,
+                OffsetDateTime lastHeartbeatAt, int activeJobs, Map<String, Object> capabilities,
+                String heartbeatStatus, String manualOverride, Long manualOverrideBy,
+                OffsetDateTime manualOverrideAt, String manualOverrideReason,
+                boolean tokenConfigured, boolean canDelete, int maxConcurrency,
+                String scheduleWindow, String scheduleTimezone, boolean withinScheduleWindow,
+                boolean nightAutoAdvance, boolean drainMode, Map<String, Object> runtimeConfig,
+                long configVersion, String configEtag, Long appliedConfigVersion,
+                Map<String, Object> appliedConfig, boolean configSynced,
+                boolean allowReleaseRuns) {
+            this(id, name, status, online, lastHeartbeatAt, activeJobs, capabilities,
+                    heartbeatStatus, manualOverride, manualOverrideBy, manualOverrideAt,
+                    manualOverrideReason, tokenConfigured, canDelete, maxConcurrency,
+                    scheduleWindow, scheduleTimezone, withinScheduleWindow, nightAutoAdvance,
+                    drainMode, runtimeConfig, configVersion, configEtag, appliedConfigVersion,
+                    appliedConfig, configSynced, allowReleaseRuns, "LEGACY", null, List.of(),
+                    maxConcurrency, null, null);
         }
 
         /** 兼容联合迭代发布引入 allowReleaseRuns 之前的 26 参构造。 */
@@ -532,7 +607,17 @@ public final class AiDtos {
             String eventType,
             String message,
             Map<String, Object> data,
-            OffsetDateTime createdAt) {
+            OffsetDateTime createdAt,
+            String source,
+            Integer executorSeq) {
+
+        /** 兼容 regent 协议引入前的事件响应构造。 */
+        public AiJobEventResponse(long id, Long jobId, Long projectId, int seq,
+                String eventType, String message, Map<String, Object> data,
+                OffsetDateTime createdAt) {
+            this(id, jobId, projectId, seq, eventType, message, data, createdAt, "PLATFORM",
+                    null);
+        }
     }
 
     public record ProjectConfigResponse(
@@ -628,19 +713,35 @@ public final class AiDtos {
             Boolean bugSafeConfirmed,
             String idempotencyKey,
             Boolean skipPrerequisites,
-            String targetNode) {
+            String targetNode,
+            String targetAgent,
+            String thinkingLevel) {
 
         /** 兼容 STEADTRACK-42 之前请求（未传指定执行节点）。 */
         public TriggerRequest(String stage, String changeCategory, Boolean bugSafeConfirmed,
                 String idempotencyKey, Boolean skipPrerequisites) {
-            this(stage, changeCategory, bugSafeConfirmed, idempotencyKey, skipPrerequisites, null);
+            this(stage, changeCategory, bugSafeConfirmed, idempotencyKey, skipPrerequisites, null,
+                    null, null);
+        }
+
+        /** 兼容 regent 目标/思考等级引入之前请求。 */
+        public TriggerRequest(String stage, String changeCategory, Boolean bugSafeConfirmed,
+                String idempotencyKey, Boolean skipPrerequisites, String targetNode) {
+            this(stage, changeCategory, bugSafeConfirmed, idempotencyKey, skipPrerequisites,
+                    targetNode, null, null);
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RetryRequest(
             String feedback,
-            String idempotencyKey) {
+            String idempotencyKey,
+            Boolean includeAbsoluteDocPaths) {
+
+        /** 兼容未支持 prompt 绝对路径补充模式的重试请求。 */
+        public RetryRequest(String feedback, String idempotencyKey) {
+            this(feedback, idempotencyKey, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -840,7 +941,37 @@ public final class AiDtos {
             Long mergeSetId,
             AiMergeSetSummary mergeSet,
             boolean inMergeSet,
-            boolean canMerge) {
+            boolean canMerge,
+            String targetAgent,
+            String thinkingLevel,
+            Map<String, Object> regentResult) {
+
+        /** 兼容 regent 目标字段引入之前的响应构造。 */
+        public AiJobResponse(long id, long projectId, String projectKey, long itemId,
+                String itemKey, String stage, String stageLabel, String status, int attempt,
+                int retryCount, String idempotencyKey, Map<String, Object> payload,
+                Map<String, Object> result, String errorCode, String errorMessage,
+                String leaseOwner, OffsetDateTime leaseExpiresAt, OffsetDateTime heartbeatAt,
+                OffsetDateTime nextAttemptAt, boolean cancelRequested, String cancellationReason,
+                OffsetDateTime startedAt, OffsetDateTime finishedAt, Long elapsedSeconds,
+                Long createdBy, String createdByName, OffsetDateTime createdAt,
+                OffsetDateTime updatedAt, boolean active, boolean canCancel, boolean canRetry,
+                boolean canTakeover, boolean canApproveRelease, boolean waitingHuman,
+                String eventSummary, int eventCount, List<AiJobEventResponse> events,
+                String projectName, String itemType, String itemTitle, String triggerMode,
+                String configSource, String targetNode, boolean canAssign,
+                List<LinkedBugSummary> linkedBugs, Long mergeSetId, AiMergeSetSummary mergeSet,
+                boolean inMergeSet, boolean canMerge) {
+            this(id, projectId, projectKey, itemId, itemKey, stage, stageLabel, status, attempt,
+                    retryCount, idempotencyKey, payload, result, errorCode, errorMessage,
+                    leaseOwner, leaseExpiresAt, heartbeatAt, nextAttemptAt, cancelRequested,
+                    cancellationReason, startedAt, finishedAt, elapsedSeconds, createdBy,
+                    createdByName, createdAt, updatedAt, active, canCancel, canRetry, canTakeover,
+                    canApproveRelease, waitingHuman, eventSummary, eventCount, events,
+                    projectName, itemType, itemTitle, triggerMode, configSource, targetNode,
+                    canAssign, linkedBugs, mergeSetId, mergeSet, inMergeSet, canMerge, null, null,
+                    null);
+        }
 
         /** 兼容 STEADTRACK-99 之前响应构造（不含合并集字段）。 */
         public AiJobResponse(long id, long projectId, String projectKey, long itemId,
@@ -970,11 +1101,18 @@ public final class AiDtos {
             Map<String, Object> capabilities,
             String status,
             Long appliedConfigVersion,
-            Map<String, Object> appliedConfig) {
+            Map<String, Object> appliedConfig,
+            String nodeId) {
 
         /** 兼容 STEADTRACK-51 之前心跳请求（老节点不携带已生效配置版本）。 */
         public ExecutorHeartbeatRequest(Map<String, Object> capabilities, String status) {
-            this(capabilities, status, null, null);
+            this(capabilities, status, null, null, null);
+        }
+
+        /** 兼容未带 nodeId 的旧心跳请求构造。 */
+        public ExecutorHeartbeatRequest(Map<String, Object> capabilities, String status,
+                Long appliedConfigVersion, Map<String, Object> appliedConfig) {
+            this(capabilities, status, appliedConfigVersion, appliedConfig, null);
         }
     }
 
@@ -987,7 +1125,15 @@ public final class AiDtos {
             boolean drainMode,
             boolean withinScheduleWindow,
             Map<String, Object> runtimeConfig,
-            boolean allowReleaseRuns) {
+            boolean allowReleaseRuns,
+            Long configVersion,
+            List<String> allowedStages,
+            Boolean claimEnabled,
+            String status,
+            @com.fasterxml.jackson.annotation.JsonProperty("class")
+            @com.fasterxml.jackson.annotation.JsonInclude(
+                    com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            String agentClass) {
 
         /** 兼容旧调用：保留 allowMergeRuns 序列化只读别名。 */
         @JsonGetter("allowMergeRuns")
@@ -1000,7 +1146,17 @@ public final class AiDtos {
                 String scheduleTimezone, boolean nightAutoAdvance, boolean drainMode,
                 boolean withinScheduleWindow, Map<String, Object> runtimeConfig) {
             this(maxConcurrency, scheduleWindow, scheduleTimezone, nightAutoAdvance, drainMode,
-                    withinScheduleWindow, runtimeConfig, true);
+                    withinScheduleWindow, runtimeConfig, true, null, null, null, null, null);
+        }
+
+        /** 兼容未含 regent 超集字段的 8 参构造。 */
+        public ExecutorDesiredConfig(int maxConcurrency, String scheduleWindow,
+                String scheduleTimezone, boolean nightAutoAdvance, boolean drainMode,
+                boolean withinScheduleWindow, Map<String, Object> runtimeConfig,
+                boolean allowReleaseRuns) {
+            this(maxConcurrency, scheduleWindow, scheduleTimezone, nightAutoAdvance, drainMode,
+                    withinScheduleWindow, runtimeConfig, allowReleaseRuns, null, null, null, null,
+                    null);
         }
     }
 

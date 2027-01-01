@@ -27,6 +27,7 @@ import com.steadtrack.ai.dto.AiDtos.EffectiveConfigResponse;
 import com.steadtrack.ai.dto.AiDtos.ExecutorConfigResponse;
 import com.steadtrack.ai.dto.AiDtos.ExecutorNodeCreateRequest;
 import com.steadtrack.ai.dto.AiDtos.ExecutorNodeResponse;
+import com.steadtrack.ai.dto.AiDtos.ExecutorNodeTokenRotatedResponse;
 import com.steadtrack.ai.dto.AiDtos.ExecutorNodeUpdateRequest;
 import com.steadtrack.ai.dto.AiDtos.GlobalConfigResponse;
 import com.steadtrack.ai.dto.AiDtos.GlobalConfigUpdateRequest;
@@ -53,6 +54,7 @@ import com.steadtrack.workitem.domain.WorkItem;
 import com.steadtrack.workitem.service.WorkItemQueryService;
 import com.steadtrack.workitem.service.WorkItemQueryService.ItemContext;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -456,7 +458,7 @@ public class AiConfigService {
         this.pinReconciler = pinReconciler;
     }
 
-    /** 管理员手动强制执行器节点上线/下线（覆盖心跳自检）。 */
+    /** 管理员手动强制执行器节点下线（覆盖心跳自检）；强制上线已移除，离线节点只能由真实心跳恢复在线。 */
     @Transactional(rollbackFor = Exception.class)
     public ExecutorNodeResponse updateNodeManualOverride(long nodeId,
             NodeManualOverrideRequest request, SteadTrackPrincipal principal) {
@@ -464,8 +466,11 @@ public class AiConfigService {
         requireSystemAdmin(principal, "无权限：仅系统管理员可手动设置执行器节点上下线");
         String status = request == null || request.status() == null
                 ? "" : request.status().trim().toUpperCase(Locale.ROOT);
-        if (!"ONLINE".equals(status) && !"OFFLINE".equals(status)) {
-            throw new BadRequestException("手动节点状态仅支持 ONLINE 或 OFFLINE");
+        if ("ONLINE".equals(status)) {
+            throw new BadRequestException("强制上线功能已移除，离线节点只能通过自身心跳恢复在线");
+        }
+        if (!"OFFLINE".equals(status)) {
+            throw new BadRequestException("手动节点状态仅支持 OFFLINE（强制下线）");
         }
         String reason = request == null || request.reason() == null
                 ? null : request.reason().trim();
@@ -492,9 +497,8 @@ public class AiConfigService {
         data.put("heartbeatStatus", updated.status());
         data.put("reason", updated.manualOverrideReason());
         auditService.appendGlobalConfigEvent("AI_EXECUTOR_NODE_OVERRIDE_UPDATED",
-                "管理员强制设置执行器节点「" + updated.name() + "」"
-                        + ("ONLINE".equals(status) ? "上线" : "下线"), data);
-        if ("OFFLINE".equals(status) && pinReconciler != null) {
+                "管理员强制设置执行器节点「" + updated.name() + "」下线", data);
+        if (pinReconciler != null) {
             pinReconciler.reconcileForNode(updated.name(), "NODE_MANUAL_OFFLINE",
                     "NODE_MANUAL_OFFLINE",
                     "执行器节点 " + updated.name() + " 已被手动下线，已自动释放为由任意在线节点领取");
@@ -552,29 +556,26 @@ public class AiConfigService {
                 request.runtimeConfig());
         boolean allowReleaseRuns = request.allowReleaseRuns() == null
                 || request.allowReleaseRuns();
+        String apiProtocol = normalizeApiProtocol(request.apiProtocol(), "LEGACY");
+        String agentClass = normalizeAgentClassInput(request.agentClass(), false);
 
         Optional<ExecutorNode> duplicate = repository.findNodeByName(name);
         if (duplicate != null && duplicate.isPresent()) {
             throw new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
                     "执行器节点名称已存在：" + name);
         }
+        int maxNodes = properties.getExecutor().getMaxNodes();
+        if (maxNodes > 0 && repository.countExecutorNodes() >= maxNodes) {
+            throw new ConflictException(ErrorCode.AI_JOB_STATE_CONFLICT,
+                    "执行器节点数量已达上限 " + maxNodes + "（NODE_QUOTA_EXCEEDED）");
+        }
         String tokenHash = AiExecutorRegistry.hashToken(token);
         ExecutorNode created;
         try {
-            if (request.allowReleaseRuns() != null) {
-                created = repository.insertExecutorNode(name, tokenHash,
-                        request.capabilities() == null ? Map.of() : request.capabilities(),
-                        maxConcurrency, scheduleWindow, scheduleTimezone, nightAutoAdvance,
-                        drainMode, runtimeConfig, allowReleaseRuns);
-            } else if (hasPlatformFields) {
-                created = repository.insertExecutorNode(name, tokenHash,
-                        request.capabilities() == null ? Map.of() : request.capabilities(),
-                        maxConcurrency, scheduleWindow, scheduleTimezone, nightAutoAdvance,
-                        drainMode, runtimeConfig);
-            } else {
-                created = repository.insertExecutorNode(name, tokenHash,
-                        request.capabilities() == null ? Map.of() : request.capabilities());
-            }
+            created = repository.insertExecutorNodeFull(name, tokenHash,
+                    request.capabilities() == null ? Map.of() : request.capabilities(),
+                    maxConcurrency, scheduleWindow, scheduleTimezone, nightAutoAdvance,
+                    drainMode, runtimeConfig, allowReleaseRuns, apiProtocol, agentClass);
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
                     "执行器节点名称或 Token 已被占用");
@@ -680,6 +681,16 @@ public class AiConfigService {
             throw new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
                     "执行器节点名称或 Token 已被占用");
         }
+        String protoInput = req.apiProtocol() == null ? null
+                : normalizeApiProtocol(req.apiProtocol(), null);
+        String classInput = normalizeAgentClassInput(req.agentClass(), true);
+        if (protoInput != null || classInput != SENTINEL_UNCHANGED) {
+            String nextClass = classInput == SENTINEL_UNCHANGED ? null : classInput;
+            boolean classChanged = classInput != SENTINEL_UNCHANGED;
+            updated = repository.updateExecutorNodeProtocol(nodeId, protoInput,
+                            classChanged, nextClass, classChanged || protoInput != null)
+                    .orElse(updated);
+        }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("actorId", principal.userId());
         data.put("nodeId", updated.id());
@@ -717,8 +728,7 @@ public class AiConfigService {
             throw new BusinessException(ErrorCode.AI_JOB_STATE_CONFLICT,
                     "执行器节点存在运行中的任务，无法删除");
         }
-        int deleted = repository.deleteExecutorNode(nodeId);
-        if (deleted == 0) {
+        if (repository.deleteExecutorNodeWithTombstone(nodeId).isEmpty()) {
             throw new NotFoundException("执行器节点不存在：" + nodeId);
         }
         if (pinReconciler != null) {
@@ -734,6 +744,66 @@ public class AiConfigService {
         auditService.appendGlobalConfigEvent("AI_EXECUTOR_NODE_DELETED",
                 "删除执行器节点「" + existing.name() + "」", data);
         return executorRegistry.toResponse(existing);
+    }
+
+    /** 轮换节点 token（T-08）：返回一次性新 token，旧 token 进入宽限期。 */
+    @Transactional(rollbackFor = Exception.class)
+    public ExecutorNodeTokenRotatedResponse rotateNodeToken(long nodeId,
+            SteadTrackPrincipal principal) {
+        requireFeatureEnabled();
+        requireSystemAdmin(principal, "无权限：仅系统管理员可轮换执行器节点 Token");
+        ExecutorNode existing = repository.findNodeById(nodeId)
+                .orElseThrow(() -> new NotFoundException("执行器节点不存在：" + nodeId));
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        String newToken = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String newHash = AiExecutorRegistry.hashToken(newToken);
+        OffsetDateTime now = OffsetDateTime.now(java.time.ZoneOffset.ofHours(8));
+        OffsetDateTime graceUntil = now.plusSeconds(
+                Math.max(0, properties.getExecutor().getTokenGraceSeconds()));
+        repository.rotateNodeToken(nodeId, newHash, existingHash(existing.id()), graceUntil);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("actorId", principal.userId());
+        data.put("nodeId", existing.id());
+        data.put("nodeName", existing.name());
+        data.put("previousTokenExpiresAt", graceUntil.toString());
+        auditService.appendGlobalConfigEvent("AI_EXECUTOR_NODE_TOKEN_ROTATED",
+                "轮换执行器节点「" + existing.name() + "」的 Token", data);
+        return new ExecutorNodeTokenRotatedResponse(existing.id(), existing.name(), newToken,
+                now, graceUntil);
+    }
+
+    private String existingHash(long nodeId) {
+        return repository.findNodeTokenHash(nodeId).orElseThrow(
+                () -> new NotFoundException("执行器节点不存在：" + nodeId));
+    }
+
+    private static final String SENTINEL_UNCHANGED = "\u0000UNCHANGED";
+
+    private static String normalizeApiProtocol(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String value = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"LEGACY".equals(value) && !"REGENT".equals(value)) {
+            throw new BadRequestException("apiProtocol 仅支持 LEGACY 或 REGENT");
+        }
+        return value;
+    }
+
+    /** agentClass 入参：boundary=false(create) 时 null/空视为未设置；true(update) 时 null=不变、空=清除。 */
+    private static String normalizeAgentClassInput(String raw, boolean update) {
+        if (raw == null) {
+            return update ? SENTINEL_UNCHANGED : null;
+        }
+        if (raw.isBlank()) {
+            return update ? null : null;
+        }
+        String normalized = AiExecutorCapabilityParser.normalizeAgentClass(raw);
+        if (normalized == null) {
+            throw new BadRequestException("agentClass 仅支持 main/assistant/subagent/subtask");
+        }
+        return normalized;
     }
 
     private static String requireNodeName(String raw) {

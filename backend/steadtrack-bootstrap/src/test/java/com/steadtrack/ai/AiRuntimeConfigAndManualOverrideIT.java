@@ -119,35 +119,28 @@ class AiRuntimeConfigAndManualOverrideIT extends AiTestSupport {
                     String.class);
             assertThat(auditRuntime).isEqualTo("90");
 
-            // 管理员强制节点上线：无需新鲜心跳即视为在线且可用
+            // 强制上线已移除：接口明确拒绝，不写入 manual_override，也不影响心跳自检
             ResponseEntity<String> online = overrideNode(nodeId, "ONLINE", "强制上线测试", admin);
-            assertThat(online.getStatusCode()).as(online.getBody()).isEqualTo(HttpStatus.OK);
-            JsonNode onlineData = body(online).path("data");
-            assertThat(onlineData.path("status").asText()).isEqualTo("ONLINE");
-            assertThat(onlineData.path("online").asBoolean()).isTrue();
-            assertThat(onlineData.path("manualOverride").asText()).isEqualTo("ONLINE");
-            assertThat(onlineData.path("manualOverrideBy").asLong()).isEqualTo(1L);
-            assertThat(onlineData.path("manualOverrideReason").asText()).isEqualTo("强制上线测试");
-            assertThat(onlineData.path("heartbeatStatus").asText())
-                    .isEqualTo(node.path("heartbeatStatus").asText());
+            assertThat(online.getStatusCode()).as(online.getBody())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(body(online).path("message").asText()).contains("强制上线");
             assertThat(jdbcTemplate.queryForObject(
                     "SELECT manual_override FROM ai_executor_node WHERE id = ?", String.class,
-                    nodeId)).isEqualTo("ONLINE");
-            assertThat(jdbcTemplate.queryForObject(
-                    "SELECT count(*) FROM ai_job_event WHERE event_type = "
-                            + "'AI_EXECUTOR_NODE_OVERRIDE_UPDATED' AND data->>'nodeId' = ?",
-                    Integer.class, String.valueOf(nodeId))).isGreaterThanOrEqualTo(1);
+                    nodeId)).isNull();
+
+            // 真实心跳上线后可支撑预检并创建任务
+            ResponseEntity<String> beat = heartbeat();
+            assertThat(beat.getStatusCode()).as(beat.getBody()).isEqualTo(HttpStatus.OK);
             JsonNode onlineGlobal = body(getGlobal(admin)).path("data");
             assertThat(findNode(onlineGlobal.path("executorNodes"), nodeId)
                     .path("online").asBoolean()).isTrue();
             assertThat(onlineGlobal.path("agentPoolSummary").path("online").asInt())
                     .isGreaterThanOrEqualTo(1);
 
-            // 手动在线节点可支撑预检并创建任务
             String key = nextKey();
             createProject(admin, key);
             configureProject(admin, key, true, allStages(), true, true, 2);
-            String itemKey = createRequirement(admin, key, "运行时配置与手动上下线验证")
+            String itemKey = createRequirement(admin, key, "运行时配置与手动下线验证")
                     .path("itemKey").asText();
             ResponseEntity<String> triggered = trigger(admin, itemKey,
                     Map.of("stage", "CODING", "changeCategory", "NEW_FEATURE_LOW_RISK"));
@@ -160,6 +153,10 @@ class AiRuntimeConfigAndManualOverrideIT extends AiTestSupport {
             assertThat(offline.getStatusCode()).as(offline.getBody()).isEqualTo(HttpStatus.OK);
             assertThat(body(offline).path("data").path("status").asText()).isEqualTo("OFFLINE");
             assertThat(body(offline).path("data").path("online").asBoolean()).isFalse();
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM ai_job_event WHERE event_type = "
+                            + "'AI_EXECUTOR_NODE_OVERRIDE_UPDATED' AND data->>'nodeId' = ?",
+                    Integer.class, String.valueOf(nodeId))).isGreaterThanOrEqualTo(1);
             ResponseEntity<String> heartbeat = heartbeat();
             assertThat(heartbeat.getStatusCode()).as(heartbeat.getBody())
                     .isEqualTo(HttpStatus.OK);
@@ -179,20 +176,7 @@ class AiRuntimeConfigAndManualOverrideIT extends AiTestSupport {
             assertThat(body(blockedClaim).path("data").isNull()
                     || body(blockedClaim).path("data").isMissingNode()).isTrue();
 
-            // 恢复强制在线后可正常领取，并使用运行时租约 90 秒
-            ResponseEntity<String> reOnline = overrideNode(nodeId, "ONLINE", null, admin);
-            assertThat(reOnline.getStatusCode()).isEqualTo(HttpStatus.OK);
-            ResponseEntity<String> claimed = executorPostEmpty("/api/v1/ai/executor/claim");
-            assertThat(claimed.getStatusCode()).as(claimed.getBody()).isEqualTo(HttpStatus.OK);
-            assertThat(body(claimed).path("data").path("id").asLong()).isEqualTo(jobId);
-            Double remaining = jdbcTemplate.queryForObject(
-                    "SELECT EXTRACT(EPOCH FROM (lease_expires_at - now())) FROM ai_job "
-                            + "WHERE id = ?", Double.class, jobId);
-            assertThat(remaining).isNotNull().isBetween(70.0, 95.0);
-
-            // 手动下线覆盖可取消，恢复按心跳自检（刚上报的新鲜心跳 → 在线）
-            assertThat(overrideNode(nodeId, "OFFLINE", "短暂下线", admin).getStatusCode())
-                    .isEqualTo(HttpStatus.OK);
+            // 取消手动覆盖后按心跳自检恢复在线，可正常领取并使用运行时租约 90 秒
             ResponseEntity<String> cleared = exchange(
                     "/api/v1/ai-config/executor-nodes/" + nodeId + "/manual-override",
                     HttpMethod.DELETE, emptyEntity(admin));
@@ -211,6 +195,14 @@ class AiRuntimeConfigAndManualOverrideIT extends AiTestSupport {
                     "SELECT count(*) FROM ai_job_event WHERE event_type = "
                             + "'AI_EXECUTOR_NODE_OVERRIDE_CLEARED' AND data->>'nodeId' = ?",
                     Integer.class, String.valueOf(nodeId))).isGreaterThanOrEqualTo(1);
+
+            ResponseEntity<String> claimed = executorPostEmpty("/api/v1/ai/executor/claim");
+            assertThat(claimed.getStatusCode()).as(claimed.getBody()).isEqualTo(HttpStatus.OK);
+            assertThat(body(claimed).path("data").path("id").asLong()).isEqualTo(jobId);
+            Double remaining = jdbcTemplate.queryForObject(
+                    "SELECT EXTRACT(EPOCH FROM (lease_expires_at - now())) FROM ai_job "
+                            + "WHERE id = ?", Double.class, jobId);
+            assertThat(remaining).isNotNull().isBetween(70.0, 95.0);
 
             // 普通成员不可手动覆盖/取消
             ResponseEntity<String> memberOverride = overrideNode(nodeId, "OFFLINE", null, member);

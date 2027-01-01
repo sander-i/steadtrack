@@ -229,8 +229,9 @@ class AiNodePlatformPolicyTest {
                 false, null, null, null, null, 3, "22:00-08:00", "Asia/Shanghai", true, false,
                 runtime, 1L, null, Map.of());
         when(repository.findNodeByName("win-gemini")).thenReturn(Optional.empty());
-        when(repository.insertExecutorNode(eq("win-gemini"), anyString(), anyMap(), eq(3),
-                eq("22:00-08:00"), eq("Asia/Shanghai"), eq(true), eq(false), anyMap()))
+        when(repository.insertExecutorNodeFull(eq("win-gemini"), anyString(), anyMap(), eq(3),
+                eq("22:00-08:00"), eq("Asia/Shanghai"), eq(true), eq(false), anyMap(), eq(true),
+                eq("LEGACY"), isNull()))
                 .thenReturn(created);
         when(repository.countRunningJobsByOwner("win-gemini")).thenReturn(0L);
 

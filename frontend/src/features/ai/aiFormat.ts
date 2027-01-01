@@ -12,6 +12,7 @@ import {
   AI_STAGE_ORDER,
   aiStageLabel,
   precheckBlockingChecks,
+  type AiExecutorNode,
   type AiItemConfig,
   type AiJob,
   type AiJobEvent,
@@ -31,6 +32,51 @@ export const AI_POLL_INTERVAL_MS = 3000
 export const AI_POOL_POLL_INTERVAL_MS = 8000
 
 export type TagTone = 'primary' | 'success' | 'info' | 'warning' | 'danger'
+
+/** Agent 池节点分组：旧协议直连 / REGENT 单 agent 节点 / REGENT 聚合节点。 */
+export type AiNodeKind = 'LEGACY' | 'PER_AGENT' | 'AGGREGATE'
+
+export const AI_NODE_KIND_ORDER: readonly AiNodeKind[] = ['LEGACY', 'PER_AGENT', 'AGGREGATE']
+
+export const AI_NODE_KIND_META: Record<
+  AiNodeKind,
+  { key: string; label: string; description: string; tagClass: string }
+> = {
+  LEGACY: {
+    key: 'legacy',
+    label: 'LEGACY',
+    description: '旧版执行器直连节点',
+    tagClass: 'kind-chip--legacy',
+  },
+  PER_AGENT: {
+    key: 'per-agent',
+    label: 'per-agent',
+    description: 'REGENT · 每个 agent 独立注册一个节点',
+    tagClass: 'kind-chip--per-agent',
+  },
+  AGGREGATE: {
+    key: 'aggregate',
+    label: 'aggregate',
+    description: 'REGENT · 单个节点聚合多个 agent',
+    tagClass: 'kind-chip--aggregate',
+  },
+}
+
+/** 判定节点形态：REGENT 且 capabilities.agents 非空数组视为 aggregate，否则为 per-agent。 */
+export function aiNodeKind(
+  node: Pick<AiExecutorNode, 'apiProtocol' | 'capabilities'>,
+): AiNodeKind {
+  const protocol = String(node.apiProtocol ?? '').trim().toUpperCase()
+  if (protocol !== 'REGENT') {
+    return 'LEGACY'
+  }
+  const caps = node.capabilities
+  const agents =
+    caps && typeof caps === 'object' && !Array.isArray(caps)
+      ? (caps as Record<string, unknown>).agents
+      : undefined
+  return Array.isArray(agents) && agents.length > 0 ? 'AGGREGATE' : 'PER_AGENT'
+}
 
 export type StageProgressStatus = AiJobStatus | 'NOT_STARTED' | 'DISABLED'
 
@@ -517,11 +563,18 @@ export interface AiTimelineGroup {
  */
 export function buildTimelineGroups(events: readonly AiJobEvent[]): AiTimelineGroup[] {
   const groups: AiTimelineGroup[] = []
-  let previous: { type: string; message: string; group: AiTimelineGroup } | null = null
+  let previous: { type: string; message: string; source: string; group: AiTimelineGroup } | null =
+    null
   events.forEach((event, index) => {
     const type = String(event.eventType ?? '').trim().toUpperCase()
     const message = String(event.message ?? '')
-    if (previous && previous.type === type && previous.message === message) {
+    const source = String(event.source ?? '').trim().toUpperCase()
+    if (
+      previous &&
+      previous.type === type &&
+      previous.message === message &&
+      previous.source === source
+    ) {
       const group = previous.group
       group.count += 1
       group.lastAt = event.createdAt ?? group.lastAt
@@ -541,9 +594,35 @@ export function buildTimelineGroups(events: readonly AiJobEvent[]): AiTimelineGr
       durationSeconds: null,
     }
     groups.push(group)
-    previous = { type, message, group }
+    previous = { type, message, source, group }
   })
   return groups
+}
+
+/** 事件是否来自 REGENT 执行器上报（source=EXECUTOR）；旧事件无 source 字段返回 false。 */
+export function isExecutorEvent(
+  event: Pick<AiJobEvent, 'source'> | null | undefined,
+): boolean {
+  return String(event?.source ?? '').trim().toUpperCase() === 'EXECUTOR'
+}
+
+const EXECUTOR_EVENT_META: Record<string, { label: string; icon: string; tone: TagTone }> = {
+  STAGE_STARTED: { label: '执行器阶段开始', icon: '▶', tone: 'primary' },
+  TOOL_USE: { label: '执行器工具调用', icon: '⚙', tone: 'info' },
+  TOOL_RESULT: { label: '执行器工具结果', icon: '✓', tone: 'success' },
+  PROGRESS: { label: '执行器进度', icon: '…', tone: 'info' },
+  STAGE_FAILED: { label: '执行器阶段失败', icon: '✕', tone: 'danger' },
+  LOG: { label: '执行器日志', icon: '≡', tone: 'info' },
+}
+
+/** 执行器事件（source=EXECUTOR）的图标与标签，与平台事件区分展示。 */
+export function executorEventMeta(eventType: string | null | undefined): {
+  label: string
+  icon: string
+  tone: TagTone
+} {
+  const type = String(eventType ?? '').trim().toUpperCase()
+  return EXECUTOR_EVENT_META[type] ?? { label: '执行器事件', icon: '◆', tone: 'info' }
 }
 
 /** 事件相对任务开始时间的秒数；无开始时间或时间无效返回 null。 */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package com.steadtrack.ai.service;
 
+import com.steadtrack.ai.config.AiProperties;
 import com.steadtrack.ai.domain.AiModels.ExecutorEnrollCode;
 import com.steadtrack.ai.domain.AiModels.ExecutorNode;
 import com.steadtrack.ai.dto.AiDtos.ExecutorEnrollCodeCreateRequest;
@@ -10,6 +11,9 @@ import com.steadtrack.ai.dto.AiDtos.ExecutorEnrollEndpoints;
 import com.steadtrack.ai.dto.AiDtos.ExecutorEnrollGuideResponse;
 import com.steadtrack.ai.dto.AiDtos.ExecutorEnrollRequest;
 import com.steadtrack.ai.dto.AiDtos.ExecutorEnrollResponse;
+import com.steadtrack.ai.dto.RegentDtos;
+import com.steadtrack.ai.protocol.RegentErrorCode;
+import com.steadtrack.ai.protocol.RegentException;
 import com.steadtrack.ai.repository.AiRepository;
 import com.steadtrack.common.api.ErrorCode;
 import com.steadtrack.common.security.SteadTrackPrincipal;
@@ -57,8 +61,11 @@ public class AiExecutorEnrollService {
     private static final int DEFAULT_TTL_MINUTES = 30;
     private static final int MIN_TTL_MINUTES = 5;
     private static final int MAX_TTL_MINUTES = 1440;
-    private static final int DEFAULT_MAX_USES = 1;
-    private static final int MAX_USES_LIMIT = 20;
+    private static final int DEFAULT_MAX_USES = 64;
+    private static final int MAX_USES_LIMIT = 64;
+    public static final String EVENTS_TOP_PATH = "/api/v1/ai/executor/events";
+    public static final String COMPLETE_TOP_PATH = "/api/v1/ai/executor/complete";
+    public static final String FAIL_TOP_PATH = "/api/v1/ai/executor/fail";
     private static final int DEFAULT_LIST_LIMIT = 50;
     private static final int NODE_TOKEN_BYTES = 32;
     private static final ZoneOffset SHANGHAI = ZoneOffset.ofHours(8);
@@ -72,15 +79,39 @@ public class AiExecutorEnrollService {
     private final AiRuntimeSettings runtimeSettings;
     private final AiAuditService auditService;
     private final String publicBaseUrl;
+    private final AiProperties properties;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AiExecutorEnrollService(AiConfigService configService, AiRepository repository,
             AiRuntimeSettings runtimeSettings, AiAuditService auditService,
+            AiProperties properties,
             @Value("${steadtrack.public-base-url}") String publicBaseUrl) {
         this.configService = configService;
         this.repository = repository;
         this.runtimeSettings = runtimeSettings;
         this.auditService = auditService;
+        this.properties = properties;
         this.publicBaseUrl = stripTrailingSlashes(publicBaseUrl);
+    }
+
+    /** 兼容单测旧构造（不注入 AiProperties 时使用默认配置）。 */
+    public AiExecutorEnrollService(AiConfigService configService, AiRepository repository,
+            AiRuntimeSettings runtimeSettings, AiAuditService auditService,
+            String publicBaseUrl) {
+        this(configService, repository, runtimeSettings, auditService, new AiProperties(),
+                publicBaseUrl);
+    }
+
+    /** 请求是否携带任一 LEGACY 扩展字段（client/hostname/platform/version/capabilities）。 */
+    public boolean isLegacyEnrollRequest(ExecutorEnrollRequest request) {
+        if (request == null) {
+            return false;
+        }
+        return (request.client() != null && !request.client().isBlank())
+                || (request.hostname() != null && !request.hostname().isBlank())
+                || (request.platform() != null && !request.platform().isBlank())
+                || (request.version() != null && !request.version().isBlank())
+                || (request.capabilities() != null && !request.capabilities().isEmpty());
     }
 
     /** 生成新的随机接入码（仅系统管理员）；明文码与 promptText 仅此次返回。 */
@@ -167,56 +198,154 @@ public class AiExecutorEnrollService {
         return toResponse(revoked);
     }
 
-    /** Agent 工具自助接入（免 JWT）：校验随机接入码，自动创建节点并签发高熵 Token。 */
+    /** Agent 工具自助接入（免 JWT，LEGACY 方言）：校验随机接入码，自动创建节点并签发高熵 Token。 */
     @Transactional(rollbackFor = Exception.class)
     public ExecutorEnrollResponse enroll(ExecutorEnrollRequest request, String baseUrl) {
+        return enrollInternal(request, baseUrl, false);
+    }
+
+    /** regent 自助接入（REGENT 方言）：裸响应 {nodeId, nodeName, token, issuedAt}。 */
+    @Transactional(rollbackFor = Exception.class)
+    public RegentDtos.EnrollResponse enrollRegent(ExecutorEnrollRequest request, String baseUrl) {
+        ExecutorEnrollResponse legacy = enrollInternal(request, baseUrl, true);
+        return new RegentDtos.EnrollResponse(String.valueOf(legacy.nodeId()), legacy.nodeName(),
+                legacy.nodeToken(), OffsetDateTime.now(SHANGHAI));
+    }
+
+    private static RegentException regentError(RegentErrorCode code, String message) {
+        return new RegentException(code, message);
+    }
+
+    private ExecutorEnrollResponse enrollInternal(ExecutorEnrollRequest request, String baseUrl,
+            boolean regentDialect) {
         configService.requireFeatureEnabled();
         if (request == null || request.code() == null || request.code().isBlank()) {
+            if (regentDialect) {
+                throw regentError(RegentErrorCode.INVALID_REQUEST, "接入码不能为空（code）");
+            }
             throw new BadRequestException("接入码不能为空");
         }
         String normalizedCode = normalizeCode(request.code());
         String codeHash = AiExecutorRegistry.hashToken(normalizedCode);
 
         ExecutorEnrollCode code = repository.findEnrollCodeByHashForUpdate(codeHash)
-                .orElseThrow(() -> new BusinessException(ErrorCode.ACCESS_TOKEN_INVALID,
-                        "接入码无效或不存在"));
+                .orElseThrow(() -> regentDialect
+                        ? regentError(RegentErrorCode.NODE_UNKNOWN,
+                                "接入码无效或不存在，请向管理员申请新的接入码")
+                        : new BusinessException(ErrorCode.ACCESS_TOKEN_INVALID,
+                                "接入码无效或不存在"));
 
         if ("REVOKED".equalsIgnoreCase(code.status())) {
-            throw new BusinessException(ErrorCode.ACCESS_TOKEN_INVALID, "接入码已被撤销");
-        }
-        if ("USED".equalsIgnoreCase(code.status()) || code.usedCount() >= code.maxUses()) {
-            throw new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
-                    "接入码已达到最大使用次数");
+            throw regentDialect
+                    ? regentError(RegentErrorCode.NODE_UNKNOWN, "接入码已被撤销，请向管理员申请新的接入码")
+                    : new BusinessException(ErrorCode.ACCESS_TOKEN_INVALID, "接入码已被撤销");
         }
         OffsetDateTime now = OffsetDateTime.now(SHANGHAI);
-        if (code.expiresAt() != null && !code.expiresAt().isAfter(now)) {
+        if ("EXPIRED".equalsIgnoreCase(code.status())
+                || (code.expiresAt() != null && !code.expiresAt().isAfter(now))) {
             repository.markEnrollCodeExpired(code.id());
-            throw new BusinessException(ErrorCode.ACCESS_TOKEN_INVALID, "接入码已过期，请重新生成");
+            throw regentDialect
+                    ? regentError(RegentErrorCode.NODE_UNKNOWN, "接入码已过期，请重新生成")
+                    : new BusinessException(ErrorCode.ACCESS_TOKEN_INVALID, "接入码已过期，请重新生成");
         }
 
         String nodeName = resolveNodeName(request, code);
-        Optional<ExecutorNode> duplicate = repository.findNodeByName(nodeName);
-        if (duplicate != null && duplicate.isPresent()) {
-            throw new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
-                    "执行器节点名称已存在：" + nodeName + "，请指定其他 nodeName");
+
+        // 同接入码 + 同 nodeName 幂等：复用 nodeId，签发新 token，旧 token 进入宽限期。
+        Optional<Long> boundNodeId = repository.findEnrollmentNodeIdByCode(code.id(), nodeName);
+        if (boundNodeId.isPresent()) {
+            ExecutorNode existingNode = repository.findNodeById(boundNodeId.get())
+                    .orElseThrow(() -> regentDialect
+                            ? regentError(RegentErrorCode.NODE_UNKNOWN,
+                                    AiExecutorRegistry.deletedMessage(nodeName))
+                            : new NotFoundException("执行器节点不存在：" + boundNodeId.get()));
+            if ("DISABLED".equalsIgnoreCase(existingNode.status())) {
+                throw regentDialect
+                        ? regentError(RegentErrorCode.NODE_MISMATCH,
+                                AiExecutorRegistry.disabledMessage(existingNode.name()))
+                        : new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
+                                "执行节点已禁用：" + existingNode.name());
+            }
+            String newToken = generateNodeToken();
+            OffsetDateTime graceUntil = now.plusSeconds(
+                    Math.max(0, properties.getExecutor().getTokenGraceSeconds()));
+            String existingHash = repository.findNodeTokenHash(existingNode.id()).orElse(null);
+            repository.refreshNodeToken(existingNode.id(),
+                    AiExecutorRegistry.hashToken(newToken), existingHash, graceUntil);
+            auditNodeEnrollment(code, existingNode, request, true);
+            return buildEnrollResponse(existingNode, newToken, code, baseUrl, request);
         }
 
-        Map<String, Object> capabilities = buildInitialCapabilities(request);
+        if (code.usedCount() >= code.maxUses() || "USED".equalsIgnoreCase(code.status())) {
+            throw regentDialect
+                    ? regentError(RegentErrorCode.NODE_QUOTA_EXCEEDED,
+                            "接入码已达到最大使用次数（maxUses=" + code.maxUses() + "）")
+                    : new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
+                            "接入码已达到最大使用次数");
+        }
+
+        int maxNodes = properties.getExecutor().getMaxNodes();
+        if (maxNodes > 0 && repository.countExecutorNodes() >= maxNodes) {
+            throw regentDialect
+                    ? regentError(RegentErrorCode.NODE_QUOTA_EXCEEDED,
+                            "节点池已达上限（max-nodes=" + maxNodes + "）")
+                    : new ConflictException(ErrorCode.AI_JOB_STATE_CONFLICT,
+                            "执行器节点数量已达上限 " + maxNodes);
+        }
+
+        Optional<ExecutorNode> duplicate = repository.findNodeByName(nodeName);
+        if (duplicate != null && duplicate.isPresent()) {
+            throw regentDialect
+                    ? regentError(RegentErrorCode.NODE_NAME_CONFLICT,
+                            "节点名称已被占用：" + nodeName)
+                    : new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
+                            "执行器节点名称已存在：" + nodeName + "，请指定其他 nodeName");
+        }
+
+        Map<String, Object> capabilities = regentDialect
+                ? AiExecutorCapabilityParser.sanitizeTopLevel(request.capabilities())
+                : buildInitialCapabilities(request);
         String nodeToken = generateNodeToken();
         String nodeTokenHash = AiExecutorRegistry.hashToken(nodeToken);
 
         ExecutorNode createdNode;
         try {
-            createdNode = repository.insertExecutorNode(nodeName, nodeTokenHash, capabilities);
+            createdNode = regentDialect
+                    ? repository.insertExecutorNodeWithProtocol(nodeName, nodeTokenHash,
+                            capabilities, "REGENT", null)
+                    : repository.insertExecutorNode(nodeName, nodeTokenHash, capabilities);
         } catch (DataIntegrityViolationException ex) {
-            throw new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
-                    "执行器节点名称已被占用：" + nodeName);
+            throw regentDialect
+                    ? regentError(RegentErrorCode.NODE_NAME_CONFLICT, "节点名称已被占用：" + nodeName)
+                    : new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
+                            "执行器节点名称已被占用：" + nodeName);
         }
 
-        repository.markEnrollCodeUsed(code.id(), createdNode.id())
+        repository.insertEnrollRedemption(code.id(), createdNode.id());
+        repository.incrementEnrollCodeUsed(code.id(), createdNode.id())
                 .orElseThrow(() -> new ConflictException(ErrorCode.DATABASE_CONSTRAINT_VIOLATION,
                         "接入码状态已变更，请重试"));
 
+        auditNodeEnrollment(code, createdNode, request, false);
+        return buildEnrollResponse(createdNode, nodeToken, code, baseUrl, request);
+    }
+
+    private void auditNodeEnrollment(ExecutorEnrollCode code, ExecutorNode node,
+            ExecutorEnrollRequest request, boolean reissue) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("enrollCodeId", code.id());
+        data.put("codePrefix", code.codePrefix());
+        data.put("nodeId", node.id());
+        data.put("nodeName", node.name());
+        data.put("client", trimOrNull(request.client(), 64));
+        data.put("tokenReissued", reissue);
+        auditService.appendGlobalConfigEvent("AI_EXECUTOR_NODE_ENROLLED",
+                (reissue ? "节点通过接入码重新签发 token「" : "通过接入码自动接入节点「")
+                        + node.name() + "」", data);
+    }
+
+    private ExecutorEnrollResponse buildEnrollResponse(ExecutorNode node, String nodeToken,
+            ExecutorEnrollCode code, String baseUrl, ExecutorEnrollRequest request) {
         String normalizedBase = normalizeBaseUrl(baseUrl);
         int heartbeatInterval = runtimeSettings.heartbeatIntervalSeconds();
         int leaseSeconds = runtimeSettings.leaseSeconds();
@@ -226,25 +355,15 @@ public class AiExecutorEnrollService {
         String clientHint = trimOrNull(request.client(), 64);
         String envSnippet = String.join("\n",
                 "STEADTRACK_BASE_URL=" + normalizedBase,
-                "STEADTRACK_EXECUTOR_NODE_NAME=" + createdNode.name(),
+                "STEADTRACK_EXECUTOR_NODE_NAME=" + node.name(),
                 "STEADTRACK_EXECUTOR_TOKEN=" + nodeToken,
                 "HEARTBEAT_INTERVAL_SECONDS=" + heartbeatInterval,
-                "STEADTRACK_CLIENT=" + (clientHint == null ? "heartbeat-daemon" : clientHint),
+                "STEADTRACK_CLIENT=" + (clientHint == null ? "regent" : clientHint),
                 "TLS_VERIFY=true",
                 "GIT_SSL_VERIFY=true");
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("enrollCodeId", code.id());
-        data.put("codePrefix", code.codePrefix());
-        data.put("nodeId", createdNode.id());
-        data.put("nodeName", createdNode.name());
-        data.put("client", clientHint);
-        auditService.appendGlobalConfigEvent("AI_EXECUTOR_NODE_ENROLLED",
-                "Agent 工具通过接入码自动接入节点「" + createdNode.name() + "」", data);
-
         return new ExecutorEnrollResponse(
-                createdNode.id(),
-                createdNode.name(),
+                node.id(),
+                node.name(),
                 nodeToken,
                 normalizedBase,
                 endpoints,
@@ -255,37 +374,37 @@ public class AiExecutorEnrollService {
                 daemonPs1Url);
     }
 
-    /** 返回自描述接入指南 JSON，方便 Agent 工具自动理解接入协议与后台守护配置。 */
+    /** 返回自描述接入指南 JSON（面向 regent 维护者，同时保留 LEGACY 接入说明）。 */
     public ExecutorEnrollGuideResponse buildGuide(String baseUrl) {
         String normalizedBase = normalizeBaseUrl(baseUrl);
         String daemonShUrl = normalizedBase + ENROLL_DAEMON_SH_PATH;
         String daemonPs1Url = normalizedBase + ENROLL_DAEMON_PS1_PATH;
         Map<String, Object> requestSchema = new LinkedHashMap<>();
-        requestSchema.put("code", "必填，管理员生成的一次性/限次随机接入码");
-        requestSchema.put("nodeName", "可选，1–64 字符；未传时使用预设节点名或 hostname");
-        requestSchema.put("client", "可选，如 claude-code-cli / zcode / deepseek-harness / antigravity");
-        requestSchema.put("hostname", "可选，当前主机名");
-        requestSchema.put("platform", "可选，如 windows-amd64 / linux-amd64 / darwin-arm64");
-        requestSchema.put("version", "可选，执行器或工具版本号");
-        requestSchema.put("capabilities", "可选，JSON 对象，例如 {\"stages\":[\"CODING\",\"TESTING\"]}");
+        requestSchema.put("code", "必填，管理员生成的可复用接入码（默认最多绑定 64 个不同节点，TTL 默认 30 分钟可配至 1440）");
+        requestSchema.put("nodeName", "可选，1–64 字符；per-agent 节点建议命名 <prefix>-<host>-<instance>-<agentId>");
+        requestSchema.put("capabilities", "可选，regent 能力对象；顶层/agents[] 仅接受白名单 13 字段：agentId/model/contextWindow/thinkingLevels/defaultThinkingLevel/class/adapter/transport/stages/maxConcurrency/version/platform/hostname");
+        requestSchema.put("client / hostname / platform / version", "可选；携带任一 LEGACY 扩展字段时按旧 Agent 工具协议返回 ApiResponse 信封并建 LEGACY 节点（deprecated）");
 
         List<String> steps = List.of(
                 "1. 使用 POST " + normalizedBase + ENROLL_PATH
-                        + " 提交 JSON（至少包含 code 字段，推荐同时携带 nodeName、client、hostname、platform）。",
-                "2. 从响应 data 中保存一次性返回的 nodeToken、nodeName、steadtrackBaseUrl 与 envSnippet。",
-                "3. 将 envSnippet 写入本机私有配置 ~/.steadtrack-executor/config.env（Windows：%USERPROFILE%\\.steadtrack-executor\\config.env；Linux/macOS：chmod 600），不要提交到代码仓库。",
-                "4. 使用 Authorization: Bearer <nodeToken> 调用 POST "
-                        + normalizedBase + HEARTBEAT_PATH + " 验证首次心跳成功。",
-                "5. 在本机配置后台常驻心跳/执行器守护进程（防止超时自动下线）："
-                        + "若本机已有完整 steadtrack-ai-executor，请配置为后台常驻服务；否则下载轻量化守护脚本"
-                        + "（Windows: " + daemonPs1Url + "，Linux/macOS: " + daemonShUrl + "）并配置开机/登录自启"
-                        + "（Windows 计划任务 / Linux systemd --user 或 nohup+@reboot cron / macOS launchd），"
-                        + "确认进程运行且日志出现 heartbeat ok。");
+                        + " 提交 JSON（至少包含 code，推荐携带 nodeName；不带 client/hostname/platform/version/capabilities 即为 regent 方言，返回裸 JSON {nodeId, nodeName, token, issuedAt}）。",
+                "2. 保存一次性返回的 token（长期有效，仅存哈希；重新 enroll 会返回同一 nodeId 并签发新 token，旧 token 保留 5 分钟宽限）。",
+                "3. 使用 Authorization: Bearer <token> 调用 POST " + normalizedBase + HEARTBEAT_PATH
+                        + "，请求体可带 capabilities/status/appliedConfigVersion/appliedConfig；响应 desiredConfig 含 configVersion/maxConcurrency/allowedStages/drainMode/claimEnabled/status/class。",
+                "4. 心跳 status=OFFLINE 表示节点主动下线（保留节点与 token，可再次 ONLINE 恢复）；心跳超时 3×15s=45s 平台自动判离线。",
+                "5. 任务协议：POST " + CLAIM_PATH + "（空队列 204 无体，有任务裸 JSON，单节点最小间隔 1s，超出 429+Retry-After）；"
+                        + "POST " + EVENTS_TOP_PATH + "（批量事件 {nodeId,jobId,events}）；POST " + COMPLETE_TOP_PATH
+                        + "；POST " + FAIL_TOP_PATH + "；GET /api/v1/ai/executor/jobs/{jobId} 只读对账。",
+                "6. 所有请求建议携带 Idempotency-Key 头（24h 内按 (nodeId, endpoint, key) 幂等；同键不同请求体 409 IDEMPOTENCY_CONFLICT）；错误体统一 {\"error\":{\"code\",\"message\"}}。",
+                "7. 认证失败统一 401 NODE_UNKNOWN：令牌缺失/无效/已吊销/轮换过期/节点禁用/节点已删除五种 message 分别提示；regent 应保持绑定、停止 claim 并指数退避，不要自动 enroll。",
+                "8. 接入码可复用：一个接入码可注册多个节点（per-agent 每个 agent 一个节点，或一个 aggregate 节点通过 capabilities.agents[] 上报多个 agent）；节点池上限默认 64。",
+                "9. 旧 Agent 工具直连（LEGACY，使用 ApiResponse 信封、/jobs/{id}/events|complete|fail、HANDOFF.md 自动续接）标记 deprecated，仅保留兼容；守护脚本 " + daemonShUrl + " / " + daemonPs1Url + " 仅服务 LEGACY 心跳。");
 
         return new ExecutorEnrollGuideResponse(
                 "PULL_ENROLL",
-                "SteadTrack 远程 Agent 节点自助接入协议：凭接入接口 + 随机接入码自动注册节点、换取长期 Bearer Token，并配置后台常驻心跳守护进程。",
-                List.of("Claude Code CLI", "ZCode", "DeepSeek Harness", "Antigravity"),
+                "SteadTrack 执行器接入协议（regent 方言为主，旧 Agent 工具 LEGACY 兼容保留）：凭随机接入码注册节点、换取长期 Bearer Token，并按 REGENT 线格式心跳/领单/上报事件与终态。",
+                List.of("regent", "Claude Code CLI (deprecated)", "ZCode (deprecated)",
+                        "DeepSeek Harness (deprecated)", "Antigravity (deprecated)"),
                 normalizedBase + ENROLL_PATH,
                 normalizedBase + ENROLL_GUIDE_PATH,
                 daemonShUrl,
@@ -454,27 +573,28 @@ public class AiExecutorEnrollService {
 
     private static String buildPromptText(String baseUrl, String enrollUrl, String guideUrl,
             String plainCode, String defaultNodeName, OffsetDateTime expiresAt) {
-        String nodeHint = defaultNodeName == null ? "自动使用本机 hostname" : defaultNodeName;
-        String daemonShUrl = baseUrl + ENROLL_DAEMON_SH_PATH;
-        String daemonPs1Url = baseUrl + ENROLL_DAEMON_PS1_PATH;
+        String nodeHint = defaultNodeName == null ? "按 <prefix>-<host>-<instance>-<agentId> 命名" : defaultNodeName;
         return String.join("\n",
-                "请帮我将当前设备环境自动接入到 SteadTrack 的 AI 自动化执行器节点池，并配置后台常驻心跳守护进程（避免节点超时自动下线）：",
+                "请将本机 regent 执行器接入 SteadTrack 平台（接入码可复用，一个接入码可注册多个节点，默认节点池上限 64）：",
                 "- 接入接口：POST " + enrollUrl,
                 "- 接入指南：GET " + guideUrl,
-                "- 守护脚本（Windows）：GET " + daemonPs1Url,
-                "- 守护脚本（Linux/macOS）：GET " + daemonShUrl,
-                "- 随机接入码：" + plainCode,
+                "- 接入码：" + plainCode,
                 "- 建议节点名：" + nodeHint,
-                "- 有效期至：" + expiresAt,
+                "- 接入码有效期至：" + expiresAt,
                 "",
-                "请按以下步骤完成：",
-                "1. 调用 POST " + enrollUrl + "，携带 JSON：{ \"code\": \"" + plainCode
-                        + "\", \"nodeName\": \"<节点名>\", \"client\": \"<当前工具名>\", \"hostname\": \"<主机名>\", \"platform\": \"<系统平台>\" }。",
-                "2. 将响应中的 envSnippet 写入本机私有配置（Windows：%USERPROFILE%\\.steadtrack-executor\\config.env；Linux/macOS：~/.steadtrack-executor/config.env 并 chmod 600），不要提交到 Git。",
-                "3. 先使用 nodeToken 调用一次 POST " + baseUrl + HEARTBEAT_PATH + " 验证首次心跳上线。",
-                "4. 配置后台常驻心跳/执行器守护进程：",
-                "   - 若本机已安装 steadtrack-ai-executor，优先配置其为后台常驻服务；",
-                "   - 否则下载对应平台守护脚本（Windows 保存为 %USERPROFILE%\\.steadtrack-executor\\daemon.ps1 并注册开机/登录后台计划任务或隐藏窗口启动；Linux 保存为 ~/.steadtrack-executor/daemon.sh 并配置 systemd --user 服务或 nohup + @reboot cron；macOS 配置 launchd LaunchAgent）。",
-                "5. 确认守护进程正在后台运行、日志持续输出 heartbeat ok，并向我汇报节点名、服务/计划任务名、PID 与日志路径。");
+                "请在 regent 配置中填写：",
+                "1. steadtrack.enabled=true",
+                "2. steadtrack.base_url=" + baseUrl,
+                "3. steadtrack.enroll.code=" + plainCode,
+                "4. steadtrack.enroll.agents=<白名单 agentId 列表>；per-agent 部署为每个 agent 单独 enroll 一个节点，aggregate 部署在一个节点上报 capabilities.agents[]",
+                "",
+                "按以下顺序启动：",
+                "- 调用 POST " + enrollUrl + "，请求体只带 {code, nodeName}（不要带 client/hostname/platform/version/capabilities，即走 regent 方言），拿到裸响应 {nodeId, nodeName, token, issuedAt}；同一 (接入码, 节点名) 重复 enroll 会返回同一 nodeId 并签发新 token（旧 token 5 分钟宽限）。token 长期有效，请写入本机私有配置，不要提交到 Git。",
+                "- 使用 Authorization: Bearer <token> 调用 POST " + baseUrl + HEARTBEAT_PATH + " 上线，capabilities 仅上报白名单 13 字段（agentId/model/contextWindow/thinkingLevels/defaultThinkingLevel/class/adapter/transport/stages/maxConcurrency/version/platform/hostname），不要上报 bin/args/env/路径。",
+                "- 按 desiredConfig（configVersion/maxConcurrency/allowedStages/drainMode/claimEnabled/status/class）热加载；所有请求携带 Idempotency-Key；401 NODE_UNKNOWN 时停止 claim 并按 401/403 分类记录，不要自动重新 enroll。",
+                "- 任务链路：POST " + CLAIM_PATH + " 领单（空 204）→ POST " + EVENTS_TOP_PATH
+                        + " 批量事件 → POST " + COMPLETE_TOP_PATH + " 或 POST " + FAIL_TOP_PATH
+                        + " 回执；payload.prompt 原样作为任务 goal 不改写；result 按 {status,summary,artifacts,checks,remaining,handoff_hint} 组织。",
+                "- 确认心跳正常、日志出现 desiredConfig 后向我汇报节点名、节点数、运行方式与日志路径。");
     }
 }

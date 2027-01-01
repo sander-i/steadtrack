@@ -73,6 +73,7 @@ public class AiJobLeaseManager {
         int reclaimed = jobService.reclaimExpiredLeases();
         int timedOut = jobService.enforceTimeouts();
         executorRegistry.sweepOffline();
+        int releasedAffinity = jobService.releaseOfflineRetryAffinity();
         int releasedPins = pinReconciler == null ? 0 : pinReconciler.reconcileAll("LEASE_SWEEP");
         if (reclaimed > 0 || timedOut > 0 || releasedPins > 0) {
             log.info("ai lease sweep: reclaimed={}, timedOut={}, releasedPins={}",
@@ -94,7 +95,9 @@ public class AiJobLeaseManager {
         if (!properties.isEnabled()) {
             return 0;
         }
-        return repository.purgeExpired(properties.getRetentionDays(),
+        int purged = repository.purgeExpired(properties.getRetentionDays(),
                 properties.getConfigAuditRetentionDays());
+        int purgedIdem = repository.purgeExpiredIdempotency();
+        return purged + purgedIdem;
     }
 }

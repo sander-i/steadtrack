@@ -98,9 +98,10 @@ class AiExecutorEnrollServiceTest {
                 .contains(created.code())
                 .contains(created.enrollUrl())
                 .contains("win-runner-01")
-                .contains("/api/v1/ai/executor/enroll/daemon.ps1")
-                .contains("/api/v1/ai/executor/enroll/daemon.sh")
-                .contains("后台常驻心跳");
+                .contains("steadtrack.enroll.code")
+                .contains("steadtrack.enroll.agents")
+                .contains("steadtrack.enabled")
+                .contains("steadtrack.base_url");
     }
 
     @Test
@@ -136,7 +137,7 @@ class AiExecutorEnrollServiceTest {
         ArgumentCaptor<String> tokenHashCaptor = ArgumentCaptor.forClass(String.class);
         when(repository.insertExecutorNode(eq("my-agent"), tokenHashCaptor.capture(), anyMap()))
                 .thenReturn(new ExecutorNode(88L, "my-agent", "OFFLINE", Map.of(), null, 0, false));
-        when(repository.markEnrollCodeUsed(12L, 88L))
+        when(repository.incrementEnrollCodeUsed(12L, 88L))
                 .thenReturn(Optional.of(new ExecutorEnrollCode(
                         12L, "STEADTRACK-ABCD…", "auto-host", "USED", 1, 1,
                         now.plusMinutes(30), 1L, 88L, "my-agent", now, now)));
@@ -167,7 +168,8 @@ class AiExecutorEnrollServiceTest {
                 .isEqualTo("https://steadtrack.example.com/api/v1/ai/executor/enroll/daemon.ps1");
         assertThat(response.heartbeatIntervalSeconds()).isEqualTo(15);
         assertThat(response.leaseSeconds()).isEqualTo(120);
-        verify(repository).markEnrollCodeUsed(12L, 88L);
+        verify(repository).insertEnrollRedemption(12L, 88L);
+        verify(repository).incrementEnrollCodeUsed(12L, 88L);
     }
 
     @Test
@@ -213,7 +215,8 @@ class AiExecutorEnrollServiceTest {
         ExecutorEnrollGuideResponse guide = service.buildGuide("https://steadtrack.example.com");
         assertThat(guide.mode()).isEqualTo("PULL_ENROLL");
         assertThat(guide.supportedClients())
-                .contains("Claude Code CLI", "ZCode", "DeepSeek Harness", "Antigravity");
+                .contains("regent", "Claude Code CLI (deprecated)", "ZCode (deprecated)",
+                        "DeepSeek Harness (deprecated)", "Antigravity (deprecated)");
         assertThat(guide.enrollEndpoint()).isEqualTo("https://steadtrack.example.com/api/v1/ai/executor/enroll");
         assertThat(guide.daemonShEndpoint())
                 .isEqualTo("https://steadtrack.example.com/api/v1/ai/executor/enroll/daemon.sh");

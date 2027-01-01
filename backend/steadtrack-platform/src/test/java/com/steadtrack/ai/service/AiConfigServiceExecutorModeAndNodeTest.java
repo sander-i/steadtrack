@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -220,8 +222,9 @@ class AiConfigServiceExecutorModeAndNodeTest {
                 null, 0, Map.of("os", "linux"), "OFFLINE", null, null, null, null, true, true);
         String expectedHash = AiExecutorRegistry.hashToken(NODE_TOKEN);
         when(repository.findNodeByName("node-new")).thenReturn(Optional.empty());
-        when(repository.insertExecutorNode(eq("node-new"), eq(expectedHash), anyMap()))
-                .thenReturn(created);
+        when(repository.insertExecutorNodeFull(eq("node-new"), eq(expectedHash), anyMap(),
+                anyInt(), any(), anyString(), anyBoolean(), anyBoolean(), anyMap(), anyBoolean(),
+                any(), any())).thenReturn(created);
         when(executorRegistry.toResponse(created)).thenReturn(mapped);
 
         ExecutorNodeResponse response = service.createExecutorNode(
@@ -229,7 +232,9 @@ class AiConfigServiceExecutorModeAndNodeTest {
                 ADMIN);
 
         assertThat(response).isSameAs(mapped);
-        verify(repository).insertExecutorNode("node-new", expectedHash, Map.of("os", "linux"));
+        verify(repository).insertExecutorNodeFull(eq("node-new"), eq(expectedHash),
+                eq(Map.of("os", "linux")), eq(1), isNull(), eq("Asia/Shanghai"), eq(false),
+                eq(false), anyMap(), eq(true), eq("LEGACY"), isNull());
         verify(auditService).appendGlobalConfigEvent(eq("AI_EXECUTOR_NODE_CREATED"),
                 eq("新增执行器节点「node-new」"), dataCaptor.capture());
         assertThat(dataCaptor.getValue()).containsEntry("nodeId", 11L)
@@ -267,8 +272,9 @@ class AiConfigServiceExecutorModeAndNodeTest {
                 ConflictException.class, ErrorCode.DATABASE_CONSTRAINT_VIOLATION);
 
         when(repository.findNodeByName("race")).thenReturn(Optional.empty());
-        when(repository.insertExecutorNode(eq("race"), anyString(), anyMap()))
-                .thenThrow(new DataIntegrityViolationException("duplicate"));
+        when(repository.insertExecutorNodeFull(eq("race"), anyString(), anyMap(),
+                anyInt(), any(), anyString(), anyBoolean(), anyBoolean(), anyMap(), anyBoolean(),
+                any(), any())).thenThrow(new DataIntegrityViolationException("duplicate"));
         assertThrown(() -> service.createExecutorNode(
                 new ExecutorNodeCreateRequest("race", NODE_TOKEN, null), ADMIN),
                 ConflictException.class, ErrorCode.DATABASE_CONSTRAINT_VIOLATION);
@@ -413,7 +419,7 @@ class AiConfigServiceExecutorModeAndNodeTest {
                 null, 0, Map.of(), "ONLINE", null, null, null, null, true, true);
         when(repository.findNodeById(11L)).thenReturn(Optional.of(existing));
         when(repository.countRunningJobsByOwner("node-a")).thenReturn(1L, 0L);
-        when(repository.deleteExecutorNode(11L)).thenReturn(1);
+        when(repository.deleteExecutorNodeWithTombstone(11L)).thenReturn(Optional.of("node-a"));
         when(executorRegistry.toResponse(existing)).thenReturn(mapped);
 
         assertThrown(() -> service.deleteExecutorNode(11L, ADMIN), BusinessException.class,
@@ -422,7 +428,7 @@ class AiConfigServiceExecutorModeAndNodeTest {
 
         ExecutorNodeResponse response = service.deleteExecutorNode(11L, ADMIN);
         assertThat(response).isSameAs(mapped);
-        verify(repository).deleteExecutorNode(11L);
+        verify(repository).deleteExecutorNodeWithTombstone(11L);
         ArgumentCaptor<Map<String, Object>> dataCaptor = mapCaptor();
         verify(auditService).appendGlobalConfigEvent(eq("AI_EXECUTOR_NODE_DELETED"),
                 eq("删除执行器节点「node-a」"), dataCaptor.capture());
@@ -447,7 +453,7 @@ class AiConfigServiceExecutorModeAndNodeTest {
                 false);
         when(repository.findNodeById(11L)).thenReturn(Optional.of(existing));
         when(repository.countRunningJobsByOwner("node-a")).thenReturn(0L);
-        when(repository.deleteExecutorNode(11L)).thenReturn(0);
+        when(repository.deleteExecutorNodeWithTombstone(11L)).thenReturn(Optional.empty());
         assertThrown(() -> service.deleteExecutorNode(11L, ADMIN), NotFoundException.class, null);
     }
 

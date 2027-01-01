@@ -34,6 +34,7 @@ import {
   listAllAiJobs,
   precheckBlockingChecks,
   retryAiJob,
+  rotateAiExecutorNodeToken,
   runAiPrecheck,
   takeoverAiJob,
   transferAiJobNode,
@@ -173,6 +174,24 @@ describe('AI 自动化 API 契约', () => {
     expect(requestMock).toHaveBeenLastCalledWith({
       url: '/ai-config/executor-nodes/node%2F1',
       method: 'DELETE',
+      ...SILENT,
+    })
+  })
+
+  it('节点 Token 轮换：POST rotate-token 并返回一次性新 Token 响应', async () => {
+    const rotated = {
+      nodeId: 12,
+      nodeName: 'regent-01',
+      token: 'new-token-0123456789',
+      issuedAt: '2026-12-18T02:00:00Z',
+      previousTokenExpiresAt: '2026-12-18T02:05:00Z',
+    }
+    requestMock.mockResolvedValue({ data: rotated })
+
+    await expect(rotateAiExecutorNodeToken('node/1')).resolves.toBe(rotated)
+    expect(requestMock).toHaveBeenLastCalledWith({
+      url: '/ai-config/executor-nodes/node%2F1/rotate-token',
+      method: 'POST',
       ...SILENT,
     })
   })

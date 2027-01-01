@@ -6,6 +6,7 @@ import com.steadtrack.ai.dto.AiDtos.ExecutorEnrollCodeCreatedResponse;
 import com.steadtrack.ai.dto.AiDtos.ExecutorEnrollCodeResponse;
 import com.steadtrack.ai.dto.AiDtos.ExecutorNodeCreateRequest;
 import com.steadtrack.ai.dto.AiDtos.ExecutorNodeResponse;
+import com.steadtrack.ai.dto.AiDtos.ExecutorNodeTokenRotatedResponse;
 import com.steadtrack.ai.dto.AiDtos.ExecutorNodeUpdateRequest;
 import com.steadtrack.ai.dto.AiDtos.GlobalConfigResponse;
 import com.steadtrack.ai.dto.AiDtos.GlobalConfigUpdateRequest;
@@ -98,6 +99,14 @@ public class AiConfigController {
             @PathVariable("nodeId") long nodeId,
             @AuthenticationPrincipal SteadTrackPrincipal principal) {
         return ApiResponse.ok(configService.deleteExecutorNode(nodeId, principal));
+    }
+
+    /** 轮换节点 token（T-08）：新 token 仅此一次返回，旧 token 保留宽限期。 */
+    @PostMapping("/api/v1/ai-config/executor-nodes/{nodeId}/rotate-token")
+    public ApiResponse<ExecutorNodeTokenRotatedResponse> rotateExecutorNodeToken(
+            @PathVariable("nodeId") long nodeId,
+            @AuthenticationPrincipal SteadTrackPrincipal principal) {
+        return ApiResponse.ok(configService.rotateNodeToken(nodeId, principal));
     }
 
     @PutMapping("/api/v1/ai-config/executor-nodes/{nodeId}/manual-override")

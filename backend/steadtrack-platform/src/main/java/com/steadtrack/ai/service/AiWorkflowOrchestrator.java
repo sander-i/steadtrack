@@ -61,6 +61,7 @@ public class AiWorkflowOrchestrator {
 
     private static final Logger log = LoggerFactory.getLogger(AiWorkflowOrchestrator.class);
     private static final ZoneOffset SHANGHAI = ZoneOffset.ofHours(8);
+    private final AiJobPromptRenderer promptRenderer;
     static final String LABEL_DEV = "agent:dev";
     static final String LABEL_VERIFY = "agent:verify";
     private static final long MAX_ACTUAL_SECONDS = 35_999_964L;
@@ -123,6 +124,7 @@ public class AiWorkflowOrchestrator {
             @Nullable JointIterationRepository jointIterationRepository) {
         this.properties = properties;
         this.repository = repository;
+        this.promptRenderer = new AiJobPromptRenderer(properties);
         this.configService = configService;
         this.auditService = auditService;
         this.sanitizer = sanitizer;
@@ -249,6 +251,16 @@ public class AiWorkflowOrchestrator {
         Job job = repository.insertJobWithPin(project.getId(), item.getId(), stage, JobStatus.QUEUED,
                 intValue(safePayload.get("attempt"), 1), idempotencyKey, safePayload,
                 Map.of(), actorId, mode, source, firstScheduledStart, effectivePin);
+        String payloadTargetAgent = string(safePayload.get("targetAgent"));
+        if (payloadTargetAgent != null && payloadTargetAgent.isBlank()) {
+            payloadTargetAgent = null;
+        }
+        String payloadThinking = AiExecutorCapabilityParser.normalizeThinkingLevel(
+                string(safePayload.get("thinkingLevel")));
+        if (payloadTargetAgent != null || payloadThinking != null) {
+            repository.updateJobTarget(job.id(), payloadTargetAgent, payloadThinking);
+            job = repository.findJob(job.id()).orElse(job);
+        }
 
         String message = eventMessage == null
                 ? (mode == TriggerMode.SCHEDULED
@@ -417,7 +429,7 @@ public class AiWorkflowOrchestrator {
         if (explicitFailure(job.stage(), result)) {
             String rawCode = string(result.get("errorCode"));
             String code = rawCode == null || rawCode.isBlank()
-                    ? failureCodeFor(job.stage()) : normalizeErrorCode(rawCode);
+                    ? failureCodeFor(job.stage()) : rawCode.trim();
             String rawMessage = string(result.get("errorMessage"));
             String message = rawMessage != null && !rawMessage.isBlank()
                     ? rawMessage
@@ -1229,14 +1241,29 @@ public class AiWorkflowOrchestrator {
             EffortReport effortReport, OffsetDateTime now) {
         long actualSeconds = resolveActualSeconds(job,
                 effortReport == null ? null : effortReport.actualSeconds(), now);
+        boolean regentJob = isRegentJob(job);
         String rawUpper = sanitizeRawErrorCode(errorCode);
-        String code = normalizeErrorCode(errorCode);
-        boolean legacyAlias = rawUpper != null && !rawUpper.equals(code);
+        String code;
+        String codeNormalized;
+        if (regentJob) {
+            // REGENT：错误码原文存储（不强枚举、不截断到 32，仅 DB 列宽 64）
+            code = errorCode == null || errorCode.isBlank()
+                    ? "AI_STAGE_FAILED" : errorCode.trim();
+            codeNormalized = normalizeErrorCode(errorCode);
+        } else {
+            code = normalizeErrorCode(errorCode);
+            codeNormalized = code;
+        }
+        String columnCode = code.length() > 64 ? code.substring(0, 64) : code;
+        boolean legacyAlias = !regentJob && rawUpper != null && !rawUpper.equals(code);
         String message = sanitizer.maskAndTrim(
                 errorMessage == null || errorMessage.isBlank()
                         ? "AI 阶段执行失败" : errorMessage, 2000);
         Map<String, Object> result = new LinkedHashMap<>(preparedResult);
         result.put("errorCode", code);
+        if (regentJob) {
+            result.put("errorCodeNormalized", codeNormalized);
+        }
         if (legacyAlias) {
             result.put("rawErrorCode", rawUpper);
             result.put("legacyErrorCodeAlias", true);
@@ -1247,17 +1274,40 @@ public class AiWorkflowOrchestrator {
         result.put("retryable", retryable);
         result.put("stage", job.stage().name());
 
+        // REGENT CANCELED：取消终态（非 FAILED），不重试
+        if (regentJob && code.toUpperCase(java.util.Locale.ROOT).startsWith("CANCELED")
+                || (regentJob && code.toUpperCase(java.util.Locale.ROOT).startsWith("CANCELLED"))) {
+            result.put("executorCancelAcked", true);
+            repository.markCanceled(job.id(), result, message);
+            auditService.appendJobEvent(job, "STAGE_CANCELED",
+                    job.stage().label() + "已取消（" + code + "）：" + message,
+                    auditService.eventData("stage", job.stage().name(), "errorCode", code,
+                            "attempt", job.attempt()));
+            auditService.appendWorkItemEvent(item.getId(), "ai_stage_canceled", null,
+                    job.stage().name() + " #" + job.id() + " " + code, job.createdBy());
+            auditService.addComment(item.getId(), job.createdBy(),
+                    stageHeader(job, executorName, elapsedSeconds(job))
+                            + "\n结果：执行器已取消任务（" + code + "）。");
+            writebackStageEffort(job, project, item, executorName, actualSeconds, effortReport,
+                    now);
+            return new FailureOutcome(JobStatus.CANCELED, job.attempt(), null);
+        }
+
         EffectiveConfig effective = configService.effective(project.getId(), item.getId());
         int autoCount = job.autoRetryCount();
         int maxRetries = Math.max(0, effective.maxRetries());
         boolean humanHandled = Boolean.TRUE.equals(boolValue(job.payload().get("humanHandled")));
-        boolean canAutoRetry = retryable && !isNonRetryable(code) && !humanHandled
-                && autoCount < maxRetries;
+        boolean canceledCode = code.toUpperCase(java.util.Locale.ROOT).startsWith("CANCELED")
+                || code.toUpperCase(java.util.Locale.ROOT).startsWith("CANCELLED");
+        boolean canAutoRetry = regentJob
+                ? retryable && !canceledCode && !humanHandled && autoCount < maxRetries
+                : retryable && !isNonRetryable(code) && !humanHandled && autoCount < maxRetries;
 
         if (canAutoRetry) {
             int nextAuto = autoCount + 1;
             int newAttempt = job.attempt() + 1;
-            long backoffSeconds = backoffSeconds(autoCount);
+            long backoffSeconds = regentJob ? regentBackoffSeconds(autoCount)
+                    : backoffSeconds(autoCount);
             OffsetDateTime nextAttemptAt = OffsetDateTime.now(SHANGHAI)
                     .plusSeconds(backoffSeconds);
             Map<String, Object> payload = new LinkedHashMap<>(job.payload());
@@ -1294,6 +1344,15 @@ public class AiWorkflowOrchestrator {
             repository.updateResult(job.id(), result);
             repository.markQueuedForRetryWithPin(job.id(), sanitizer.maskMap(payload), newAttempt,
                     nextAttemptAt, retainedPin);
+            if (regentJob) {
+                // T-23 重试亲和：优先原节点；无 workspace 且 >=3 次后放开；有 workspace 永不放开
+                repository.updateRetryAffinity(job.id(), job.leaseOwner(), nextAuto, true);
+                Map<String, Object> retryPayload = new LinkedHashMap<>(payload);
+                retryPayload.put("inputs", buildPromptInputs(retryPayload));
+                retryPayload.put("prompt", renderPrompt(job.stage(), retryPayload, result,
+                        Boolean.TRUE.equals(boolValue(job.payload().get("includeAbsoluteDocPaths")))));
+                repository.updatePayload(job.id(), sanitizer.maskMap(retryPayload));
+            }
             auditService.appendJobEvent(job, "RETRY_SCHEDULED",
                     "阶段失败（" + code + "）：" + message + "；安排自动重试 " + nextAuto + "/"
                             + maxRetries + "，退避 " + backoffSeconds + " 秒",
@@ -1325,7 +1384,7 @@ public class AiWorkflowOrchestrator {
             return new FailureOutcome(JobStatus.QUEUED, newAttempt, nextAttemptAt);
         }
 
-        repository.markFailed(job.id(), result, code, message);
+        repository.markFailed(job.id(), result, columnCode, message);
         auditService.appendJobEvent(job, "STAGE_FAILED",
                 job.stage().label() + "失败（" + code + "）：" + message,
                 auditService.eventData(
@@ -1621,11 +1680,16 @@ public class AiWorkflowOrchestrator {
             payload.put("baseSha", inherited.baseSha());
         }
         String workspacePath = configService.projectWorkspacePath(job.projectId());
-        if (workspacePath != null) {
+        if (workspacePath != null && !workspacePath.isBlank()) {
             payload.put("workspacePath", workspacePath);
+            payload.put("workspace", workspacePath);
+            payload.put("workspaceHint", workspacePath);
         } else {
             payload.remove("workspacePath");
+            payload.remove("workspace");
+            payload.remove("workspaceHint");
         }
+        payload.remove("agentId");
         payload.remove("feedback");
         payload.remove("mergeApproved");
         payload.remove("approvalSha");
@@ -1672,8 +1736,102 @@ public class AiWorkflowOrchestrator {
             if (stageResult.get("requirementSpecRef") != null) {
                 payload.put("requirementSpecRef", stageResult.get("requirementSpecRef"));
             }
+            if (stageResult.get("summary") != null) {
+                payload.put("previousSummary", string(stageResult.get("summary")));
+            }
+            if (stageResult.get("artifacts") != null) {
+                payload.put("previousArtifacts", stageResult.get("artifacts"));
+            }
         }
+        payload.put("inputs", buildPromptInputs(payload));
+        payload.put("prompt", renderPrompt(next, payload, stageResult, false));
         return payload;
+    }
+
+    /** 构建 prompt/inputs 所需的输入摘要（REGENT payload.inputs 保留键）。 */
+    private Map<String, Object> buildPromptInputs(Map<String, Object> payload) {
+        Map<String, Object> inputs = new LinkedHashMap<>();
+        inputs.put("projectKey", payload.get("projectKey"));
+        inputs.put("itemKey", payload.get("itemKey"));
+        inputs.put("itemType", payload.get("itemType"));
+        inputs.put("title", payload.get("itemTitle"));
+        inputs.put("description", payload.get("itemDescription"));
+        inputs.put("stage", payload.get("stage"));
+        inputs.put("attempt", payload.get("attempt"));
+        inputs.put("branch", payload.get("branch"));
+        inputs.put("baseBranch", payload.get("baseBranch"));
+        if (payload.get("acceptanceCriteria") != null) {
+            inputs.put("acceptanceCriteria", payload.get("acceptanceCriteria"));
+        }
+        if (payload.get("previousSummary") != null) {
+            inputs.put("previousSummary", payload.get("previousSummary"));
+        }
+        if (payload.get("previousArtifacts") != null) {
+            inputs.put("previousArtifacts", payload.get("previousArtifacts"));
+        }
+        return inputs;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String renderPrompt(Stage stage, Map<String, Object> payload,
+            Map<String, Object> previousResult, boolean includeAbsoluteDocPaths) {
+        String description = string(payload.get("itemDescription"));
+        if (description == null) {
+            description = "";
+        }
+        String prevSummary = string(payload.get("previousSummary"));
+        if ((prevSummary == null || prevSummary.isBlank()) && previousResult != null) {
+            prevSummary = string(previousResult.get("summary"));
+        }
+        if (prevSummary == null) {
+            prevSummary = "";
+        }
+        List<String> missing = AiJobPromptRenderer.detectMissingDocs(previousResult);
+        List<String> criteria = new ArrayList<>();
+        if (payload.get("acceptanceCriteria") instanceof List<?> list) {
+            for (Object c : list) {
+                if (c != null && !String.valueOf(c).isBlank()) {
+                    criteria.add(String.valueOf(c));
+                }
+            }
+        }
+        Map<String, Object> prevArtifacts = null;
+        if (payload.get("previousArtifacts") instanceof Map<?, ?> m) {
+            prevArtifacts = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                prevArtifacts.put(String.valueOf(e.getKey()), e.getValue());
+            }
+        }
+        String workspace = string(payload.get("workspace"));
+        if (workspace == null || workspace.isBlank()) {
+            workspace = string(payload.get("workspacePath"));
+        }
+        AiJobPromptRenderer.PromptInput input = new AiJobPromptRenderer.PromptInput(
+                stage,
+                string(payload.get("projectKey")),
+                string(payload.get("itemKey")),
+                string(payload.get("itemTitle")),
+                description,
+                string(payload.get("branch")),
+                string(payload.get("baseBranch")),
+                criteria,
+                workspace == null ? "" : workspace,
+                prevSummary,
+                prevArtifacts,
+                string(payload.get("transferContext")),
+                missing,
+                includeAbsoluteDocPaths);
+        return promptRenderer.render(input);
+    }
+
+    /** 当前任务租约节点是否为 REGENT 方言节点。 */
+    private boolean isRegentJob(Job job) {
+        if (job == null || job.leaseOwner() == null || job.leaseOwner().isBlank()) {
+            return false;
+        }
+        return repository.findNodeByName(job.leaseOwner())
+                .map(node -> "REGENT".equalsIgnoreCase(node.apiProtocol()))
+                .orElse(false);
     }
 
     /** 重试/租约回收重新入队时，仅保留仍然有效的显式人工硬绑定，否则彻底清除行与 payload 绑定。 */
@@ -1858,6 +2016,16 @@ public class AiWorkflowOrchestrator {
         long base = Math.max(0, properties.getRetryBackoffSeconds());
         int shift = Math.min(Math.max(0, autoRetryCount), 12);
         return Math.min(86400L, base * (1L << shift));
+    }
+
+    /** REGENT 退避表：30/120/600（可配），越界取末值。 */
+    private long regentBackoffSeconds(int autoRetryCount) {
+        java.util.List<Long> schedule = properties.retryBackoffSchedule();
+        if (schedule == null || schedule.isEmpty()) {
+            return backoffSeconds(autoRetryCount);
+        }
+        int idx = Math.min(Math.max(0, autoRetryCount), schedule.size() - 1);
+        return schedule.get(idx);
     }
 
     /** 计算剔除人工审批等待时长后的阶段有效执行耗时（秒）。 */

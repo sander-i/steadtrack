@@ -4,7 +4,13 @@ package com.steadtrack.ai.service;
 import com.steadtrack.ai.config.AiExecutorNodeConfig;
 import com.steadtrack.ai.config.AiProperties;
 import com.steadtrack.ai.domain.AiModels;
+import com.steadtrack.ai.domain.AiModels.AgentCapability;
 import com.steadtrack.ai.domain.AiModels.ExecutorNode;
+import com.steadtrack.ai.domain.AiModels.ExecutorNodeAgent;
+import com.steadtrack.ai.dto.AiDtos.ExecutorNodeAgentView;
+import com.steadtrack.ai.dto.RegentDtos;
+import com.steadtrack.ai.protocol.RegentErrorCode;
+import com.steadtrack.ai.protocol.RegentException;
 import com.steadtrack.ai.dto.AiDtos.ExecutorDesiredConfig;
 import com.steadtrack.ai.dto.AiDtos.ExecutorHeartbeatRequest;
 import com.steadtrack.ai.dto.AiDtos.ExecutorHeartbeatResponse;
@@ -57,7 +63,61 @@ public class AiExecutorRegistry {
         this.runtimeSettings = runtimeSettings;
     }
 
-    public record ExecutorPrincipal(long nodeId, String nodeName, String status) {
+    public record ExecutorPrincipal(long nodeId, String nodeName, String status,
+            String apiProtocol) {
+
+        /** 兼容 regent 方言引入之前的构造（默认 LEGACY）。 */
+        public ExecutorPrincipal(long nodeId, String nodeName, String status) {
+            this(nodeId, nodeName, status, "LEGACY");
+        }
+
+        public boolean regent() {
+            return "REGENT".equalsIgnoreCase(apiProtocol);
+        }
+    }
+
+    /** 认证失败原因分类（用于 REGENT 401 NODE_UNKNOWN 五种 message）。 */
+    public enum AuthFailureKind {
+        MISSING_TOKEN, DELETED, TOKEN_ROTATED_EXPIRED, DISABLED, INVALID
+    }
+
+    public record AuthResult(ExecutorPrincipal principal, AuthFailureKind failureKind,
+            String nodeName, String apiProtocol) {
+        public AuthResult(ExecutorPrincipal principal, AuthFailureKind failureKind,
+                String nodeName) {
+            this(principal, failureKind, nodeName, null);
+        }
+        public boolean ok() {
+            return principal != null;
+        }
+    }
+
+    public static final String MSG_MISSING_TOKEN =
+            "缺少 Authorization Bearer 令牌：请在请求头携带 Authorization: Bearer <节点令牌>";
+    public static final String MSG_ROTATED_EXPIRED =
+            "令牌已轮换且超过 5 分钟宽限期：请改用最近一次 enroll 或 rotate 返回的新令牌";
+    public static final String MSG_INVALID =
+            "令牌无效或已被吊销：未匹配到任何有效执行节点，请使用管理员重新签发的接入码或凭据重新 enroll";
+
+    public static String deletedMessage(String nodeName) {
+        return "执行节点已不存在：" + nodeName + "，请重新 enroll 注册节点";
+    }
+
+    public static String disabledMessage(String nodeName) {
+        return "执行节点已禁用：" + nodeName + "，请联系管理员启用或重新签发令牌";
+    }
+
+    public static String authFailureMessage(AuthFailureKind kind, String nodeName) {
+        if (kind == null) {
+            return MSG_INVALID;
+        }
+        return switch (kind) {
+            case MISSING_TOKEN -> MSG_MISSING_TOKEN;
+            case DELETED -> deletedMessage(nodeName == null ? "" : nodeName);
+            case TOKEN_ROTATED_EXPIRED -> MSG_ROTATED_EXPIRED;
+            case DISABLED -> disabledMessage(nodeName == null ? "" : nodeName);
+            case INVALID -> MSG_INVALID;
+        };
     }
 
     /** 应用启动后按配置引导注册执行器节点（token/nodes 非空且功能开启时）。 */
@@ -92,19 +152,141 @@ public class AiExecutorRegistry {
 
     /** 校验 Service Token；无效/禁用返回空。 */
     public Optional<ExecutorPrincipal> authenticate(String rawToken) {
+        AuthResult result = authenticateDetailed(rawToken);
+        return Optional.ofNullable(result.principal());
+    }
+
+    /**
+     * 校验 Service Token 并返回失败原因分类（REGENT 401 五种 message 依据）。
+     *
+     * <p>支持 previous_token_hash 宽限期（轮换旧 token 在 expires 前仍可鉴权）。</p>
+     */
+    public AuthResult authenticateDetailed(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) {
-            return Optional.empty();
+            return new AuthResult(null, AuthFailureKind.MISSING_TOKEN, null);
         }
-        Optional<AiRepository.NodeAuthRow> row =
-                repository.findNodeByTokenHash(hashToken(rawToken.trim()));
-        if (row.isEmpty()) {
-            return Optional.empty();
+        String tokenHash = hashToken(rawToken.trim());
+        Optional<AiRepository.NodeAuthRow> direct = repository.findNodeByTokenHash(tokenHash);
+        if (direct.isPresent()) {
+            AiRepository.NodeAuthRow auth = direct.get();
+            String protocol = normalizeProtocol(auth.apiProtocol());
+            if ("DISABLED".equalsIgnoreCase(auth.status())) {
+                return new AuthResult(null, AuthFailureKind.DISABLED, auth.name(), protocol);
+            }
+            return new AuthResult(new ExecutorPrincipal(auth.id(), auth.name(), auth.status(),
+                    protocol), null, auth.name(), protocol);
         }
-        AiRepository.NodeAuthRow auth = row.get();
-        if ("DISABLED".equalsIgnoreCase(auth.status())) {
-            return Optional.empty();
+        Optional<AiRepository.NodeAuthRow> previous =
+                repository.findNodeByPreviousTokenHash(tokenHash);
+        if (previous.isPresent()) {
+            AiRepository.NodeAuthRow auth = previous.get();
+            String protocol = normalizeProtocol(auth.apiProtocol());
+            if ("DISABLED".equalsIgnoreCase(auth.status())) {
+                return new AuthResult(null, AuthFailureKind.DISABLED, auth.name(), protocol);
+            }
+            OffsetDateTime expiresAt = auth.previousTokenExpiresAt();
+            if (expiresAt != null && expiresAt.isAfter(OffsetDateTime.now(SHANGHAI))) {
+                return new AuthResult(new ExecutorPrincipal(auth.id(), auth.name(),
+                        auth.status(), protocol), null, auth.name(), protocol);
+            }
+            return new AuthResult(null, AuthFailureKind.TOKEN_ROTATED_EXPIRED, auth.name(),
+                    protocol);
         }
-        return Optional.of(new ExecutorPrincipal(auth.id(), auth.name(), auth.status()));
+        Optional<String> deletedName = repository.findDeletedNodeNameByTokenHash(tokenHash);
+        if (deletedName.isPresent()) {
+            return new AuthResult(null, AuthFailureKind.DELETED, deletedName.get());
+        }
+        return new AuthResult(null, AuthFailureKind.INVALID, null);
+    }
+
+    public static String normalizeProtocol(String raw) {
+        return "REGENT".equalsIgnoreCase(raw) ? "REGENT" : "LEGACY";
+    }
+
+    /** REGENT 协议方言总开关（关闭后 REGENT 节点全部 401，用于回滚）。 */
+    public boolean regentProtocolEnabled() {
+        return properties.getExecutor().isRegentProtocolEnabled();
+    }
+
+    /**
+     * REGENT 方言心跳：能力白名单解析 + agent 注册表同步 + 离线状态处理 +
+     * 裸响应体 {@code {ok, serverTime, leaseSeconds, cancelJobIds, desiredConfig}}。
+     */
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> heartbeatRegent(ExecutorPrincipal principal,
+            RegentDtos.HeartbeatRequest request, Instant now) {
+        if (request != null && request.nodeId() != null && !request.nodeId().isBlank()
+                && !String.valueOf(principal.nodeId()).equals(request.nodeId().trim())) {
+            throw new RegentException(RegentErrorCode.NODE_MISMATCH,
+                    "请求 nodeId 与令牌所属节点不一致");
+        }
+        Map<String, Object> sanitized = request == null ? null
+                : AiExecutorCapabilityParser.sanitizeTopLevel(request.capabilities());
+        String capabilitiesJson = sanitized == null || sanitized.isEmpty()
+                ? null : repository.toJson(sanitized);
+        Long appliedVersion = request == null ? null : request.appliedConfigVersion();
+        if (appliedVersion != null && appliedVersion < 0) {
+            appliedVersion = null;
+        }
+        String appliedJson = null;
+        if (request != null && request.appliedConfig() != null) {
+            appliedJson = repository.toJson(sanitizeAppliedConfig(request.appliedConfig()));
+        }
+        boolean offline = request != null && "OFFLINE".equalsIgnoreCase(request.status());
+        ExecutorNode node = repository.heartbeatNodeWithMode(principal.nodeId(),
+                capabilitiesJson, !offline, appliedVersion, appliedJson);
+        if (offline) {
+            repository.markNodeOffline(node.id());
+            node = repository.findNodeById(node.id()).orElse(node);
+        }
+        if ("DISABLED".equalsIgnoreCase(node.status())) {
+            throw new RegentException(RegentErrorCode.NODE_UNKNOWN, disabledMessage(node.name()));
+        }
+        Map<String, Object> effectiveCaps = sanitized == null ? Map.of() : sanitized;
+        List<AgentCapability> agents = AiExecutorCapabilityParser.parseAgents(effectiveCaps);
+        boolean aggregateCapabilities = effectiveCaps.get("agents") instanceof List<?> l && !l.isEmpty();
+        if (!aggregateCapabilities && agents.isEmpty()) {
+            String fallback = AiExecutorCapabilityParser.fallbackAgentIdFromNodeName(node.name());
+            if (fallback != null) {
+                Map<String, Object> synthetic = new LinkedHashMap<>(effectiveCaps);
+                synthetic.put("agentId", fallback);
+                agents = AiExecutorCapabilityParser.parseAgents(synthetic);
+            }
+        }
+        repository.syncNodeAgents(node.id(), agents);
+        int leaseSeconds = runtimeSettings.leaseSeconds();
+        repository.renewLeasesForOwner(principal.nodeName(), leaseSeconds);
+        List<String> cancelJobIds = repository
+                .findCancelRequestedJobIdsForOwner(principal.nodeName()).stream()
+                .map(String::valueOf).toList();
+        OffsetDateTime nowOd = OffsetDateTime.ofInstant(
+                now == null ? Instant.now() : now, SHANGHAI);
+        long configVersion = Math.max(1L, node.configVersion());
+        ExecutorDesiredConfig full = buildDesiredConfig(node, nowOd.toInstant());
+        Map<String, Object> desired = new LinkedHashMap<>();
+        desired.put("configVersion", configVersion);
+        desired.put("maxConcurrency", full.maxConcurrency());
+        desired.put("allowedStages", full.allowedStages());
+        desired.put("drainMode", full.drainMode());
+        desired.put("claimEnabled", full.claimEnabled());
+        desired.put("status", full.status());
+        if (full.agentClass() != null) {
+            desired.put("class", full.agentClass());
+        }
+        // 保留旧字段，便于兼容与排障
+        desired.put("scheduleWindow", full.scheduleWindow());
+        desired.put("scheduleTimezone", full.scheduleTimezone());
+        desired.put("nightAutoAdvance", full.nightAutoAdvance());
+        desired.put("withinScheduleWindow", full.withinScheduleWindow());
+        desired.put("runtimeConfig", full.runtimeConfig());
+        desired.put("allowReleaseRuns", full.allowReleaseRuns());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", true);
+        body.put("serverTime", nowOd);
+        body.put("leaseSeconds", leaseSeconds);
+        body.put("cancelJobIds", cancelJobIds);
+        body.put("desiredConfig", desired);
+        return body;
     }
 
     /** 记录心跳、续租该节点名下 RUNNING 任务、保存生效配置回传并返回取消信号与期望配置。 */
@@ -168,7 +350,87 @@ public class AiExecutorRegistry {
                 node.drainMode(),
                 withinWindow,
                 runtimeConfig,
-                node.allowReleaseRuns());
+                node.allowReleaseRuns(),
+                Math.max(1L, node.configVersion()),
+                allowedStagesFor(node),
+                claimEnabled(node, now),
+                desiredStatus(node),
+                effectiveClass(node));
+    }
+
+    /** desiredConfig.allowedStages：runtimeConfig.allowedStages 非空取之，否则平台启用阶段。 */
+    public List<String> allowedStagesFor(ExecutorNode node) {
+        List<String> configured = AiNodePolicySupport.allowedStages(
+                node == null ? Map.of() : node.runtimeConfig());
+        if (configured != null && !configured.isEmpty()) {
+            return configured;
+        }
+        return AiModels.Stage.ORDER.stream().map(Enum::name).toList();
+    }
+
+    /** 期望状态：DISABLED > DRAINING(drainMode) > 有效上下线状态。 */
+    public String desiredStatus(ExecutorNode node) {
+        if (node == null) {
+            return "OFFLINE";
+        }
+        if ("DISABLED".equalsIgnoreCase(node.status())) {
+            return "DISABLED";
+        }
+        if (node.drainMode()) {
+            return "DRAINING";
+        }
+        String effective = effectiveStatus(node);
+        return "ONLINE".equalsIgnoreCase(effective) ? "ONLINE" : "OFFLINE";
+    }
+
+    /** claim 闸门：在线 && 未排空 && 非 inbox 队列 && 在时间窗口内。 */
+    public boolean claimEnabled(ExecutorNode node, Instant now) {
+        if (node == null) {
+            return false;
+        }
+        String status = desiredStatus(node);
+        if (!"ONLINE".equals(status)) {
+            return false;
+        }
+        if (AiNodePolicySupport.isInboxQueueMode(node.runtimeConfig())) {
+            return false;
+        }
+        return AiNodePolicySupport.isWithinWindow(node.scheduleWindow(), node.scheduleTimezone(),
+                now == null ? Instant.now() : now);
+    }
+
+    /** 生效 class：节点级 agent_class 覆盖优先，否则取 capabilities 合法 class，无则 null。 */
+    public String effectiveClass(ExecutorNode node) {
+        if (node == null) {
+            return null;
+        }
+        if (node.agentClass() != null && !node.agentClass().isBlank()) {
+            return AiExecutorCapabilityParser.normalizeAgentClass(node.agentClass());
+        }
+        return AiExecutorCapabilityParser.capabilityClass(node.capabilities());
+    }
+
+    /** 节点有效并发上限 = min(节点 max_concurrency, 上报 maxConcurrency)；探测失败缺失不参与。 */
+    public int effectiveMaxConcurrency(ExecutorNode node, List<ExecutorNodeAgent> agents) {
+        int nodeMax = Math.max(1, node == null ? 1 : node.maxConcurrency());
+        Map<String, Object> caps = node == null ? Map.of() : node.capabilities();
+        Integer reported = null;
+        Object top = caps.get("maxConcurrency");
+        if (top instanceof Number n && n.intValue() > 0) {
+            reported = n.intValue();
+        }
+        if (agents != null && !agents.isEmpty()) {
+            for (ExecutorNodeAgent agent : agents) {
+                if (!"ACTIVE".equalsIgnoreCase(agent.status())) {
+                    continue;
+                }
+                if (agent.maxConcurrency() != null && agent.maxConcurrency() > 0) {
+                    reported = reported == null ? agent.maxConcurrency()
+                            : Math.min(reported, agent.maxConcurrency());
+                }
+            }
+        }
+        return reported == null ? nodeMax : Math.min(nodeMax, reported);
     }
 
     /** 过滤节点心跳上报配置中的敏感字段与疑似明文密钥值，避免任何密钥落库或透传到前端。 */
@@ -283,6 +545,12 @@ public class AiExecutorRegistry {
         long configVersion = Math.max(1L, node.configVersion());
         String configEtag = AiNodePolicySupport.configEtag(node.id(), configVersion);
         boolean configSynced = Objects.equals(node.appliedConfigVersion(), configVersion);
+        List<ExecutorNodeAgent> agents = repository.listNodeAgents(node.id());
+        List<ExecutorNodeAgentView> agentViews = agents.stream()
+                .map(a -> new ExecutorNodeAgentView(a.agentId(), a.model(), a.contextWindow(),
+                        a.thinkingLevels(), a.defaultThinkingLevel(), a.agentClass(), a.adapter(),
+                        a.transport(), a.stages(), a.maxConcurrency(), a.version(), a.status()))
+                .toList();
         return new ExecutorNodeResponse(node.id(), node.name(), effectiveStatus(node),
                 isOnline(node), node.lastHeartbeatAt(), node.activeJobs(),
                 node.capabilities() == null ? Map.of() : node.capabilities(),
@@ -293,7 +561,9 @@ public class AiExecutorRegistry {
                 AiNodePolicySupport.withDefaultReasoningEffort(node.runtimeConfig()),
                 configVersion, configEtag, node.appliedConfigVersion(),
                 node.appliedConfig() == null ? Map.of() : node.appliedConfig(),
-                configSynced, node.allowReleaseRuns());
+                configSynced, node.allowReleaseRuns(), normalizeProtocol(node.apiProtocol()),
+                node.agentClass(), agentViews, effectiveMaxConcurrency(node, agents),
+                node.lastClaimAt(), AiExecutorCapabilityParser.capabilityClass(node.capabilities()));
     }
 
     public String nodeName(long nodeId) {

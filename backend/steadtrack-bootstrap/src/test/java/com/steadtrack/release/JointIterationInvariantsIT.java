@@ -955,7 +955,8 @@ class JointIterationInvariantsIT extends AiTestSupport {
         configureReleaseProject(admin, key, gitlabPid);
 
         ResponseEntity<String> iterResp = exchange("/api/v1/projects/" + key + "/iterations",
-                HttpMethod.POST, jsonEntity(Map.of("name", "联合发布迭代"), admin));
+                HttpMethod.POST,
+                jsonEntity(Map.of("name", "联合发布迭代", "baseBranch", "main"), admin));
         assertThat(iterResp.getStatusCode()).as(iterResp.getBody()).isEqualTo(HttpStatus.OK);
         long iterationId = body(iterResp).path("data").path("id").asLong();
 

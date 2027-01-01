@@ -1,5 +1,7 @@
 # 联合迭代发布无状态执行器通信契约（JSON Schema）
 
+> **注意**：本文件仅覆盖联合迭代发布无状态执行器（`/api/v1/release/executor/runs/*`），不涉及 AI 任务队列；AI 任务执行器（regent）协议见 `docs/ai-executor-regent-protocol.md`。
+
 **版本**：v1.0（Wave 1 冻结契约）  
 **对应后端 DTO**：`com.steadtrack.release.dto.ReleaseExecutorDtos`  
 **对应数据库表**：`joint_iteration_run`、`joint_iteration_revision`、`joint_iteration_conflict_resolution`、`joint_iteration_release_snapshot`

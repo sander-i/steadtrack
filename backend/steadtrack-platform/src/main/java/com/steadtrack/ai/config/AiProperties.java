@@ -33,6 +33,9 @@ public class AiProperties {
     /** 自动重试指数退避基数秒（第 n 次重试等待 base * 2^(n-1)）。 */
     private int retryBackoffSeconds = 30;
 
+    /** 自动重试退避表（秒，逗号分隔）；配置后优先于指数退避基数，越界取末值。 */
+    private String retryBackoffScheduleSeconds = "30,120,600";
+
     /** 任务/事件历史保留天数，默认 180。 */
     private int retentionDays = 180;
 
@@ -109,6 +112,46 @@ public class AiProperties {
 
     public void setRetryBackoffSeconds(int retryBackoffSeconds) {
         this.retryBackoffSeconds = retryBackoffSeconds;
+    }
+
+    public String getRetryBackoffScheduleSeconds() {
+        return retryBackoffScheduleSeconds;
+    }
+
+    public void setRetryBackoffScheduleSeconds(String retryBackoffScheduleSeconds) {
+        this.retryBackoffScheduleSeconds = retryBackoffScheduleSeconds;
+    }
+
+    /**
+     * 解析退避表（秒）；未配置或非法时回退到 {@code retryBackoffSeconds * 2^n}。
+     */
+    public java.util.List<Long> retryBackoffSchedule() {
+        String raw = retryBackoffScheduleSeconds == null ? "" : retryBackoffScheduleSeconds.trim();
+        if (!raw.isEmpty()) {
+            java.util.List<Long> list = new java.util.ArrayList<>();
+            for (String part : raw.split("[,;\\s]+")) {
+                if (part.isBlank()) {
+                    continue;
+                }
+                try {
+                    long value = Long.parseLong(part.trim());
+                    if (value >= 0) {
+                        list.add(value);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 忽略非法片段，全部非法时回退指数退避
+                }
+            }
+            if (!list.isEmpty()) {
+                return java.util.List.copyOf(list);
+            }
+        }
+        java.util.List<Long> fallback = new java.util.ArrayList<>();
+        long base = Math.max(0, retryBackoffSeconds);
+        for (int n = 0; n < 6; n++) {
+            fallback.add(Math.min(86400L, base * (1L << n)));
+        }
+        return java.util.List.copyOf(fallback);
     }
 
     public int getRetentionDays() {
@@ -213,6 +256,42 @@ public class AiProperties {
         /** 本地 mock 未收到 previewUrlTemplate 时使用的回退模板（由配置注入）。 */
         private String mockPreviewUrlTemplate = "";
 
+        /** REGENT 方言总开关（默认 true；关闭后 REGENT 节点全部按 401 拒绝，用于回滚）。 */
+        private boolean regentProtocolEnabled = true;
+
+        /** 节点池上限（未删除节点总数），默认 64。 */
+        private int maxNodes = 64;
+
+        /** 单节点 claim 最小间隔毫秒，默认 1000。 */
+        private long claimMinIntervalMs = 1000;
+
+        /** Idempotency-Key 去重窗口小时数，默认 24。 */
+        private int idempotencyTtlHours = 24;
+
+        /** token 轮换后旧 token 宽限秒数，默认 300。 */
+        private int tokenGraceSeconds = 300;
+
+        /** 单批事件条数上限，默认 100。 */
+        private int eventMaxBatch = 100;
+
+        /** 单条事件字符上限，默认 4000。 */
+        private int eventMaxChars = 4000;
+
+        /** 终态 summary 截断上限，默认 16000。 */
+        private int summaryMax = 16000;
+
+        /** 终态 logTail 截断上限，默认 8000。 */
+        private int logTailMax = 8000;
+
+        /** 终态 errorMessage 截断上限，默认 4000。 */
+        private int errmsgMax = 4000;
+
+        /** prompt 大小上限字节，默认 65536。 */
+        private int promptMaxBytes = 65536;
+
+        /** payload.inputs / result 大小上限字节，默认 262144。 */
+        private int payloadMaxBytes = 262144;
+
         public String getMode() {
             return mode == null ? "REMOTE_AGENT" : mode.trim().toUpperCase(Locale.ROOT);
         }
@@ -259,6 +338,102 @@ public class AiProperties {
 
         public void setMockPreviewUrlTemplate(String mockPreviewUrlTemplate) {
             this.mockPreviewUrlTemplate = mockPreviewUrlTemplate;
+        }
+
+        public boolean isRegentProtocolEnabled() {
+            return regentProtocolEnabled;
+        }
+
+        public void setRegentProtocolEnabled(boolean regentProtocolEnabled) {
+            this.regentProtocolEnabled = regentProtocolEnabled;
+        }
+
+        public int getMaxNodes() {
+            return maxNodes;
+        }
+
+        public void setMaxNodes(int maxNodes) {
+            this.maxNodes = maxNodes;
+        }
+
+        public long getClaimMinIntervalMs() {
+            return claimMinIntervalMs;
+        }
+
+        public void setClaimMinIntervalMs(long claimMinIntervalMs) {
+            this.claimMinIntervalMs = claimMinIntervalMs;
+        }
+
+        public int getIdempotencyTtlHours() {
+            return idempotencyTtlHours;
+        }
+
+        public void setIdempotencyTtlHours(int idempotencyTtlHours) {
+            this.idempotencyTtlHours = idempotencyTtlHours;
+        }
+
+        public int getTokenGraceSeconds() {
+            return tokenGraceSeconds;
+        }
+
+        public void setTokenGraceSeconds(int tokenGraceSeconds) {
+            this.tokenGraceSeconds = tokenGraceSeconds;
+        }
+
+        public int getEventMaxBatch() {
+            return eventMaxBatch;
+        }
+
+        public void setEventMaxBatch(int eventMaxBatch) {
+            this.eventMaxBatch = eventMaxBatch;
+        }
+
+        public int getEventMaxChars() {
+            return eventMaxChars;
+        }
+
+        public void setEventMaxChars(int eventMaxChars) {
+            this.eventMaxChars = eventMaxChars;
+        }
+
+        public int getSummaryMax() {
+            return summaryMax;
+        }
+
+        public void setSummaryMax(int summaryMax) {
+            this.summaryMax = summaryMax;
+        }
+
+        public int getLogTailMax() {
+            return logTailMax;
+        }
+
+        public void setLogTailMax(int logTailMax) {
+            this.logTailMax = logTailMax;
+        }
+
+        public int getErrmsgMax() {
+            return errmsgMax;
+        }
+
+        public void setErrmsgMax(int errmsgMax) {
+            this.errmsgMax = errmsgMax;
+        }
+
+        public int getPromptMaxBytes() {
+            return promptMaxBytes;
+        }
+
+        public void setPromptMaxBytes(int promptMaxBytes) {
+            this.promptMaxBytes = promptMaxBytes;
+        }
+
+        public int getPayloadMaxBytes() {
+            return payloadMaxBytes;
+        }
+
+        public void setPayloadMaxBytes(int payloadMaxBytes) {
+            this.payloadMaxBytes = payloadMaxBytes;
         }
     }
 

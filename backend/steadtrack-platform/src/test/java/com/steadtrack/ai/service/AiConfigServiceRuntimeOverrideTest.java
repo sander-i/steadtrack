@@ -184,31 +184,36 @@ class AiConfigServiceRuntimeOverrideTest {
     @Test
     void manualOverrideValidatesAdminNodeStatusAndReason() {
         assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
-                new NodeManualOverrideRequest("ONLINE", null), MEMBER))
+                new NodeManualOverrideRequest("OFFLINE", null), MEMBER))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.AI_PERMISSION_DENIED));
 
         assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
-                new NodeManualOverrideRequest("BUSY", null), ADMIN))
+                new NodeManualOverrideRequest("ONLINE", null), ADMIN))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("ONLINE");
+                .hasMessageContaining("强制上线");
 
         assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
-                new NodeManualOverrideRequest("ONLINE", "x".repeat(501)), ADMIN))
+                new NodeManualOverrideRequest("BUSY", null), ADMIN))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("OFFLINE");
+
+        assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
+                new NodeManualOverrideRequest("OFFLINE", "x".repeat(501)), ADMIN))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("500");
 
         when(repository.findNodeById(3L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
-                new NodeManualOverrideRequest("ONLINE", null), ADMIN))
+                new NodeManualOverrideRequest("OFFLINE", null), ADMIN))
                 .isInstanceOf(NotFoundException.class);
 
         ExecutorNode disabled = new ExecutorNode(4L, "dead", "DISABLED", Map.of(), null, 0,
                 false);
         when(repository.findNodeById(4L)).thenReturn(Optional.of(disabled));
         assertThatThrownBy(() -> service.updateNodeManualOverride(4L,
-                new NodeManualOverrideRequest("ONLINE", null), ADMIN))
+                new NodeManualOverrideRequest("OFFLINE", null), ADMIN))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.AI_JOB_STATE_CONFLICT));
@@ -221,7 +226,7 @@ class AiConfigServiceRuntimeOverrideTest {
     void clearManualOverrideRestoresHeartbeatStatusAndAudits() {
         OffsetDateTime now = OffsetDateTime.now();
         ExecutorNode before = new ExecutorNode(3L, "worker-02", "OFFLINE", Map.of(), null, 0,
-                false, "ONLINE", 1L, now, "force");
+                false, "OFFLINE", 1L, now, "force");
         ExecutorNode after = new ExecutorNode(3L, "worker-02", "OFFLINE", Map.of(), null, 0,
                 false);
         ExecutorNodeResponse mapped = new ExecutorNodeResponse(3L, "worker-02", "OFFLINE", false,

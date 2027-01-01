@@ -9,13 +9,16 @@ import {
   eventLogTail,
   eventTypeLabel,
   eventTypeTone,
+  executorEventMeta,
   formatAiDateTime,
   formatAiDuration,
   formatEventOffset,
   formatJobElapsed,
+  isExecutorEvent,
   isHeartbeatEvent,
   jobLogTail,
   jobResultSummary,
+  type TagTone,
 } from '@/features/ai/aiFormat'
 
 /**
@@ -38,12 +41,14 @@ const emit = defineEmits<{ (e: 'select', jobId: string): void }>()
 
 const expanded = ref(false)
 const showHeartbeats = ref(false)
+const expandedExecutorKeys = ref<Record<string, boolean>>({})
 
 watch(
   () => props.job?.id,
   () => {
     expanded.value = false
     showHeartbeats.value = false
+    expandedExecutorKeys.value = {}
   },
 )
 
@@ -134,6 +139,187 @@ function groupDuration(group: { durationSeconds: number | null }): string {
   }
   return formatAiDuration(group.durationSeconds)
 }
+
+// ---------------------------------------------------------------------------
+// 执行器事件（source=EXECUTOR）与 regent 结果展示
+// ---------------------------------------------------------------------------
+function isExecutorDetailOpen(key: string): boolean {
+  return Boolean(expandedExecutorKeys.value[key])
+}
+
+function toggleExecutorDetail(key: string): void {
+  expandedExecutorKeys.value = {
+    ...expandedExecutorKeys.value,
+    [key]: !expandedExecutorKeys.value[key],
+  }
+}
+
+function formatDetailValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') {
+    return '—'
+  }
+  if (typeof value === 'string') {
+    return value
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value)
+  }
+  try {
+    return JSON.stringify(value, null, 2)
+  } catch {
+    return String(value)
+  }
+}
+
+function executorDetailEntries(event: AiJob['events'][number]): Array<{ key: string; value: string }> {
+  const data = event.data
+  if (!data || typeof data !== 'object') {
+    return []
+  }
+  return Object.entries(data)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => ({ key, value: formatDetailValue(value) }))
+}
+
+function executorDetailText(event: AiJob['events'][number]): string {
+  return executorDetailEntries(event)
+    .map((entry) => `${entry.key}: ${entry.value}`)
+    .join('\n')
+}
+
+const regentResult = computed(() => props.job?.regentResult ?? null)
+
+const regentStatus = computed(() => String(regentResult.value?.status ?? '').trim())
+
+const regentStatusTone = computed<TagTone>(() => {
+  switch (regentStatus.value.toUpperCase()) {
+    case 'DONE':
+      return 'success'
+    case 'NEEDS_REVIEW':
+      return 'warning'
+    case 'FAILED':
+    case 'CANCELED':
+      return 'danger'
+    default:
+      return 'info'
+  }
+})
+
+const regentHandoffHint = computed(() => {
+  const value = regentResult.value?.handoffHint
+  return typeof value === 'string' ? value.trim() : ''
+})
+
+const regentRemaining = computed<string[]>(() => {
+  const raw = regentResult.value?.remaining
+  if (!Array.isArray(raw)) {
+    return []
+  }
+  return raw.map((item) => String(item ?? '').trim()).filter(Boolean)
+})
+
+function regentValueText(value: unknown): string {
+  if (value === null || value === undefined || value === '') {
+    return '—'
+  }
+  if (typeof value === 'string') {
+    return value
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value)
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return '—'
+    }
+    if (value.every((item) => typeof item !== 'object' || item === null)) {
+      return value.map((item) => regentValueText(item)).join('、')
+    }
+    return value.map((item) => regentValueText(item)).join('；')
+  }
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return String(value)
+  }
+}
+
+function regentRecordEntries(record: unknown): Array<{ key: string; value: string }> {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    return []
+  }
+  return Object.entries(record as Record<string, unknown>)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => ({ key, value: regentValueText(value) }))
+}
+
+const regentArtifacts = computed(() => regentRecordEntries(regentResult.value?.artifacts))
+
+const regentChecks = computed<{
+  flags: Array<{ key: string; value: string }>
+  results: Array<{ name: string; status: string; detail: string }>
+}>(() => {
+  const flags: Array<{ key: string; value: string }> = []
+  const results: Array<{ name: string; status: string; detail: string }> = []
+  const raw: unknown = regentResult.value?.checks
+  if (!raw || typeof raw !== 'object') {
+    return { flags, results }
+  }
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item === 'object') {
+        const record = item as Record<string, unknown>
+        results.push({
+          name: String(record.name ?? '检查项'),
+          status: String(record.status ?? (record.passed === true ? 'PASSED' : record.passed === false ? 'FAILED' : '')),
+          detail: String(record.note ?? record.summary ?? ''),
+        })
+      }
+    }
+    return { flags, results }
+  }
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (key === 'results' && Array.isArray(value)) {
+      for (const item of value) {
+        if (item && typeof item === 'object') {
+          const record = item as Record<string, unknown>
+          const detailParts: string[] = []
+          if (record.command !== undefined && record.command !== null && String(record.command).trim()) {
+            detailParts.push(String(record.command))
+          }
+          if (record.exitCode !== undefined && record.exitCode !== null) {
+            detailParts.push(`exit ${String(record.exitCode)}`)
+          }
+          if (record.summary !== undefined && record.summary !== null && String(record.summary).trim()) {
+            detailParts.push(String(record.summary))
+          }
+          results.push({
+            name: String(record.name ?? '检查项'),
+            status: String(record.status ?? ''),
+            detail: detailParts.join(' · '),
+          })
+        } else {
+          results.push({ name: regentValueText(item), status: '', detail: '' })
+        }
+      }
+      continue
+    }
+    if (value !== undefined && value !== null) {
+      flags.push({ key, value: regentValueText(value) })
+    }
+  }
+  return { flags, results }
+})
+
+const hasRegentResult = computed(
+  () =>
+    Boolean(regentStatus.value) ||
+    Boolean(regentHandoffHint.value) ||
+    regentRemaining.value.length > 0 ||
+    regentArtifacts.value.length > 0 ||
+    regentChecks.value.flags.length > 0 ||
+    regentChecks.value.results.length > 0,
+)
 </script>
 
 <template>
@@ -246,6 +432,14 @@ function groupDuration(group: { durationSeconds: number | null }): string {
           <dt>指定节点</dt>
           <dd data-test="ai-job-target-node">{{ job.targetNode || '—' }}</dd>
         </div>
+        <div v-if="job.targetAgent" class="job-meta__item">
+          <dt>目标 Agent</dt>
+          <dd data-test="ai-job-target-agent">{{ job.targetAgent }}</dd>
+        </div>
+        <div v-if="job.thinkingLevel" class="job-meta__item">
+          <dt>思考等级</dt>
+          <dd data-test="ai-job-thinking-level">{{ job.thinkingLevel }}</dd>
+        </div>
         <div class="job-meta__item">
           <dt>实际执行器</dt>
           <dd data-test="ai-job-executor">{{ job.leaseOwner || '—' }}</dd>
@@ -278,6 +472,59 @@ function groupDuration(group: { durationSeconds: number | null }): string {
         <pre class="job-log__pre" data-test="ai-job-log-tail">{{ logTail }}</pre>
       </div>
 
+      <div v-if="hasRegentResult" class="job-regent" data-test="ai-job-regent-result">
+        <div class="job-regent__head">
+          <span class="job-log__title">Regent 执行结果</span>
+          <el-tag
+            v-if="regentStatus"
+            size="small"
+            :type="regentStatusTone"
+            effect="plain"
+            data-test="ai-regent-status"
+          >
+            {{ regentStatus }}
+          </el-tag>
+        </div>
+        <div v-if="regentHandoffHint" class="job-regent__block" data-test="ai-regent-handoff-hint">
+          <div class="job-regent__label">交接提示</div>
+          <div class="job-regent__text">{{ regentHandoffHint }}</div>
+        </div>
+        <div v-if="regentRemaining.length > 0" class="job-regent__block" data-test="ai-regent-remaining">
+          <div class="job-regent__label">未完成事项</div>
+          <ul class="job-regent__list">
+            <li v-for="(item, index) in regentRemaining" :key="index">{{ item }}</li>
+          </ul>
+        </div>
+        <div v-if="regentArtifacts.length > 0" class="job-regent__block" data-test="ai-regent-artifacts">
+          <div class="job-regent__label">产物</div>
+          <dl class="job-regent__kv">
+            <template v-for="entry in regentArtifacts" :key="entry.key">
+              <dt>{{ entry.key }}</dt>
+              <dd>{{ entry.value }}</dd>
+            </template>
+          </dl>
+        </div>
+        <div
+          v-if="regentChecks.flags.length > 0 || regentChecks.results.length > 0"
+          class="job-regent__block"
+          data-test="ai-regent-checks"
+        >
+          <div class="job-regent__label">检查</div>
+          <div v-if="regentChecks.flags.length > 0" class="job-regent__flags">
+            <span v-for="flag in regentChecks.flags" :key="flag.key">
+              {{ flag.key }}：{{ flag.value }}
+            </span>
+          </div>
+          <ul v-if="regentChecks.results.length > 0" class="job-regent__list">
+            <li v-for="(result, index) in regentChecks.results" :key="index">
+              <span v-if="result.status" class="job-regent__check-status">{{ result.status }}</span>
+              {{ result.name }}
+              <span v-if="result.detail" class="job-regent__check-detail">— {{ result.detail }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
       <div class="job-events">
         <button
           type="button"
@@ -307,25 +554,66 @@ function groupDuration(group: { durationSeconds: number | null }): string {
               v-for="group in timelineGroups"
               :key="group.key"
               class="job-event"
-              :class="`job-event--${eventTypeTone(group.event.eventType)}`"
+              :class="
+                isExecutorEvent(group.event)
+                  ? ['job-event--executor', `job-event--executor-${executorEventMeta(group.event.eventType).tone}`]
+                  : `job-event--${eventTypeTone(group.event.eventType)}`
+              "
               data-test="ai-timeline-event"
+              :data-source="isExecutorEvent(group.event) ? 'EXECUTOR' : undefined"
+              :data-event-type="group.event.eventType"
             >
-              <div class="job-event__head">
-                <span class="job-event__badge">{{ eventTypeLabel(group.event.eventType) }}</span>
-                <span class="job-event__type">{{ group.event.eventType }}</span>
-                <span v-if="group.count > 1" class="job-event__repeat">
-                  ×{{ group.count }}
-                  <template v-if="groupDuration(group)"> · 持续 {{ groupDuration(group) }}</template>
-                </span>
-                <span class="job-event__meta">{{ eventMeta(group.event) }}</span>
-              </div>
-              <div v-if="group.event.message" class="job-event__message">
-                {{ group.event.message }}
-              </div>
-              <pre
-                v-if="eventLogTail(group.event)"
-                class="job-log__pre job-event__log"
-              >{{ eventLogTail(group.event) }}</pre>
+              <template v-if="isExecutorEvent(group.event)">
+                <div class="job-event__head job-event__head--executor">
+                  <span class="job-event__icon" data-test="ai-executor-event-icon" aria-hidden="true">{{
+                    executorEventMeta(group.event.eventType).icon
+                  }}</span>
+                  <span class="job-event__badge job-event__badge--executor" data-test="ai-executor-event-badge">{{
+                    executorEventMeta(group.event.eventType).label
+                  }}</span>
+                  <span class="job-event__type">{{ group.event.eventType }}</span>
+                  <span v-if="group.count > 1" class="job-event__repeat">
+                    ×{{ group.count }}
+                    <template v-if="groupDuration(group)"> · 持续 {{ groupDuration(group) }}</template>
+                  </span>
+                  <span class="job-event__meta">{{ eventMeta(group.event) }}</span>
+                  <button
+                    v-if="executorDetailEntries(group.event).length > 0"
+                    type="button"
+                    class="job-event__detail-toggle"
+                    data-test="ai-executor-event-toggle"
+                    @click="toggleExecutorDetail(group.key)"
+                  >
+                    {{ isExecutorDetailOpen(group.key) ? '收起详情' : '查看详情' }}
+                  </button>
+                </div>
+                <div v-if="group.event.message" class="job-event__message">
+                  {{ group.event.message }}
+                </div>
+                <pre
+                  v-if="isExecutorDetailOpen(group.key)"
+                  class="job-log__pre job-event__log job-event__detail"
+                  data-test="ai-executor-event-detail"
+                >{{ executorDetailText(group.event) }}</pre>
+              </template>
+              <template v-else>
+                <div class="job-event__head">
+                  <span class="job-event__badge">{{ eventTypeLabel(group.event.eventType) }}</span>
+                  <span class="job-event__type">{{ group.event.eventType }}</span>
+                  <span v-if="group.count > 1" class="job-event__repeat">
+                    ×{{ group.count }}
+                    <template v-if="groupDuration(group)"> · 持续 {{ groupDuration(group) }}</template>
+                  </span>
+                  <span class="job-event__meta">{{ eventMeta(group.event) }}</span>
+                </div>
+                <div v-if="group.event.message" class="job-event__message">
+                  {{ group.event.message }}
+                </div>
+                <pre
+                  v-if="eventLogTail(group.event)"
+                  class="job-log__pre job-event__log"
+                >{{ eventLogTail(group.event) }}</pre>
+              </template>
             </li>
           </ol>
           <div v-if="events.length > 0 && heartbeatCount > 0" class="job-events__footnote">
@@ -728,6 +1016,157 @@ function groupDuration(group: { durationSeconds: number | null }): string {
 
 .job-event--danger::before {
   background: var(--danger-text);
+}
+
+/* 执行器事件（source=EXECUTOR）：虚线标记 + 独立图标与标签，区别于平台事件 */
+.job-event--executor {
+  border-left-style: dashed;
+  border-left-color: var(--brand-300, var(--n-300));
+  background: var(--n-50);
+  border-radius: var(--r-sm);
+  padding-left: 18px;
+}
+
+.job-event--executor::before {
+  background: var(--n-0);
+  border: 2px solid var(--brand-500);
+  box-sizing: border-box;
+}
+
+.job-event--executor-danger::before {
+  border-color: var(--danger-text);
+}
+
+.job-event--executor-success::before {
+  border-color: var(--success-text);
+}
+
+.job-event__head--executor {
+  gap: 4px 6px;
+}
+
+.job-event__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--brand-700);
+  background: var(--brand-50);
+  border-radius: 4px;
+}
+
+.job-event__badge--executor {
+  color: var(--brand-700);
+  background: var(--brand-50);
+  border: 1px dashed var(--brand-300, var(--brand-400));
+}
+
+.job-event__detail-toggle {
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--brand-600);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+
+.job-event__detail-toggle:hover {
+  color: var(--brand-500);
+}
+
+.job-event__detail {
+  max-height: 220px;
+}
+
+/* Regent 结果区块 */
+.job-regent {
+  margin-top: 10px;
+  padding: 10px 11px;
+  background: var(--n-50);
+  border: 1px solid var(--n-200);
+  border-radius: var(--r-sm);
+}
+
+.job-regent__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.job-regent__block {
+  margin-top: 8px;
+}
+
+.job-regent__label {
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  color: var(--n-500);
+}
+
+.job-regent__text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--n-800);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.job-regent__list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--n-800);
+  word-break: break-word;
+}
+
+.job-regent__kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.job-regent__kv dt {
+  color: var(--n-500);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+
+.job-regent__kv dd {
+  margin: 0;
+  color: var(--n-800);
+  word-break: break-word;
+}
+
+.job-regent__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--n-800);
+}
+
+.job-regent__check-status {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  color: var(--n-600);
+  background: var(--n-100);
+  border-radius: 3px;
+}
+
+.job-regent__check-detail {
+  color: var(--n-500);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
 }
 
 .job-event__head {

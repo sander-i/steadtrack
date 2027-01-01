@@ -33,7 +33,14 @@ import com.steadtrack.ai.dto.AiDtos.RetryRequest;
 import com.steadtrack.ai.dto.AiDtos.TakeoverRequest;
 import com.steadtrack.ai.dto.AiDtos.TransferRequest;
 import com.steadtrack.ai.dto.AiDtos.TriggerRequest;
+import com.steadtrack.ai.dto.RegentDtos;
+import com.steadtrack.ai.domain.AiModels.AgentCapability;
+import com.steadtrack.ai.domain.AiModels.ExecutorNodeAgent;
+import com.steadtrack.ai.domain.AiModels.JobEvent;
+import com.steadtrack.ai.protocol.RegentErrorCode;
+import com.steadtrack.ai.protocol.RegentException;
 import com.steadtrack.ai.repository.AiRepository;
+import com.steadtrack.ai.repository.AiRepository.ClaimCriteria;
 import com.steadtrack.ai.service.AiExecutorRegistry.ExecutorPrincipal;
 import com.steadtrack.ai.service.AiPrecheckService;
 import com.steadtrack.ai.service.AiWorkflowOrchestrator.CompletionOutcome;
@@ -113,7 +120,13 @@ public class AiJobService {
     private final AiRuntimeSettings runtimeSettings;
     private final AiExecutorRegistry executorRegistry;
     private final JointIterationRepository jointIterationRepository;
+    private final AiJobPromptRenderer promptRenderer;
+    private final RegentResultNormalizer resultNormalizer;
+    private final AiExecutorCapabilityParser capabilityParser = new AiExecutorCapabilityParser();
     private ReleaseGitLabGateway releaseGitLabGateway;
+
+    private static final Set<String> REGENT_EVENT_TYPES = Set.of(
+            "STAGE_STARTED", "TOOL_USE", "TOOL_RESULT", "STAGE_FAILED", "PROGRESS", "LOG");
 
     /** 可选注入发布域 GitLab 网关，用于校验回滚后分支 HEAD 与最新基线 SHA。 */
     @Autowired(required = false)
@@ -146,6 +159,8 @@ public class AiJobService {
         this.runtimeSettings = runtimeSettings;
         this.executorRegistry = executorRegistry;
         this.jointIterationRepository = jointIterationRepository;
+        this.promptRenderer = new AiJobPromptRenderer(properties);
+        this.resultNormalizer = new RegentResultNormalizer(repository);
     }
 
     /** 兼容旧测试构造（无联合迭代仓储时退化为无保护期校验）。 */
@@ -261,10 +276,30 @@ public class AiJobService {
                         "指定的执行节点已禁用：" + targetNode);
             }
         }
+        String targetAgent = normalizeTargetAgent(req.targetAgent());
+        String thinkingLevel = normalizeThinkingLevelInput(req.thinkingLevel());
+        if (targetAgent != null) {
+            if (!agentRegistered(targetAgent)) {
+                throw new BadRequestException("目标 agent 不存在或未注册：" + targetAgent);
+            }
+            if (targetNode != null && !nodeSupportsAgent(targetNode, targetAgent)) {
+                throw new BadRequestException(
+                        "指定节点 " + targetNode + " 未上报目标 agent：" + targetAgent);
+            }
+        }
         Map<String, Object> payload = buildStartPayload(project, item, stage, req, outcome,
                 effective);
         if (targetNode != null) {
             payload.put("targetNode", targetNode);
+        }
+        if (targetAgent != null) {
+            payload.put("targetAgent", targetAgent);
+        }
+        if (thinkingLevel != null) {
+            payload.put("thinkingLevel", thinkingLevel);
+        }
+        if (targetAgent != null || thinkingLevel != null) {
+            payload.put("prompt", renderPrompt(stage, payload, null, false));
         }
         if (idempotencyKey == null) {
             idempotencyKey = "start-" + item.getId() + "-" + UUID.randomUUID();
@@ -292,6 +327,10 @@ public class AiJobService {
         Job job = orchestrator.enqueueJob(project, item, stage, idempotencyKey, payload, "START",
                 actorId, "已创建 AI 任务：" + stage.label(), comment.toString(), true,
                 TriggerMode.MANUAL, null, false, startPin);
+        if (targetAgent != null || thinkingLevel != null) {
+            repository.updateJobTarget(job.id(), targetAgent, thinkingLevel);
+            job = repository.findJob(job.id()).orElse(job);
+        }
         log.info("ai job triggered jobId={} itemKey={} stage={} actorId={}",
                 job.id(), item.getItemKey(), stage, actorId);
         return jobViewService.toResponse(job, project, item, true);
@@ -336,7 +375,172 @@ public class AiJobService {
         payload.put("previewUrlTemplate", rules.previewUrlTemplate());
         payload.put("releaseRequireApproval", effective.releaseRequireApproval());
         payload.put("autoMerge", false);
+        // T-14 REGENT payload 保留键（camelCase；旧键保留给 LEGACY）
+        payload.put("inputs", buildRegentInputs(payload));
+        if (workspacePath != null && !workspacePath.isBlank()) {
+            payload.put("workspace", workspacePath);
+            payload.put("workspaceHint", workspacePath);
+        }
+        payload.put("prompt", renderPrompt(stage, payload, null, false));
+        String inputsJson = repository.toJson(payload.get("inputs"));
+        int inputBytes = inputsJson == null ? 0
+                : inputsJson.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        if (inputBytes > properties.getExecutor().getPayloadMaxBytes()) {
+            throw new BadRequestException("任务输入过大（inputs " + inputBytes
+                    + " 字节超过上限 " + properties.getExecutor().getPayloadMaxBytes() + "）");
+        }
         return payload;
+    }
+
+    // ------------------------------------------------------------------
+    // REGENT payload / prompt 辅助（T-14 / T-15）
+    // ------------------------------------------------------------------
+
+    private String normalizeTargetAgent(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.length() > 64) {
+            throw new BadRequestException("targetAgent 不能超过 64 字符");
+        }
+        return trimmed;
+    }
+
+    private String normalizeThinkingLevelInput(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String normalized = AiExecutorCapabilityParser.normalizeThinkingLevel(raw);
+        if (normalized == null) {
+            throw new BadRequestException("thinkingLevel 仅支持 off/low/medium/high：" + raw);
+        }
+        return normalized;
+    }
+
+    private boolean agentRegistered(String agentId) {
+        for (ExecutorNodeAgent agent : repository.listNodeAgents(null)) {
+            if ("ACTIVE".equalsIgnoreCase(agent.status())
+                    && agentId.equals(agent.agentId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean nodeSupportsAgent(String nodeName, String agentId) {
+        Optional<ExecutorNode> nodeOpt = repository.findNodeByName(nodeName);
+        if (nodeOpt.isEmpty()) {
+            return false;
+        }
+        ExecutorNode node = nodeOpt.get();
+        for (ExecutorNodeAgent agent : repository.listNodeAgents(node.id())) {
+            if ("ACTIVE".equalsIgnoreCase(agent.status())
+                    && agentId.equals(agent.agentId())) {
+                return true;
+            }
+        }
+        String perAgent = perAgentIdOf(node);
+        return agentId.equals(perAgent);
+    }
+
+    /** per-agent 节点 agentId：capabilities.agentId 优先，节点名末段回退（仅缺省）。 */
+    private static String perAgentIdOf(ExecutorNode node) {
+        if (node == null) {
+            return null;
+        }
+        Map<String, Object> caps = node.capabilities() == null ? Map.of() : node.capabilities();
+        if (caps.get("agents") instanceof List<?> l && !l.isEmpty()) {
+            return null;
+        }
+        Object top = caps.get("agentId");
+        if (top != null && !String.valueOf(top).isBlank()) {
+            return String.valueOf(top).trim();
+        }
+        return AiExecutorCapabilityParser.fallbackAgentIdFromNodeName(node.name());
+    }
+
+    /** 构建 T-14 结构化 inputs（≤256KB 由调用方校验）。 */
+    Map<String, Object> buildRegentInputs(Map<String, Object> payload) {
+        Map<String, Object> inputs = new LinkedHashMap<>();
+        inputs.put("projectKey", payload.get("projectKey"));
+        inputs.put("itemKey", payload.get("itemKey"));
+        inputs.put("itemType", payload.get("itemType"));
+        inputs.put("title", payload.get("itemTitle"));
+        inputs.put("description", payload.get("itemDescription"));
+        inputs.put("stage", payload.get("stage"));
+        inputs.put("attempt", payload.get("attempt"));
+        inputs.put("branch", payload.get("branch"));
+        inputs.put("baseBranch", payload.get("baseBranch"));
+        Object criteria = payload.get("acceptanceCriteria");
+        if (criteria != null) {
+            inputs.put("acceptanceCriteria", criteria);
+        }
+        if (payload.get("previousSummary") != null) {
+            inputs.put("previousSummary", payload.get("previousSummary"));
+        }
+        if (payload.get("previousArtifacts") != null) {
+            inputs.put("previousArtifacts", payload.get("previousArtifacts"));
+        }
+        return inputs;
+    }
+
+    @SuppressWarnings("unchecked")
+    String renderPrompt(Stage stage, Map<String, Object> payload, Map<String, Object> previousResult,
+            boolean includeAbsoluteDocPaths) {
+        String description = str(payload.get("itemDescription"));
+        String prevSummary = str(payload.get("previousSummary"));
+        if (prevSummary.isBlank() && previousResult != null) {
+            prevSummary = str(previousResult.get("summary"));
+        }
+        List<String> docRefs = AiJobPromptRenderer.extractDocRefs(description, prevSummary);
+        List<String> missing = AiJobPromptRenderer.detectMissingDocs(previousResult);
+        List<String> criteria = new ArrayList<>();
+        Object rawCriteria = payload.get("acceptanceCriteria");
+        if (rawCriteria instanceof List<?> list) {
+            for (Object c : list) {
+                if (c != null && !String.valueOf(c).isBlank()) {
+                    criteria.add(String.valueOf(c));
+                }
+            }
+        }
+        Map<String, Object> prevArtifacts = null;
+        Object pa = payload.get("previousArtifacts");
+        if (pa instanceof Map<?, ?> m) {
+            prevArtifacts = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                prevArtifacts.put(String.valueOf(e.getKey()), e.getValue());
+            }
+        }
+        String workspace = firstNonEmptyStr(payload.get("workspace"), payload.get("workspacePath"));
+        AiJobPromptRenderer.PromptInput input = new AiJobPromptRenderer.PromptInput(
+                stage,
+                str(payload.get("projectKey")),
+                str(payload.get("itemKey")),
+                str(payload.get("itemTitle")),
+                description,
+                str(payload.get("branch")),
+                str(payload.get("baseBranch")),
+                criteria,
+                workspace,
+                prevSummary,
+                prevArtifacts,
+                str(payload.get("transferContext")),
+                missing.isEmpty() ? docRefs.subList(0, 0) : missing,
+                includeAbsoluteDocPaths);
+        return promptRenderer.render(input);
+    }
+
+    private static String str(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    private static String firstNonEmptyStr(Object a, Object b) {
+        String sa = a == null ? "" : String.valueOf(a).trim();
+        if (!sa.isEmpty()) {
+            return sa;
+        }
+        return b == null ? "" : String.valueOf(b).trim();
     }
 
     // ------------------------------------------------------------------
@@ -709,6 +913,7 @@ public class AiJobService {
         } else if (job.status() == JobStatus.RUNNING) {
             if (!job.cancelRequested()) {
                 repository.setCancelRequested(job.id(), reason);
+                repository.clearJobLeaseExpires(job.id());
                 auditService.appendJobEvent(job, "CANCEL_REQUESTED",
                         "已请求取消任务，等待执行器在安全点终止：" + reason,
                         auditService.eventData("stage", stageName(job), "reason", reason,
@@ -940,16 +1145,37 @@ public class AiJobService {
             }
         }
         String workspacePath = configService.projectWorkspacePath(project.getId());
-        if (workspacePath != null) {
+        if (workspacePath != null && !workspacePath.isBlank()) {
             payload.put("workspacePath", workspacePath);
+            payload.put("workspace", workspacePath);
+            payload.put("workspaceHint", workspacePath);
         } else {
             payload.remove("workspacePath");
+            payload.remove("workspace");
+            payload.remove("workspaceHint");
         }
         payload.put("repositoryUrl", rules.repositoryUrl());
         payload.put("gitlabProjectId", rules.gitlabProjectId());
         payload.put("previewUrlTemplate", rules.previewUrlTemplate());
         payload.put("releaseRequireApproval", effective.releaseRequireApproval());
         payload.put("autoMerge", false);
+        payload.remove("agentId");
+        Object prevSummary = job.result().get("summary");
+        if (prevSummary != null && !String.valueOf(prevSummary).isBlank()) {
+            payload.put("previousSummary", String.valueOf(prevSummary));
+        }
+        if (job.result().get("artifacts") != null) {
+            payload.put("previousArtifacts", job.result().get("artifacts"));
+        }
+        boolean includeAbsoluteDocPaths = Boolean.TRUE.equals(req.includeAbsoluteDocPaths())
+                || Boolean.TRUE.equals(boolValue(payload.get("includeAbsoluteDocPaths")));
+        if (Boolean.TRUE.equals(req.includeAbsoluteDocPaths())) {
+            payload.put("includeAbsoluteDocPaths", true);
+        } else {
+            payload.remove("includeAbsoluteDocPaths");
+        }
+        payload.put("inputs", buildRegentInputs(payload));
+        payload.put("prompt", renderPrompt(stage, payload, job.result(), includeAbsoluteDocPaths));
         payload.remove("mergeApproved");
         payload.remove("humanHandled");
         payload.remove("takenOverBy");
@@ -1923,6 +2149,619 @@ public class AiJobService {
         return Optional.of(toExecutorJob(running, context));
     }
 
+    // ------------------------------------------------------------------
+    // REGENT 方言：claim / events / complete / fail / reconcile
+    // ------------------------------------------------------------------
+
+    /** REGENT claim：204 空队列由控制器处理；返回裸任务视图（jobId 字符串）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Optional<RegentDtos.ClaimedJob> claimRegent(ExecutorPrincipal principal, Instant now) {
+        configService.requireFeatureEnabled();
+        if (principal == null || principal.nodeName() == null || principal.nodeName().isBlank()) {
+            throw new RegentException(RegentErrorCode.NODE_UNKNOWN,
+                    AiExecutorRegistry.MSG_INVALID);
+        }
+        ExecutorNode node = repository.findNodeById(principal.nodeId()).orElse(null);
+        if (node == null) {
+            throw new RegentException(RegentErrorCode.NODE_UNKNOWN,
+                    AiExecutorRegistry.deletedMessage(principal.nodeName()));
+        }
+        if ("DISABLED".equalsIgnoreCase(node.status())) {
+            throw new RegentException(RegentErrorCode.NODE_UNKNOWN,
+                    AiExecutorRegistry.disabledMessage(node.name()));
+        }
+        if (!executorRegistry.claimEnabled(node, now)) {
+            return Optional.empty();
+        }
+        OffsetDateTime nowOd = OffsetDateTime.ofInstant(
+                now == null ? Instant.now() : now, SHANGHAI);
+        long minIntervalMs = properties.getExecutor().getClaimMinIntervalMs();
+        if (minIntervalMs > 0 && node.lastClaimAt() != null) {
+            long elapsedMs = java.time.Duration.between(node.lastClaimAt(), nowOd).toMillis();
+            if (elapsedMs >= 0 && elapsedMs < minIntervalMs) {
+                throw new RegentException(RegentErrorCode.RATE_LIMITED,
+                        "claim 过于频繁：单节点最小间隔 " + minIntervalMs + "ms", 1);
+            }
+        }
+        repository.touchNodeLastClaim(node.id(), nowOd.toInstant());
+
+        List<ExecutorNodeAgent> agents = repository.listNodeAgents(node.id());
+        Map<String, Object> caps = node.capabilities() == null ? Map.of() : node.capabilities();
+        boolean aggregate = caps.get("agents") instanceof List<?> l && !l.isEmpty();
+        String perAgentId = aggregate ? null : perAgentIdOf(node);
+        int nodeMax = Math.max(1, node.maxConcurrency());
+        Integer reportedMax = reportedMaxConcurrency(caps, agents, aggregate, perAgentId);
+        int effectiveMax = reportedMax == null ? nodeMax : Math.min(nodeMax, reportedMax);
+        List<String> platformAllowed = executorRegistry.allowedStagesFor(node);
+        List<String> reportedStages = reportedStages(caps, agents, aggregate, perAgentId);
+        List<String> effectiveStages = effectiveStages(platformAllowed, reportedStages);
+        List<String> thinkingLevels = reportedThinkingLevels(caps, agents, aggregate, perAgentId);
+
+        repository.lockClaim();
+        long runningOnNode = repository.countRunningJobsByOwner(principal.nodeName());
+        if (runningOnNode >= effectiveMax) {
+            return Optional.empty();
+        }
+        ClaimCriteria criteria = new ClaimCriteria(
+                runtimeSettings.maxGlobalConcurrency(), principal.nodeName(), effectiveMax,
+                effectiveStages, AiNodePolicySupport.projectTags(node.runtimeConfig()),
+                true, aggregate, perAgentId, thinkingLevels);
+        Optional<Job> claimable = repository.findClaimableJob(criteria);
+        if (claimable.isEmpty()) {
+            return Optional.empty();
+        }
+        Job queuedJob = claimable.get();
+        if (queuedJob.stage() == Stage.RELEASE) {
+            rejectDeprecatedReleaseOnClaim(queuedJob);
+            return Optional.empty();
+        }
+        // payload 大小守卫（返回前触发 413）
+        guardRegentPayloadSize(queuedJob);
+
+        Job running = repository.markRunning(queuedJob.id(), principal.nodeName(),
+                runtimeSettings.leaseSeconds());
+        running = settleApprovalResumeIfNeeded(queuedJob, running);
+        repository.recomputeActiveJobs();
+        JobContext context = loadContextOrNull(running);
+        if (context == null) {
+            String message = "任务关联的项目或工作项不存在，无法执行";
+            repository.markFailed(running.id(), Map.of("errorMessage", message),
+                    "AI_CONTEXT_MISSING", message);
+            auditService.appendJobEvent(running, "STAGE_FAILED", message,
+                    auditService.eventData("stage", stageName(running)));
+            repository.recomputeActiveJobs();
+            log.warn("ai claim skipped: missing project/item jobId={}", running.id());
+            return Optional.empty();
+        }
+        orchestrator.onStageStarted(running, context.project(), context.item(),
+                principal.nodeName());
+        Map<String, Object> payload = sanitizer.maskMap(running.payload());
+        String agentIdForPayload = aggregate ? running.targetAgent() : perAgentId;
+        if (agentIdForPayload != null && !agentIdForPayload.isBlank()) {
+            payload.put("agentId", agentIdForPayload);
+        }
+        if (running.targetAgent() != null && !running.targetAgent().isBlank()) {
+            payload.put("targetAgent", running.targetAgent());
+        }
+        String resolvedThinking = resolveThinkingLevel(running.thinkingLevel(), caps, agents,
+                aggregate, perAgentId);
+        if (resolvedThinking != null) {
+            payload.put("thinkingLevel", resolvedThinking);
+        } else {
+            payload.remove("thinkingLevel");
+        }
+        String workspace = firstNonEmptyStr(running.payload().get("workspace"),
+                running.payload().get("workspacePath"));
+        if (!workspace.isEmpty()) {
+            payload.put("workspace", workspace);
+            payload.put("workspaceHint", workspace);
+        }
+        payload.put("inputs", buildRegentInputs(payload));
+        String prompt = renderPrompt(running.stage(), payload, null, false);
+        if (!prompt.isBlank()) {
+            payload.put("prompt", prompt);
+        }
+        return Optional.of(new RegentDtos.ClaimedJob(
+                String.valueOf(running.id()),
+                principal.nodeName(),
+                running.attempt(),
+                stageName(running),
+                context.project().getKey(),
+                context.item().getItemKey(),
+                payload));
+    }
+
+    private void guardRegentPayloadSize(Job job) {
+        int promptMax = properties.getExecutor().getPromptMaxBytes();
+        int payloadMax = properties.getExecutor().getPayloadMaxBytes();
+        Object prompt = job.payload().get("prompt");
+        if (prompt != null && String.valueOf(prompt).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                .length > promptMax) {
+            throw new RegentException(RegentErrorCode.PAYLOAD_TOO_LARGE,
+                    "payload.prompt 超过上限 " + promptMax + " 字节");
+        }
+        Object inputs = job.payload().get("inputs");
+        if (inputs != null && repository.toJson(inputs)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8).length > payloadMax) {
+            throw new RegentException(RegentErrorCode.PAYLOAD_TOO_LARGE,
+                    "payload.inputs 超过上限 " + payloadMax + " 字节");
+        }
+    }
+
+    private Integer reportedMaxConcurrency(Map<String, Object> caps,
+            List<ExecutorNodeAgent> agents, boolean aggregate, String perAgentId) {
+        if (caps.get("maxConcurrency") instanceof Number n && n.intValue() > 0) {
+            return n.intValue();
+        }
+        if (aggregate) {
+            Integer min = null;
+            for (ExecutorNodeAgent agent : agents) {
+                if (!"ACTIVE".equalsIgnoreCase(agent.status())
+                        || agent.maxConcurrency() == null || agent.maxConcurrency() <= 0) {
+                    continue;
+                }
+                min = min == null ? agent.maxConcurrency()
+                        : Math.min(min, agent.maxConcurrency());
+            }
+            return min;
+        }
+        if (perAgentId != null) {
+            for (ExecutorNodeAgent agent : agents) {
+                if (perAgentId.equals(agent.agentId()) && agent.maxConcurrency() != null
+                        && agent.maxConcurrency() > 0) {
+                    return agent.maxConcurrency();
+                }
+            }
+        }
+        return null;
+    }
+
+    private List<String> reportedStages(Map<String, Object> caps, List<ExecutorNodeAgent> agents,
+            boolean aggregate, String perAgentId) {
+        if (caps.get("stages") instanceof List<?> list && !list.isEmpty()) {
+            List<String> out = new ArrayList<>();
+            for (Object item : list) {
+                if (item != null) {
+                    out.add(String.valueOf(item).trim().toUpperCase(Locale.ROOT));
+                }
+            }
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+        List<String> union = new ArrayList<>();
+        for (ExecutorNodeAgent agent : agents) {
+            if (!"ACTIVE".equalsIgnoreCase(agent.status())) {
+                continue;
+            }
+            if (!aggregate && perAgentId != null && !perAgentId.equals(agent.agentId())) {
+                continue;
+            }
+            if (agent.stages() != null) {
+                for (String stage : agent.stages()) {
+                    if (stage != null && !union.contains(stage)) {
+                        union.add(stage.toUpperCase(Locale.ROOT));
+                    }
+                }
+            }
+        }
+        return union.isEmpty() ? null : union;
+    }
+
+    private List<String> effectiveStages(List<String> platformAllowed, List<String> reported) {
+        if ((reported == null || reported.isEmpty())) {
+            return platformAllowed;
+        }
+        if (platformAllowed == null || platformAllowed.isEmpty()) {
+            return reported;
+        }
+        List<String> intersection = new ArrayList<>();
+        for (String stage : platformAllowed) {
+            if (reported.contains(stage)) {
+                intersection.add(stage);
+            }
+        }
+        return intersection;
+    }
+
+    private List<String> reportedThinkingLevels(Map<String, Object> caps,
+            List<ExecutorNodeAgent> agents, boolean aggregate, String perAgentId) {
+        if (caps.get("thinkingLevels") instanceof List<?> list && !list.isEmpty()) {
+            List<String> out = new ArrayList<>();
+            for (Object item : list) {
+                String level = item == null ? null
+                        : AiExecutorCapabilityParser.normalizeThinkingLevel(String.valueOf(item));
+                if (level != null) {
+                    out.add(level);
+                }
+            }
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+        for (ExecutorNodeAgent agent : agents) {
+            if (!"ACTIVE".equalsIgnoreCase(agent.status())) {
+                continue;
+            }
+            if (!aggregate && perAgentId != null && !perAgentId.equals(agent.agentId())) {
+                continue;
+            }
+            if (agent.thinkingLevels() != null && !agent.thinkingLevels().isEmpty()) {
+                return agent.thinkingLevels();
+            }
+        }
+        // 未知/缺失不猜测：不支持任何指定思考等级
+        return null;
+    }
+
+    private String resolveThinkingLevel(String taskThinking, Map<String, Object> caps,
+            List<ExecutorNodeAgent> agents, boolean aggregate, String perAgentId) {
+        if (taskThinking != null && !taskThinking.isBlank()) {
+            List<String> supported = reportedThinkingLevels(caps, agents, aggregate, perAgentId);
+            String normalized = AiExecutorCapabilityParser.normalizeThinkingLevel(taskThinking);
+            if (normalized != null && supported != null && supported.contains(normalized)) {
+                return normalized;
+            }
+            return normalized;
+        }
+        Object defaultTop = caps.get("defaultThinkingLevel");
+        if (defaultTop != null) {
+            String normalized = AiExecutorCapabilityParser.normalizeThinkingLevel(
+                    String.valueOf(defaultTop));
+            if (normalized != null) {
+                return normalized;
+            }
+        }
+        for (ExecutorNodeAgent agent : agents) {
+            if (!"ACTIVE".equalsIgnoreCase(agent.status())) {
+                continue;
+            }
+            if (!aggregate && perAgentId != null && !perAgentId.equals(agent.agentId())) {
+                continue;
+            }
+            if (agent.defaultThinkingLevel() != null) {
+                return agent.defaultThinkingLevel();
+            }
+        }
+        return null;
+    }
+
+    /** REGENT 批量事件上报。 */
+    @Transactional(rollbackFor = Exception.class)
+    public RegentDtos.EventsResponse regentEvents(ExecutorPrincipal principal,
+            RegentDtos.EventsRequest request) {
+        configService.requireFeatureEnabled();
+        if (request == null) {
+            throw new RegentException(RegentErrorCode.INVALID_REQUEST, "请求体不能为空");
+        }
+        validateRegentNodeId(request.nodeId(), principal);
+        long jobId = parseRegentJobId(request.jobId());
+        List<RegentDtos.EventItem> events = request.events();
+        if (events == null || events.isEmpty()) {
+            throw new RegentException(RegentErrorCode.INVALID_REQUEST, "events 不能为空");
+        }
+        int maxBatch = properties.getExecutor().getEventMaxBatch();
+        if (events.size() > maxBatch) {
+            throw new RegentException(RegentErrorCode.BATCH_TOO_LARGE,
+                    "单批事件数 " + events.size() + " 超过上限 " + maxBatch);
+        }
+        int lastSeq = 0;
+        int maxChars = properties.getExecutor().getEventMaxChars();
+        for (RegentDtos.EventItem event : events) {
+            if (event == null || event.type() == null
+                    || !REGENT_EVENT_TYPES.contains(event.type().trim().toUpperCase(Locale.ROOT))) {
+                throw new RegentException(RegentErrorCode.INVALID_EVENT,
+                        "事件类型不在枚举内：" + (event == null ? "null" : event.type()));
+            }
+            if (event.seq() == null || event.seq() <= 0 || event.seq() <= lastSeq) {
+                throw new RegentException(RegentErrorCode.INVALID_REQUEST,
+                        "事件 seq 必须为正整数且严格递增");
+            }
+            lastSeq = event.seq();
+        }
+        Job job = repository.lockJob(jobId);
+        if (job == null) {
+            throw new RegentException(RegentErrorCode.JOB_NOT_FOUND, "任务不存在：" + jobId);
+        }
+        if (job.status() != JobStatus.RUNNING
+                || !principal.nodeName().equals(job.leaseOwner())) {
+            throw new RegentException(RegentErrorCode.STALE_ATTEMPT,
+                    "任务不在 RUNNING 或租约不属于该节点：" + jobId);
+        }
+        int accepted = 0;
+        for (RegentDtos.EventItem event : events) {
+            String type = event.type().trim().toUpperCase(Locale.ROOT);
+            String rawMessage = event.message() == null || event.message().isBlank()
+                    ? type : event.message();
+            String message = sanitizer.maskAndTrim(rawMessage, maxChars);
+            Map<String, Object> data = new LinkedHashMap<>();
+            if (event.data() != null) {
+                data.putAll(sanitizer.maskMap(event.data()));
+            }
+            if (event.ts() != null) {
+                data.put("ts", event.ts());
+            }
+            data.put("executorSeq", event.seq());
+            Optional<JobEvent> inserted = repository.appendExecutorEventIfAbsent(job.id(),
+                    job.projectId(), type, message, data, event.seq());
+            if (inserted.isPresent()) {
+                accepted++;
+            }
+        }
+        int leaseSeconds = runtimeSettings.leaseSeconds();
+        repository.renewJobLease(job.id(), leaseSeconds);
+        Job refreshed = repository.findJob(job.id()).orElse(job);
+        return new RegentDtos.EventsResponse(accepted, refreshed.cancelRequested(), leaseSeconds);
+    }
+
+    /** REGENT 完成回执：attempt 围栏 + 终态幂等指纹 + 结果适配。 */
+    @Transactional(rollbackFor = Exception.class)
+    public RegentDtos.TerminalResponse regentComplete(ExecutorPrincipal principal,
+            RegentDtos.CompleteRequest request) {
+        configService.requireFeatureEnabled();
+        if (request == null) {
+            throw new RegentException(RegentErrorCode.INVALID_REQUEST, "请求体不能为空");
+        }
+        validateRegentNodeId(request.nodeId(), principal);
+        long jobId = parseRegentJobId(request.jobId());
+        String summary = truncateStr(request.summary(), properties.getExecutor().getSummaryMax());
+        String logTail = truncateStr(request.logTail(), properties.getExecutor().getLogTailMax());
+        Map<String, Object> rawResultInput = request.result() == null
+                ? new LinkedHashMap<>() : new LinkedHashMap<>(request.result());
+        if (summary != null) {
+            rawResultInput.put("summary", summary);
+        }
+        Map<String, Object> fpFields = new LinkedHashMap<>();
+        fpFields.put("nodeId", principal.nodeId());
+        fpFields.put("jobId", jobId);
+        fpFields.put("attempt", request.attempt());
+        fpFields.put("summary", summary);
+        fpFields.put("logTail", logTail);
+        fpFields.put("result", rawResultInput);
+        String fingerprint = sha256Hex("COMPLETE|" + repository.toJson(canonicalize(fpFields)));
+
+        Job job = repository.lockJob(jobId);
+        if (job == null) {
+            throw new RegentException(RegentErrorCode.JOB_NOT_FOUND, "任务不存在：" + jobId);
+        }
+        requireJobVisibleToNode(job, principal);
+        if (isTerminalForFence(job.status())) {
+            return terminalReplay(job, fingerprint);
+        }
+        if (job.status() != JobStatus.RUNNING) {
+            throw new RegentException(RegentErrorCode.STALE_ATTEMPT,
+                    "任务当前状态为 " + job.status() + "，不可提交完成回执");
+        }
+        if (request.attempt() != null && request.attempt() != job.attempt()) {
+            throw new RegentException(RegentErrorCode.STALE_ATTEMPT,
+                    "attempt 已过期：请求 " + request.attempt() + "，当前 " + job.attempt());
+        }
+        if (job.leaseOwner() == null || !principal.nodeName().equals(job.leaseOwner())) {
+            throw new RegentException(RegentErrorCode.STALE_ATTEMPT, "租约不属于该节点");
+        }
+        int resultMax = properties.getExecutor().getPayloadMaxBytes();
+        if (repository.toJson(rawResultInput).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                .length > resultMax) {
+            throw new RegentException(RegentErrorCode.PAYLOAD_TOO_LARGE,
+                    "result JSON 超过上限 " + resultMax + " 字节");
+        }
+        JobContext context = loadContext(job);
+        RegentResultNormalizer.Normalized normalized = resultNormalizer.normalize(job,
+                rawResultInput);
+        if (!normalized.valid()) {
+            Map<String, Object> failResult = new LinkedHashMap<>(normalized.result());
+            failResult.put("errorCode", "AI_INVALID_OUTPUT");
+            failResult.put("errorMessage", normalized.invalidMessage());
+            orchestrator.onStageFail(job, context.project(), context.item(),
+                    principal.nodeName(), "AI_INVALID_OUTPUT", normalized.invalidMessage(),
+                    failResult, logTail, false, EffortReport.empty());
+        } else {
+            orchestrator.onStageComplete(job, context.project(), context.item(),
+                    principal.nodeName(), normalized.result(), summary, logTail,
+                    EffortReport.empty());
+        }
+        repository.recomputeActiveJobs();
+        Job updated = repository.findJob(jobId).orElse(job);
+        if (isTerminalForFence(updated.status())) {
+            repository.updateTerminalFingerprint(jobId, "COMPLETE", fingerprint,
+                    OffsetDateTime.now(SHANGHAI));
+        }
+        return new RegentDtos.TerminalResponse(true, "ACCEPTED");
+    }
+
+    /** REGENT 失败回执：attempt 围栏 + 终态幂等指纹 + 取消识别。 */
+    @Transactional(rollbackFor = Exception.class)
+    public RegentDtos.TerminalResponse regentFail(ExecutorPrincipal principal,
+            RegentDtos.FailRequest request) {
+        configService.requireFeatureEnabled();
+        if (request == null) {
+            throw new RegentException(RegentErrorCode.INVALID_REQUEST, "请求体不能为空");
+        }
+        validateRegentNodeId(request.nodeId(), principal);
+        long jobId = parseRegentJobId(request.jobId());
+        String errorCode = request.errorCode() == null ? "AI_STAGE_FAILED"
+                : request.errorCode().trim();
+        if (errorCode.length() > 64) {
+            errorCode = errorCode.substring(0, 64);
+        }
+        String errorMessage = truncateStr(request.errorMessage(),
+                properties.getExecutor().getErrmsgMax());
+        String logTail = truncateStr(request.logTail(), properties.getExecutor().getLogTailMax());
+        boolean retryable = request.retryable() == null || request.retryable();
+        Map<String, Object> fpFields = new LinkedHashMap<>();
+        fpFields.put("nodeId", principal.nodeId());
+        fpFields.put("jobId", jobId);
+        fpFields.put("attempt", request.attempt());
+        fpFields.put("errorCode", errorCode);
+        fpFields.put("errorMessage", errorMessage);
+        fpFields.put("retryable", retryable);
+        fpFields.put("logTail", logTail);
+        String fingerprint = sha256Hex("FAIL|" + repository.toJson(canonicalize(fpFields)));
+
+        Job job = repository.lockJob(jobId);
+        if (job == null) {
+            throw new RegentException(RegentErrorCode.JOB_NOT_FOUND, "任务不存在：" + jobId);
+        }
+        requireJobVisibleToNode(job, principal);
+        if (isTerminalForFence(job.status())) {
+            return terminalReplay(job, fingerprint);
+        }
+        if (job.status() != JobStatus.RUNNING) {
+            throw new RegentException(RegentErrorCode.STALE_ATTEMPT,
+                    "任务当前状态为 " + job.status() + "，不可提交失败回执");
+        }
+        if (request.attempt() != null && request.attempt() != job.attempt()) {
+            throw new RegentException(RegentErrorCode.STALE_ATTEMPT,
+                    "attempt 已过期：请求 " + request.attempt() + "，当前 " + job.attempt());
+        }
+        if (job.leaseOwner() == null || !principal.nodeName().equals(job.leaseOwner())) {
+            throw new RegentException(RegentErrorCode.STALE_ATTEMPT, "租约不属于该节点");
+        }
+        JobContext context = loadContext(job);
+        String upperCode = errorCode.toUpperCase(Locale.ROOT);
+        if (upperCode.startsWith("CANCELED") || upperCode.startsWith("CANCELLED")) {
+            Map<String, Object> result = new LinkedHashMap<>(job.result());
+            result.put("errorCode", errorCode);
+            result.put("errorMessage", errorMessage == null ? "执行器已取消任务" : errorMessage);
+            result.put("executorCancelAcked", true);
+            result.put("summary", errorMessage == null ? "执行器已取消任务" : errorMessage);
+            repository.markCanceled(job.id(), result,
+                    errorMessage == null || errorMessage.isBlank()
+                            ? "执行器回执 CANCELED" : errorMessage);
+            auditService.appendJobEvent(job, "STAGE_CANCELED",
+                    "执行器回执取消（" + errorCode + "）",
+                    auditService.eventData("stage", job.stage().name(), "errorCode", errorCode,
+                            "attempt", job.attempt()));
+            auditService.appendWorkItemEvent(context.item().getId(), "ai_stage_canceled", null,
+                    job.stage().name() + " #" + job.id() + " CANCELED", job.createdBy());
+        } else {
+            orchestrator.onStageFail(job, context.project(), context.item(),
+                    principal.nodeName(), errorCode,
+                    errorMessage == null || errorMessage.isBlank()
+                            ? "AI 阶段执行失败" : errorMessage,
+                    new LinkedHashMap<>(job.result()), logTail, retryable,
+                    EffortReport.empty());
+        }
+        repository.recomputeActiveJobs();
+        Job updated = repository.findJob(jobId).orElse(job);
+        if (isTerminalForFence(updated.status())) {
+            repository.updateTerminalFingerprint(jobId, "FAIL", fingerprint,
+                    OffsetDateTime.now(SHANGHAI));
+        }
+        return new RegentDtos.TerminalResponse(true, "ACCEPTED");
+    }
+
+    /** REGENT 只读对账（不续租、不改状态）。 */
+    @Transactional(readOnly = true)
+    public RegentDtos.JobReconciliation regentReconcile(String rawJobId,
+            ExecutorPrincipal principal) {
+        long jobId = parseRegentJobId(rawJobId);
+        Job job = repository.findJob(jobId)
+                .orElseThrow(() -> new RegentException(RegentErrorCode.JOB_NOT_FOUND,
+                        "任务不存在：" + jobId));
+        requireJobVisibleToNode(job, principal);
+        boolean terminal = isTerminalForFence(job.status());
+        Object summary = job.result().get("summary");
+        return new RegentDtos.JobReconciliation(
+                String.valueOf(job.id()),
+                job.status().name(),
+                job.attempt(),
+                job.leaseOwner(),
+                terminal ? null : job.leaseExpiresAt(),
+                job.heartbeatAt(),
+                job.nextAttemptAt(),
+                job.cancelRequested(),
+                terminal,
+                summary == null ? null : truncateStr(String.valueOf(summary), 2000));
+    }
+
+    private RegentDtos.TerminalResponse terminalReplay(Job job, String fingerprint) {
+        String stored = job.terminalRequestHash();
+        if (stored != null && stored.equals(fingerprint)) {
+            return new RegentDtos.TerminalResponse(true, "ALREADY_TERMINAL");
+        }
+        throw new RegentException(RegentErrorCode.TERMINAL_CONFLICT,
+                "任务已终态且本次回执内容与首次不一致");
+    }
+
+    private static boolean isTerminalForFence(JobStatus status) {
+        return status == JobStatus.SUCCEEDED || status == JobStatus.FAILED
+                || status == JobStatus.CANCELED || status == JobStatus.WAITING_HUMAN;
+    }
+
+    private void validateRegentNodeId(String requestNodeId, ExecutorPrincipal principal) {
+        if (requestNodeId != null && !requestNodeId.isBlank()
+                && !String.valueOf(principal.nodeId()).equals(requestNodeId.trim())) {
+            throw new RegentException(RegentErrorCode.NODE_MISMATCH,
+                    "请求 nodeId 与令牌所属节点不一致");
+        }
+    }
+
+    private static long parseRegentJobId(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new RegentException(RegentErrorCode.INVALID_REQUEST, "jobId 不能为空");
+        }
+        try {
+            long id = Long.parseLong(raw.trim());
+            if (id <= 0) {
+                throw new NumberFormatException("non-positive");
+            }
+            return id;
+        } catch (NumberFormatException ex) {
+            throw new RegentException(RegentErrorCode.INVALID_REQUEST, "jobId 非法：" + raw);
+        }
+    }
+
+    private void requireJobVisibleToNode(Job job, ExecutorPrincipal principal) {
+        String node = principal == null ? null : principal.nodeName();
+        if (node == null) {
+            throw new RegentException(RegentErrorCode.JOB_NOT_FOUND,
+                    "任务不存在或不属于该节点：" + job.id());
+        }
+        if (node.equals(job.leaseOwner()) || node.equals(job.targetNodeName())
+                || node.equals(job.assignedNodeName())
+                || node.equals(job.payloadString("lastExecutorName"))) {
+            return;
+        }
+        throw new RegentException(RegentErrorCode.JOB_NOT_FOUND,
+                "任务不存在或不属于该节点：" + job.id());
+    }
+
+    private static String truncateStr(String value, int max) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private Object canonicalize(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            java.util.TreeMap<String, Object> sorted = new java.util.TreeMap<>();
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                sorted.put(String.valueOf(e.getKey()), canonicalize(e.getValue()));
+            }
+            return sorted;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>();
+            for (Object item : list) {
+                out.add(canonicalize(item));
+            }
+            return out;
+        }
+        return value;
+    }
+
+    private static String sha256Hex(String text) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            return java.util.HexFormat.of().formatHex(
+                    digest.digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (Exception ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
+    }
+
     /** 执行器上报事件：校验 lease 持有者、续租并返回取消状态。 */
     @Transactional(rollbackFor = Exception.class)
     public ExecutorEventResponse executorEvent(long jobId, ExecutorPrincipal principal,
@@ -2049,6 +2888,23 @@ public class AiJobService {
             repository.recomputeActiveJobs();
         }
         return processed;
+    }
+
+    /** 释放原亲和节点已离线的任务亲和（T-23，由租约清扫调用）并记审计。 */
+    @Transactional(rollbackFor = Exception.class)
+    public int releaseOfflineRetryAffinity() {
+        List<Long> released = repository.releaseRetryAffinityForOfflineNodes(
+                runtimeSettings.executorHeartbeatTimeoutSeconds());
+        for (Long id : released) {
+            Job job = repository.findJob(id).orElse(null);
+            if (job != null) {
+                auditService.appendJobEvent(job, "RETRY_AFFINITY_RELEASED",
+                        "原亲和节点已离线，任务重试亲和已释放，可由其他合格节点领取",
+                        auditService.eventData("stage", job.stage().name(),
+                                "retryAffinityNode", job.retryAffinityNode()));
+            }
+        }
+        return released.size();
     }
 
     /** 扫描阶段超时：取消执行并标记失败。 */

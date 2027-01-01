@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{key}/settings/iteration-stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{key}/integrations/cicd-policies": {
         parameters: {
             query?: never;
@@ -139,8 +155,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
-        put: operations["update"];
+        get: operations["get_1"];
+        put: operations["update_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -510,6 +526,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["rollback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/retry-publish-finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublishFinalize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/{id}/retry-branch-cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryBranchCleanup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -900,6 +948,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/executor/regent/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["heartbeatRegent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/executor/jobs/{id}/fail": {
         parameters: {
             query?: never;
@@ -964,6 +1028,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/executor/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["regentFail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["regentEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/executor/enroll": {
         parameters: {
             query?: never;
@@ -974,6 +1070,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/executor/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["regentComplete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1332,6 +1444,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai-config/executor-nodes/{nodeId}/rotate-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateExecutorNodeToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai-config/executor-enroll-codes": {
         parameters: {
             query?: never;
@@ -1377,7 +1505,7 @@ export interface paths {
         delete: operations["delete"];
         options?: never;
         head?: never;
-        patch: operations["update_1"];
+        patch: operations["update_2"];
         trace?: never;
     };
     "/api/v1/work-items/{itemKey}": {
@@ -1387,7 +1515,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_1"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete: operations["delete_1"];
@@ -1409,7 +1537,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_2"];
+        patch: operations["update_3"];
         trace?: never;
     };
     "/api/v1/projects/{key}": {
@@ -1419,13 +1547,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_2"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_3"];
+        patch: operations["update_4"];
         trace?: never;
     };
     "/api/v1/projects/{key}/states/{stateId}": {
@@ -1441,7 +1569,7 @@ export interface paths {
         delete: operations["delete_2"];
         options?: never;
         head?: never;
-        patch: operations["update_4"];
+        patch: operations["update_5"];
         trace?: never;
     };
     "/api/v1/projects/{key}/milestones/{milestoneId}": {
@@ -1457,7 +1585,7 @@ export interface paths {
         delete: operations["delete_3"];
         options?: never;
         head?: never;
-        patch: operations["update_5"];
+        patch: operations["update_6"];
         trace?: never;
     };
     "/api/v1/projects/{key}/members/{userId}": {
@@ -1489,7 +1617,7 @@ export interface paths {
         delete: operations["delete_4"];
         options?: never;
         head?: never;
-        patch: operations["update_6"];
+        patch: operations["update_7"];
         trace?: never;
     };
     "/api/v1/projects/{key}/integrations/bindings/{id}": {
@@ -1521,7 +1649,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_7"];
+        patch: operations["update_8"];
         trace?: never;
     };
     "/api/v1/me/password": {
@@ -1547,13 +1675,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete: operations["delete_5"];
         options?: never;
         head?: never;
-        patch: operations["update_8"];
+        patch: operations["update_9"];
         trace?: never;
     };
     "/api/v1/comments/{id}": {
@@ -1569,7 +1697,7 @@ export interface paths {
         delete: operations["delete_6"];
         options?: never;
         head?: never;
-        patch: operations["update_9"];
+        patch: operations["update_10"];
         trace?: never;
     };
     "/api/v1/work-items/{itemKey}/verifications": {
@@ -1595,7 +1723,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_4"];
+        get: operations["get_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1628,6 +1756,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["linkedAiJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{itemKey}/iterations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["iterations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1824,6 +1968,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPublishQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/releases/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listReleaseBranches"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2040,6 +2200,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/executor/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["regentJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/executor/enroll/guide": {
         parameters: {
             query?: never;
@@ -2095,7 +2271,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_5"];
+        get: operations["get_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2127,7 +2303,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_6"];
+        get: operations["get_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2329,6 +2505,9 @@ export interface components {
             };
             /** Format: date-time */
             createdAt?: string;
+            source?: string;
+            /** Format: int32 */
+            executorSeq?: number;
         };
         AiJobResponse: {
             /** Format: int64 */
@@ -2400,6 +2579,11 @@ export interface components {
             mergeSet?: components["schemas"]["AiMergeSetSummary"];
             inMergeSet?: boolean;
             canMerge?: boolean;
+            targetAgent?: string;
+            thinkingLevel?: string;
+            regentResult?: {
+                [key: string]: unknown;
+            };
         };
         AiMergeSetSummary: {
             /** Format: int64 */
@@ -2457,6 +2641,22 @@ export interface components {
             maxRetries?: number;
             precheckRules?: components["schemas"]["PrecheckRules"];
         };
+        ExecutorNodeAgentView: {
+            agentId?: string;
+            model?: string;
+            /** Format: int32 */
+            contextWindow?: number;
+            thinkingLevels?: string[];
+            defaultThinkingLevel?: string;
+            agentClass?: string;
+            adapter?: string;
+            transport?: string;
+            stages?: string[];
+            /** Format: int32 */
+            maxConcurrency?: number;
+            version?: string;
+            status?: string;
+        };
         ExecutorNodeResponse: {
             /** Format: int64 */
             id?: number;
@@ -2499,6 +2699,14 @@ export interface components {
             };
             configSynced?: boolean;
             allowReleaseRuns?: boolean;
+            apiProtocol?: string;
+            agentClass?: string;
+            agents?: components["schemas"]["ExecutorNodeAgentView"][];
+            /** Format: int32 */
+            effectiveMaxConcurrency?: number;
+            /** Format: date-time */
+            lastClaimAt?: string;
+            suggestedClass?: string;
             allowMergeRuns?: boolean;
         };
         ItemAiConfigResponse: {
@@ -2717,6 +2925,7 @@ export interface components {
             /** Format: int64 */
             iterationId?: number;
             iterationName?: string;
+            iterationStage?: string;
             title?: string;
             description?: string;
             baseRef?: string;
@@ -3010,6 +3219,32 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        StageToggle: {
+            stageCode?: string;
+            enabled?: boolean;
+        };
+        UpdateIterationStageSettingsRequest: {
+            stages?: components["schemas"]["StageToggle"][];
+        };
+        ApiResponseIterationStageSettingResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["IterationStageSettingResponse"];
+            traceId?: string;
+        };
+        IterationStageSettingResponse: {
+            /** Format: int64 */
+            version?: number;
+            stages?: components["schemas"]["Stage"][];
+        };
+        Stage: {
+            stageCode?: string;
+            label?: string;
+            /** Format: int32 */
+            order?: number;
+            enabled?: boolean;
+        };
         UpsertCicdPolicyRequest: {
             /** Format: int64 */
             bindingId?: number;
@@ -3249,6 +3484,8 @@ export interface components {
                 [key: string]: unknown;
             };
             allowReleaseRuns?: boolean;
+            apiProtocol?: string;
+            agentClass?: string;
         };
         ApiResponseExecutorNodeResponse: {
             /** Format: int32 */
@@ -3526,6 +3763,8 @@ export interface components {
             idempotencyKey?: string;
             skipPrerequisites?: boolean;
             targetNode?: string;
+            targetAgent?: string;
+            thinkingLevel?: string;
         };
         ApiResponseAiJobResponse: {
             /** Format: int32 */
@@ -3964,6 +4203,8 @@ export interface components {
             name: string;
             goal?: string;
             status?: string;
+            baseBranch?: string;
+            itemIds?: number[];
             /** Format: date */
             startDate?: string;
             /** Format: date */
@@ -3984,6 +4225,9 @@ export interface components {
             name?: string;
             goal?: string;
             status?: string;
+            statusLabel?: string;
+            baseBranch?: string;
+            baseSha?: string;
             /** Format: date */
             startDate?: string;
             /** Format: date */
@@ -3994,10 +4238,18 @@ export interface components {
             itemTotal?: number;
             /** Format: int32 */
             itemDone?: number;
+            items?: components["schemas"]["IterationWorkItemSummary"][];
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        IterationWorkItemSummary: {
+            /** Format: int64 */
+            id?: number;
+            itemKey?: string;
+            title?: string;
+            type?: string;
         };
         CreateBindingRequest: {
             /** Format: int64 */
@@ -4251,6 +4503,18 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        HeartbeatRequest: {
+            nodeId?: string;
+            status?: string;
+            capabilities?: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            appliedConfigVersion?: number;
+            appliedConfig?: {
+                [key: string]: unknown;
+            };
+        };
         ExecutorFailRequest: {
             errorCode?: string;
             errorMessage?: string;
@@ -4342,46 +4606,43 @@ export interface components {
             appliedConfig?: {
                 [key: string]: unknown;
             };
+            nodeId?: string;
         };
-        ApiResponseExecutorHeartbeatResponse: {
+        FailRequest: {
+            nodeId?: string;
+            jobId?: string;
             /** Format: int32 */
-            code?: number;
+            attempt?: number;
+            errorCode?: string;
+            errorMessage?: string;
+            retryable?: boolean;
+            logTail?: string;
+        };
+        TerminalResponse: {
+            ok?: boolean;
+            status?: string;
+        };
+        EventItem: {
+            /** Format: int32 */
+            seq?: number;
+            type?: string;
+            ts?: string;
             message?: string;
-            data?: components["schemas"]["ExecutorHeartbeatResponse"];
-            traceId?: string;
-        };
-        ExecutorDesiredConfig: {
-            /** Format: int32 */
-            maxConcurrency?: number;
-            scheduleWindow?: string;
-            scheduleTimezone?: string;
-            nightAutoAdvance?: boolean;
-            drainMode?: boolean;
-            withinScheduleWindow?: boolean;
-            runtimeConfig?: {
+            data?: {
                 [key: string]: unknown;
             };
-            allowReleaseRuns?: boolean;
-            allowMergeRuns?: boolean;
         };
-        ExecutorHeartbeatResponse: {
-            /** Format: int64 */
-            nodeId?: number;
-            nodeName?: string;
-            status?: string;
-            /** Format: date-time */
-            heartbeatAt?: string;
-            cancelJobIds?: number[];
+        EventsRequest: {
+            nodeId?: string;
+            jobId?: string;
+            events?: components["schemas"]["EventItem"][];
+        };
+        EventsResponse: {
+            /** Format: int32 */
+            accepted?: number;
+            cancelRequested?: boolean;
             /** Format: int32 */
             leaseSeconds?: number;
-            /** Format: int32 */
-            heartbeatIntervalSeconds?: number;
-            /** Format: date-time */
-            serverTime?: string;
-            /** Format: int64 */
-            configVersion?: number;
-            configEtag?: string;
-            desiredConfig?: components["schemas"]["ExecutorDesiredConfig"];
         };
         ExecutorEnrollRequest: {
             code?: string;
@@ -4394,74 +4655,19 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        ApiResponseExecutorEnrollResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["ExecutorEnrollResponse"];
-            traceId?: string;
-        };
-        ExecutorEnrollEndpoints: {
-            heartbeat?: string;
-            claim?: string;
-            events?: string;
-            complete?: string;
-            fail?: string;
-        };
-        ExecutorEnrollResponse: {
-            /** Format: int64 */
-            nodeId?: number;
-            nodeName?: string;
-            nodeToken?: string;
-            steadtrackBaseUrl?: string;
-            endpoints?: components["schemas"]["ExecutorEnrollEndpoints"];
-            /** Format: int32 */
-            heartbeatIntervalSeconds?: number;
-            /** Format: int32 */
-            leaseSeconds?: number;
-            envSnippet?: string;
-            daemonShUrl?: string;
-            daemonPs1Url?: string;
-        };
-        ApiResponseExecutorJobResponse: {
-            /** Format: int32 */
-            code?: number;
-            message?: string;
-            data?: components["schemas"]["ExecutorJobResponse"];
-            traceId?: string;
-        };
-        ExecutorJobResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            projectId?: number;
-            projectKey?: string;
-            /** Format: int64 */
-            itemId?: number;
-            itemKey?: string;
-            itemType?: string;
-            itemTitle?: string;
-            itemDescription?: string;
-            stage?: string;
+        CompleteRequest: {
+            nodeId?: string;
+            jobId?: string;
             /** Format: int32 */
             attempt?: number;
-            status?: string;
-            payload?: {
-                [key: string]: unknown;
-            };
+            summary?: string;
+            logTail?: string;
             result?: {
                 [key: string]: unknown;
             };
-            leaseOwner?: string;
-            /** Format: date-time */
-            leaseExpiresAt?: string;
-            /** Format: date-time */
-            heartbeatAt?: string;
-            cancelRequested?: boolean;
-            cancellationReason?: string;
-            /** Format: date-time */
-            startedAt?: string;
-            targetNode?: string;
+        };
+        ClaimRequest: {
+            nodeId?: string;
         };
         CreateMember: {
             type?: string;
@@ -4632,6 +4838,7 @@ export interface components {
         RetryRequest: {
             feedback?: string;
             idempotencyKey?: string;
+            includeAbsoluteDocPaths?: boolean;
         };
         LinkBugToJobsRequest: {
             bugItemKey?: string;
@@ -4688,6 +4895,25 @@ export interface components {
                 [key: string]: unknown;
             };
             allowReleaseRuns?: boolean;
+            apiProtocol?: string;
+            agentClass?: string;
+        };
+        ApiResponseExecutorNodeTokenRotatedResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExecutorNodeTokenRotatedResponse"];
+            traceId?: string;
+        };
+        ExecutorNodeTokenRotatedResponse: {
+            /** Format: int64 */
+            nodeId?: number;
+            nodeName?: string;
+            token?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            /** Format: date-time */
+            previousTokenExpiresAt?: string;
         };
         ExecutorEnrollCodeCreateRequest: {
             nodeName?: string;
@@ -4817,6 +5043,8 @@ export interface components {
             name?: string;
             goal?: string;
             status?: string;
+            baseBranch?: string;
+            itemIds?: number[];
             /** Format: date */
             startDate?: string;
             /** Format: date */
@@ -4991,6 +5219,20 @@ export interface components {
             /** Format: int32 */
             retryableCount?: number;
             jobs?: components["schemas"]["AiJobResponse"][];
+        };
+        ApiResponseListIterationRefResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["IterationRefResponse"][];
+            traceId?: string;
+        };
+        IterationRefResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            status?: string;
+            baseBranch?: string;
         };
         ApiResponseListExternalLinkResponse: {
             /** Format: int32 */
@@ -5376,6 +5618,7 @@ export interface components {
             /** Format: int64 */
             iterationId?: number;
             iterationName?: string;
+            iterationStage?: string;
             title?: string;
             baseRef?: string;
             /** @enum {string} */
@@ -5390,6 +5633,8 @@ export interface components {
             enqueuedAt?: string;
             /** @enum {string} */
             currentRevisionStatus?: "CREATED" | "PRECHECKING" | "CONFLICT" | "RESOLVING" | "BUILDING" | "VALIDATING" | "VALIDATION_FAILED" | "READY" | "FROZEN" | "PUBLISHED" | "SUPERSEDED";
+            currentRevisionMrUrl?: string;
+            currentRevisionIntegrationBranch?: string;
             /** @enum {string} */
             riskLevel?: "LOW" | "MEDIUM" | "HIGH";
             /** Format: int32 */
@@ -5465,6 +5710,17 @@ export interface components {
             message?: string;
             data?: components["schemas"]["DeliveryCandidateResponse"][];
             traceId?: string;
+        };
+        ApiResponseReleaseBranchesResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ReleaseBranchesResponse"];
+            traceId?: string;
+        };
+        ReleaseBranchesResponse: {
+            defaultBranch?: string;
+            branches?: string[];
         };
         ApiResponsePageResultWorkItemResponse: {
             /** Format: int32 */
@@ -5733,12 +5989,35 @@ export interface components {
             code?: string;
             label?: string;
         };
+        JobReconciliation: {
+            jobId?: string;
+            status?: string;
+            /** Format: int32 */
+            attempt?: number;
+            leaseOwner?: string;
+            /** Format: date-time */
+            leaseExpiresAt?: string;
+            /** Format: date-time */
+            heartbeatAt?: string;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            cancelRequested?: boolean;
+            terminal?: boolean;
+            resultSummary?: string;
+        };
         ApiResponseExecutorEnrollGuideResponse: {
             /** Format: int32 */
             code?: number;
             message?: string;
             data?: components["schemas"]["ExecutorEnrollGuideResponse"];
             traceId?: string;
+        };
+        ExecutorEnrollEndpoints: {
+            heartbeat?: string;
+            claim?: string;
+            events?: string;
+            complete?: string;
+            fail?: string;
         };
         ExecutorEnrollGuideResponse: {
             mode?: string;
@@ -6231,6 +6510,56 @@ export interface operations {
             };
         };
     };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseIterationStageSettingResponse"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIterationStageSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseIterationStageSettingResponse"];
+                };
+            };
+        };
+    };
     listCicdPolicies: {
         parameters: {
             query?: never;
@@ -6329,7 +6658,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6349,7 +6678,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -7217,6 +7546,52 @@ export interface operations {
             };
         };
     };
+    retryPublishFinalize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
+    retryBranchCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectKey: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseJointIterationDetailResponse"];
+                };
+            };
+        };
+    };
     resolveConflicts: {
         parameters: {
             query?: never;
@@ -8024,6 +8399,30 @@ export interface operations {
             };
         };
     };
+    heartbeatRegent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
     fail_1: {
         parameters: {
             query?: never;
@@ -8121,7 +8520,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseExecutorHeartbeatResponse"];
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    regentFail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FailRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TerminalResponse"];
+                };
+            };
+        };
+    };
+    regentEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EventsResponse"];
                 };
             };
         };
@@ -8145,7 +8592,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseExecutorEnrollResponse"];
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    regentComplete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TerminalResponse"];
                 };
             };
         };
@@ -8157,7 +8628,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -8165,7 +8640,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseExecutorJobResponse"];
+                    "*/*": Record<string, never>;
                 };
             };
         };
@@ -8778,6 +9253,28 @@ export interface operations {
             };
         };
     };
+    rotateExecutorNodeToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExecutorNodeTokenRotatedResponse"];
+                };
+            };
+        };
+    };
     listExecutorEnrollCodes: {
         parameters: {
             query?: never;
@@ -8866,7 +9363,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -8892,7 +9389,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -8964,7 +9461,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -8990,7 +9487,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -9012,7 +9509,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -9059,7 +9556,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -9107,7 +9604,7 @@ export interface operations {
             };
         };
     };
-    update_5: {
+    update_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -9203,7 +9700,7 @@ export interface operations {
             };
         };
     };
-    update_6: {
+    update_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -9302,7 +9799,7 @@ export interface operations {
             };
         };
     };
-    update_7: {
+    update_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -9350,7 +9847,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -9394,7 +9891,7 @@ export interface operations {
             };
         };
     };
-    update_8: {
+    update_9: {
         parameters: {
             query?: never;
             header?: {
@@ -9442,7 +9939,7 @@ export interface operations {
             };
         };
     };
-    update_9: {
+    update_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -9493,7 +9990,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -9555,6 +10052,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLinkedAiJobsResponse"];
+                };
+            };
+        };
+    };
+    iterations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListIterationRefResponse"];
                 };
             };
         };
@@ -9866,6 +10385,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePublishQueueResponse"];
+                };
+            };
+        };
+    };
+    listReleaseBranches: {
+        parameters: {
+            query?: {
+                keyword?: string;
+            };
+            header?: never;
+            path: {
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReleaseBranchesResponse"];
                 };
             };
         };
@@ -10187,6 +10730,28 @@ export interface operations {
             };
         };
     };
+    regentJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobReconciliation"];
+                };
+            };
+        };
+    };
     enrollGuide: {
         parameters: {
             query?: never;
@@ -10247,7 +10812,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -10298,7 +10863,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    get_7: {
         parameters: {
             query?: never;
             header?: never;
