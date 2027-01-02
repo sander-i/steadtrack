@@ -147,6 +147,8 @@ export const qk = {
   /** 外部链接（STEADTRACK-33）；描述保存后按 itemKey 独立失效。 */
   itemExternalLinks: (itemKey: string) =>
     ['work-items', itemKey, 'external-links'] as const,
+  /** 工作项自身及后代挂载的迭代聚合。 */
+  itemIterations: (itemKey: string) => ['work-items', itemKey, 'iterations'] as const,
   /** 评论分页（created_at 倒序：第 1 页为最新，前端渲染时按时间正序重排）。 */
   comments: (itemKey: string, query: ItemPageQueryKey) =>
     ['work-items', itemKey, 'comments', normalizeItemPageQuery(query)] as const,
@@ -199,6 +201,13 @@ function normalizeScopeKey(scope: string | null | undefined): string {
 export const iterationKeys = {
   all: (projectKey: string) => ['projects', normalizeScopeKey(projectKey), 'iterations'] as const,
   list: (projectKey: string) => [...iterationKeys.all(projectKey), 'list'] as const,
+}
+
+/** 迭代阶段设置（项目设置 · 迭代阶段）。 */
+export const iterationStageKeys = {
+  all: (projectKey: string) =>
+    ['projects', normalizeScopeKey(projectKey), 'settings', 'iteration-stages'] as const,
+  settings: (projectKey: string) => [...iterationStageKeys.all(projectKey), 'detail'] as const,
 }
 
 /** 里程碑（M3-2 / 设计 §5.6）。 */

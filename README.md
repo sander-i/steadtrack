@@ -29,11 +29,12 @@ SteadTrack 是一个轻量级项目管理与协作平台，覆盖项目、成员
 steadtrack/
 ├─ backend/                 # Spring Boot 3.5 / Java 21 后端 API（com.steadtrack）
 ├─ frontend/                # Vue 3.5 + Vite + TypeScript strict 前端
-├─ db/migration/            # Flyway 迁移源文件（与 backend/src/main/resources/db/migration 同步）
+├─ db/migration/            # Flyway 迁移源文件（与 backend/steadtrack-bootstrap/src/main/resources/db/migration 同步）
 ├─ deploy/
 │  ├─ nginx/                # nginx 主配置与站点配置示例
 │  ├─ backup/               # PostgreSQL 定时备份脚本
 │  └─ certs/                # TLS 证书挂载点（不入库）
+├─ plugins/                 # 外部集成插件目录（运行时加载，jar 不入库）
 ├─ tools/ai-executor/       # 可选远程 AI 执行器客户端（Python 标准库）
 ├─ docs/                    # 架构设计、数据库设计、部署手册与执行器契约
 ├─ .github/                 # CI 工作流、Issue/PR 模板
@@ -63,8 +64,13 @@ java -version
 ```bash
 cd backend
 mvn test            # 编译 + 单元测试 + ArchUnit 架构守护
-mvn verify          # 含 Testcontainers（PostgreSQL 16）集成测试与覆盖率校验
+mvn verify          # 编译、单测、ArchUnit、Testcontainers 集成测试与 70% 汇总行覆盖率检查
+# 可执行包位于 backend/steadtrack-bootstrap/target/steadtrack-api.jar
 ```
+
+集成插件从 `plugins/` 只读加载。启用 `STEADTRACK_PLUGINS_VERIFY_CHECKSUM=true` 时，在插件旁提供同名 `.jar.sha256` 文件，首列为可信发布方的 SHA-256 摘要。仅部署可信插件，PF4J 的类加载隔离不提供进程沙箱。
+
+托管凭据前，通过部署环境注入 `STEADTRACK_INTEGRATION_MASTER_KEY`（32 字节随机密钥的 Base64 编码）和 `STEADTRACK_INTEGRATION_ACTIVE_KEY_VERSION`。轮换时通过 Spring 配置 `steadtrack.integrations.crypto.master-keys[版本号]` 保留旧密钥，直到对应凭据和 Webhook 密钥全部重写。
 
 ### 3. 前端
 

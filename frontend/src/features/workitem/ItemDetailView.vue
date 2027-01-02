@@ -54,6 +54,7 @@ import { releaseKeys } from '@/features/release/releaseQueryKeys'
 import ItemFormDialog from '@/features/workitem/ItemFormDialog.vue'
 import CommentThread from '@/features/workitem/components/CommentThread.vue'
 import ExternalLinksSection from '@/features/workitem/components/ExternalLinksSection.vue'
+import ItemLinkedIterations from '@/features/workitem/components/ItemLinkedIterations.vue'
 import ItemChildrenSection from '@/features/workitem/components/ItemChildrenSection.vue'
 import ItemPerson from '@/features/workitem/components/ItemPerson.vue'
 import ItemPriorityTag from '@/features/workitem/components/ItemPriorityTag.vue'
@@ -1124,6 +1125,14 @@ function backToList(): void {
             <!-- eslint-disable-next-line vue/no-v-html -- descriptionHtml 已经过 markdown-it + DOMPurify 清洗 -->
             <div v-if="item.description" class="md" v-html="descriptionHtml" />
             <div v-else class="detail-empty">暂无描述</div>
+          </section>
+
+          <section class="detail-section" data-test="workitem-linked-iterations-section">
+            <ItemLinkedIterations
+              :item-key="item.itemKey"
+              :project-key="projectKey"
+              :show-empty="item.type === 'REQUIREMENT'"
+            />
           </section>
 
           <ExternalLinksSection :item-key="item.itemKey" />

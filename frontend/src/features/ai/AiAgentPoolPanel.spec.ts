@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { ApiError } from '@/api/types'
-import type { AiExecutorNode } from '@/api/ai'
 import AiAgentPoolPanel from './AiAgentPoolPanel.vue'
 import {
   makeAgentPoolSummary,
@@ -163,16 +162,6 @@ function mountPanel(overrides: Partial<PanelProps> = {}) {
     },
     global: { stubs },
   })
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
 }
 
 async function settle(): Promise<void> {
@@ -474,7 +463,7 @@ describe('AiAgentPoolPanel', () => {
     expect(row1.get('[data-test="ai-agent-pool-node-override-at"]').text()).toContain(
       '2026-12-18 11:00',
     )
-    expect(row1.find('[data-test="ai-agent-pool-force-online"]').exists()).toBe(true)
+    expect(row1.find('[data-test="ai-agent-pool-force-online"]').exists()).toBe(false)
     expect(row1.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(false)
     expect(row1.find('[data-test="ai-agent-pool-cancel-override"]').exists()).toBe(true)
 
@@ -486,62 +475,15 @@ describe('AiAgentPoolPanel', () => {
     expect(row2.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(true)
   })
 
-  it('管理员强制上线：调用 API、本地覆盖节点与汇总、emit changed、提示成功、请求中禁用按钮', async () => {
+  it('已移除强制上线：即使节点离线且无覆盖也不渲染强制上线按钮', () => {
     const config = makeGlobalConfig({
       executorNodes: makeExecutorNodes(),
       agentPoolSummary: makeAgentPoolSummary({ total: 2, online: 1, offline: 1, activeJobs: 1 }),
     })
-    const updated: AiExecutorNode = makeExecutorNode({
-      id: 'node-2',
-      name: 'runner-2',
-      status: 'OFFLINE',
-      online: true,
-      activeJobs: 0,
-      heartbeatStatus: 'OFFLINE',
-      manualOverride: 'ONLINE',
-    })
-    const pending = deferred<AiExecutorNode>()
-    mocks.setAiExecutorNodeManualOverride.mockReturnValueOnce(pending.promise)
     const wrapper = mountPanel({ config })
-
-    await wrapper.get('[data-test="ai-agent-pool-row"][data-node-id="node-2"] [data-test="ai-agent-pool-force-online"]').trigger('click')
-    await settle()
-
-    expect(mocks.setAiExecutorNodeManualOverride).toHaveBeenCalledWith('node-2', 'ONLINE')
-    const clicked = wrapper.get(
-      '[data-test="ai-agent-pool-row"][data-node-id="node-2"] [data-test="ai-agent-pool-force-online"]',
-    )
-    expect(clicked.attributes('disabled')).toBeDefined()
-    expect(clicked.attributes('data-loading')).toBe('true')
-    expect(
-      wrapper
-        .get(
-          '[data-test="ai-agent-pool-row"][data-node-id="node-1"] [data-test="ai-agent-pool-force-offline"]',
-        )
-        .attributes('disabled'),
-    ).toBeDefined()
-
-    pending.resolve(updated)
-    await settle()
-
-    expect(mocks.success).toHaveBeenCalledWith('已将节点「runner-2」强制上线')
-    expect(wrapper.emitted('changed')).toHaveLength(1)
-    expect(wrapper.emitted('changed')?.[0]?.[0]).toEqual(updated)
-    const row = wrapper.get('[data-test="ai-agent-pool-row"][data-node-id="node-2"]')
-    expect(row.get('[data-test="ai-agent-pool-node-status"]').text()).toBe('在线')
-    expect(row.get('[data-test="ai-agent-pool-node-status"]').attributes('data-online')).toBe(
-      'true',
-    )
-    expect(row.get('[data-test="ai-agent-pool-node-override"]').text()).toBe('手动覆盖：强制上线')
-    expect(row.find('[data-test="ai-agent-pool-force-online"]').exists()).toBe(false)
-    expect(row.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(true)
-    expect(row.find('[data-test="ai-agent-pool-cancel-override"]').exists()).toBe(true)
-    expect(wrapper.get('[data-test="ai-agent-pool-stat-online"] .stat-card__value').text()).toBe(
-      '2',
-    )
-    expect(wrapper.get('[data-test="ai-agent-pool-stat-offline"] .stat-card__value').text()).toBe(
-      '0',
-    )
+    const offlineRow = wrapper.get('[data-test="ai-agent-pool-row"][data-node-id="node-2"]')
+    expect(offlineRow.find('[data-test="ai-agent-pool-force-online"]').exists()).toBe(false)
+    expect(offlineRow.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(true)
   })
 
   it('管理员强制下线与取消覆盖：调用对应 API 并 emit changed', async () => {
@@ -618,7 +560,7 @@ describe('AiAgentPoolPanel', () => {
 
     await wrapper
       .get(
-        '[data-test="ai-agent-pool-row"][data-node-id="node-2"] [data-test="ai-agent-pool-force-online"]',
+        '[data-test="ai-agent-pool-row"][data-node-id="node-2"] [data-test="ai-agent-pool-force-offline"]',
       )
       .trigger('click')
     await settle()
@@ -629,13 +571,13 @@ describe('AiAgentPoolPanel', () => {
     expect(wrapper.emitted('changed')).toBeUndefined()
     expect(mocks.success).not.toHaveBeenCalled()
     expect(
-      row.get('[data-test="ai-agent-pool-force-online"]').attributes('disabled'),
+      row.get('[data-test="ai-agent-pool-force-offline"]').attributes('disabled'),
     ).toBeUndefined()
 
     mocks.setAiExecutorNodeManualOverride.mockRejectedValueOnce(
       new ApiError({ code: 7001, message: 'feature disabled' }),
     )
-    await row.get('[data-test="ai-agent-pool-force-online"]').trigger('click')
+    await row.get('[data-test="ai-agent-pool-force-offline"]').trigger('click')
     await settle()
     expect(wrapper.find('[data-test="ai-agent-pool-feature-disabled"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="ai-agent-pool-body"]').exists()).toBe(false)
@@ -1103,7 +1045,7 @@ describe('AiAgentPoolPanel', () => {
     expect(mocks.createAiExecutorEnrollCode).toHaveBeenCalledWith({
       nodeName: 'claude-win',
       ttlMinutes: 30,
-      maxUses: 1,
+      maxUses: 64,
     })
     expect(wrapper.get('[data-test="ai-node-enroll-code"]').text()).toBe(created.code)
     expect(wrapper.get('[data-test="ai-node-enroll-records-open"]').text()).toContain('接入码记录（1）')
@@ -1485,5 +1427,75 @@ describe('AiAgentPoolPanel', () => {
     await wrapper.get('[data-test="ai-node-enroll-history-toggle"]').trigger('click')
     expect(wrapper.findAll('[data-test="ai-node-enroll-inline-row"]')).toHaveLength(2)
     expect(wrapper.get('[data-test="ai-node-enroll-inline"]').text()).toContain('STEADTRACK-USED…')
+  })
+
+  it('Agent 池按 LEGACY / per-agent / aggregate 分组展示，并用不同色标区分 REGENT 形态', async () => {
+    const config = makeGlobalConfig({
+      executorNodes: [
+        makeExecutorNode({
+          id: 'node-legacy',
+          name: 'legacy-runner',
+          apiProtocol: 'LEGACY',
+        }),
+        makeExecutorNode({
+          id: 'node-per-agent',
+          name: 'regent-win-7f3a9c2e-claude',
+          apiProtocol: 'REGENT',
+          capabilities: {
+            agentId: 'claude',
+            model: 'claude-sonnet-4-5',
+            stages: ['CODING'],
+            platform: 'win32',
+            hostname: 'win',
+          },
+        }),
+        makeExecutorNode({
+          id: 'node-aggregate',
+          name: 'regent-win-9c04ab71',
+          apiProtocol: 'REGENT',
+          capabilities: {
+            stages: ['CODING', 'TESTING'],
+            platform: 'win32',
+            hostname: 'win',
+            agents: [
+              { agentId: 'claude', model: 'claude-sonnet-4-5', agentClass: 'main' },
+              { agentId: 'dsh', model: 'deepseek-v4', agentClass: 'subagent' },
+            ],
+          },
+        }),
+      ],
+      agentPoolSummary: makeAgentPoolSummary({ total: 3, online: 3, offline: 0, activeJobs: 0 }),
+    })
+    const wrapper = mountPanel({ config })
+
+    const groups = wrapper.findAll('.agent-group')
+    expect(groups.map((g) => g.attributes('data-kind'))).toEqual([
+      'LEGACY',
+      'PER_AGENT',
+      'AGGREGATE',
+    ])
+    expect(groups[0]!.get('[data-test="ai-agent-pool-group-title"]').text()).toBe('LEGACY')
+    expect(groups[1]!.get('[data-test="ai-agent-pool-group-title"]').text()).toBe('per-agent')
+    expect(groups[2]!.get('[data-test="ai-agent-pool-group-title"]').text()).toBe('aggregate')
+    expect(groups[0]!.findAll('[data-test="ai-agent-pool-row"]')).toHaveLength(1)
+    expect(groups[1]!.findAll('[data-test="ai-agent-pool-row"]')).toHaveLength(1)
+    expect(groups[2]!.findAll('[data-test="ai-agent-pool-row"]')).toHaveLength(1)
+    expect(groups[2]!.text()).toContain('单个节点聚合多个 agent')
+
+    const legacyKind = wrapper.get(
+      '[data-test="ai-agent-pool-row"][data-node-id="node-legacy"] [data-test="ai-agent-pool-node-kind"]',
+    )
+    expect(legacyKind.text()).toBe('LEGACY')
+    expect(legacyKind.classes()).toContain('kind-chip--legacy')
+    const perAgentKind = wrapper.get(
+      '[data-test="ai-agent-pool-row"][data-node-id="node-per-agent"] [data-test="ai-agent-pool-node-kind"]',
+    )
+    expect(perAgentKind.text()).toBe('per-agent')
+    expect(perAgentKind.classes()).toContain('kind-chip--per-agent')
+    const aggregateKind = wrapper.get(
+      '[data-test="ai-agent-pool-row"][data-node-id="node-aggregate"] [data-test="ai-agent-pool-node-kind"]',
+    )
+    expect(aggregateKind.text()).toBe('aggregate')
+    expect(aggregateKind.classes()).toContain('kind-chip--aggregate')
   })
 })

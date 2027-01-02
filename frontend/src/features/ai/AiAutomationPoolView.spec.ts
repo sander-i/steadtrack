@@ -857,13 +857,18 @@ describe('AiAutomationPoolView', () => {
     await settle()
     expect(mocks.takeoverAiJob).toHaveBeenCalledWith('101', null)
 
-    mocks.prompt.mockResolvedValueOnce({ value: ' 补充测试 ' })
     await wrapper.get('[data-test="ai-job-retry"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-test="ai-retry-dialog"]').exists()).toBe(true)
+    expect(mocks.retryAiJob).not.toHaveBeenCalled()
+    await wrapper.get('[data-test="ai-retry-feedback"]').setValue(' 补充测试 ')
+    await wrapper.get('[data-test="ai-retry-confirm"]').trigger('click')
     await settle()
     expect(mocks.retryAiJob).toHaveBeenCalledWith('101', {
       feedback: '补充测试',
       idempotencyKey: expect.stringMatching(/^retry-/),
     })
+    expect(wrapper.find('[data-test="ai-retry-dialog"]').exists()).toBe(false)
 
     mocks.takeoverAiJob.mockRejectedValueOnce(new ApiError({ code: 7001, message: 'disabled' }))
     mocks.prompt.mockResolvedValueOnce({ value: '' })
@@ -1403,6 +1408,10 @@ describe('AiAutomationPoolView', () => {
       .find((btn) => btn.text().includes('重试任务'))
     expect(retryBtn).toBeTruthy()
     await retryBtn!.trigger('click')
+    await settle()
+    expect(wrapper.find('[data-test="ai-retry-dialog"]').exists()).toBe(true)
+    await wrapper.get('[data-test="ai-retry-feedback"]').setValue('测试原因')
+    await wrapper.get('[data-test="ai-retry-confirm"]').trigger('click')
     await settle()
     expect(mocks.retryAiJob).toHaveBeenCalledWith('701', {
       feedback: '测试原因',
@@ -2472,5 +2481,47 @@ describe('AiAutomationPoolView', () => {
         .findAll('[data-test="timeline-event"]')
         .map((node) => node.text()),
     ).toContain('已人工指派执行节点 win-gemini，创建新任务 #402')
+  })
+
+  it('重试弹窗：可选「补充文档绝对路径」；取消不提交；未勾选时不发送 includeAbsoluteDocPaths', async () => {
+    listState = { list: [makePoolJob({ id: '101', canRetry: true })], total: 1 }
+    const { wrapper } = await mountPool()
+
+    // 取消弹窗：不触发请求
+    await wrapper.get('[data-test="ai-job-retry"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-test="ai-retry-dialog"]').exists()).toBe(true)
+    await wrapper.get('[data-test="ai-retry-cancel"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-test="ai-retry-dialog"]').exists()).toBe(false)
+    expect(mocks.retryAiJob).not.toHaveBeenCalled()
+
+    // 勾选「补充文档绝对路径」后提交
+    await wrapper.get('[data-test="ai-job-retry"]').trigger('click')
+    await settle()
+    await wrapper.get('[data-test="ai-retry-feedback"]').setValue('请补充文档路径')
+    const checkbox = wrapper.get('[data-test="ai-retry-include-abs-paths"]')
+    expect((checkbox.element as HTMLInputElement).checked).toBe(false)
+    await checkbox.setValue(true)
+    await wrapper.get('[data-test="ai-retry-confirm"]').trigger('click')
+    await settle()
+
+    expect(mocks.retryAiJob).toHaveBeenCalledWith('101', {
+      feedback: '请补充文档路径',
+      idempotencyKey: expect.stringMatching(/^retry-/),
+      includeAbsoluteDocPaths: true,
+    })
+    expect(mocks.prompt).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="ai-retry-dialog"]').exists()).toBe(false)
+
+    // 默认不勾选时不发送新字段
+    await wrapper.get('[data-test="ai-job-retry"]').trigger('click')
+    await settle()
+    await wrapper.get('[data-test="ai-retry-confirm"]').trigger('click')
+    await settle()
+    expect(mocks.retryAiJob).toHaveBeenLastCalledWith('101', {
+      feedback: null,
+      idempotencyKey: expect.stringMatching(/^retry-/),
+    })
   })
 })

@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/types'
 import {
+  AI_NODE_KIND_META,
   aiJobLiveStatus,
+  aiNodeKind,
   aiJobStatusText,
   aiJobStatusTone,
   buildStageProgress,
@@ -696,5 +698,27 @@ describe('事件时间线展示辅助', () => {
       isLive: false,
     })
     expect(aiJobLiveStatus(null).elapsedText).toBe('—')
+  })
+
+  it('aiNodeKind 区分 LEGACY、REGENT per-agent 与 aggregate，并暴露分组展示元数据', () => {
+    expect(aiNodeKind({ apiProtocol: 'LEGACY', capabilities: {} })).toBe('LEGACY')
+    expect(aiNodeKind({ apiProtocol: 'REGENT', capabilities: { agentId: 'claude' } })).toBe(
+      'PER_AGENT',
+    )
+    expect(
+      aiNodeKind({
+        apiProtocol: 'REGENT',
+        capabilities: {
+          stages: ['CODING'],
+          agents: [{ agentId: 'claude' }, { agentId: 'dsh' }],
+        },
+      }),
+    ).toBe('AGGREGATE')
+    // 空 agents 数组按后端同一口径视作 per-agent
+    expect(aiNodeKind({ apiProtocol: 'REGENT', capabilities: { agents: [] } })).toBe('PER_AGENT')
+    expect(AI_NODE_KIND_META.LEGACY.label).toBe('LEGACY')
+    expect(AI_NODE_KIND_META.PER_AGENT.label).toBe('per-agent')
+    expect(AI_NODE_KIND_META.AGGREGATE.label).toBe('aggregate')
+    expect(AI_NODE_KIND_META.AGGREGATE.tagClass).not.toBe(AI_NODE_KIND_META.PER_AGENT.tagClass)
   })
 })

@@ -62,6 +62,9 @@ export function makeJob(overrides: Partial<AiJob> = {}): AiJob {
     errorMessage: null,
     leaseOwner: null,
     targetNode: null,
+    targetAgent: null,
+    thinkingLevel: null,
+    regentResult: null,
     leaseExpiresAt: null,
     heartbeatAt: null,
     nextAttemptAt: null,
@@ -214,6 +217,11 @@ export function makeProjectConfig(overrides: Partial<AiProjectConfig> = {}): AiP
         lastHeartbeatAt: '2026-12-18T01:59:00Z',
         activeJobs: 1,
         capabilities: { stages: ['CODING', 'TESTING'] },
+        apiProtocol: 'LEGACY',
+        agentClass: null,
+        agents: [],
+        effectiveMaxConcurrency: 1,
+        lastClaimAt: null,
       },
     ],
     recentChanges: [
@@ -364,6 +372,11 @@ export function makeExecutorNode(overrides: Partial<AiExecutorNode> = {}): AiExe
     appliedConfigVersion: null,
     appliedConfig: {},
     configSynced: false,
+    apiProtocol: 'LEGACY',
+    agentClass: null,
+    agents: [],
+    effectiveMaxConcurrency: 1,
+    lastClaimAt: null,
     ...overrides,
   }
 }

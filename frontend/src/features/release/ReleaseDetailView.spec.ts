@@ -27,6 +27,7 @@ const apiMocks = vi.hoisted(() => ({
   unfreezeJointIteration: vi.fn(),
   updateJointIterationMembers: vi.fn(),
   listReleaseCandidates: vi.fn(),
+  listIterationStageSettings: vi.fn(),
   rollbackJointIteration: vi.fn(),
   cancelJointIteration: vi.fn(),
   confirm: vi.fn(),
@@ -48,6 +49,14 @@ vi.mock('@/api/releases', async (importOriginal) => {
     listReleaseCandidates: apiMocks.listReleaseCandidates,
     rollbackJointIteration: apiMocks.rollbackJointIteration,
     cancelJointIteration: apiMocks.cancelJointIteration,
+  }
+})
+
+vi.mock('@/api/iterations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/iterations')>()
+  return {
+    ...actual,
+    listIterationStageSettings: apiMocks.listIterationStageSettings,
   }
 })
 
@@ -262,6 +271,7 @@ describe('ReleaseDetailView', () => {
     )
     apiMocks.updateJointIterationMembers.mockResolvedValue(makeDetail({ currentRevision: 4 }))
     apiMocks.listReleaseCandidates.mockResolvedValue([])
+    apiMocks.listIterationStageSettings.mockResolvedValue({ version: '1', stages: [] })
     apiMocks.rollbackJointIteration.mockResolvedValue(makeDetail({ status: 'ROLLED_BACK' }))
   })
 
@@ -628,5 +638,72 @@ describe('ReleaseDetailView', () => {
       { silentError: true },
     )
     queued.wrapper.unmount()
+  })
+
+  it('详情页展示所属环境徽标，失败现场直达 GitLab 优先 MR，并展示真实流水线链接', async () => {
+    apiMocks.fetchJointIteration.mockResolvedValue(
+      makeDetail({
+        iterationStage: 'INTEGRATION_TEST',
+        selectedRevision: makeRevisionDetail({
+          status: 'VALIDATION_FAILED',
+          failureReason: '单元测试失败',
+          validationReport: {
+            summary: '流水线失败',
+            pipeline: {
+              status: 'failed',
+              url: 'https://gitlab.example.com/team/steadtrack/-/pipelines/9',
+            },
+          },
+        }),
+      }),
+    )
+    const { wrapper } = await mountDetail()
+    expect(wrapper.get('[data-test="detail-env-tag"]').text()).toBe('集成测试 sit')
+    const jump = wrapper.get('[data-test="failure-gitlab-link"]')
+    expect(jump.attributes('href')).toBe(
+      'https://gitlab.example.com/team/steadtrack/-/merge_requests/215',
+    )
+    expect(jump.attributes('target')).toBe('_blank')
+    expect(jump.attributes('rel')).toBe('noopener noreferrer')
+    const pipeline = wrapper.get('[data-test="integration-pipeline-link"]')
+    expect(pipeline.attributes('href')).toBe(
+      'https://gitlab.example.com/team/steadtrack/-/pipelines/9',
+    )
+    expect(pipeline.text()).toContain('查看流水线（failed）')
+  })
+
+  it('无 MR/分支/流水线 URL 时不渲染死链，仅展示状态与占位', async () => {
+    apiMocks.fetchJointIteration.mockResolvedValue(
+      makeDetail({
+        iterationStage: 'DEV',
+        selectedRevision: makeRevisionDetail({
+          status: 'VALIDATION_FAILED',
+          failureReason: '构建失败',
+          mrIid: null,
+          mrUrl: null,
+          integrationBranch: null,
+          validationReport: {},
+        }),
+      }),
+    )
+    const { wrapper } = await mountDetail()
+    expect(wrapper.get('[data-test="detail-env-tag"]').text()).toBe('阶段：开发')
+    expect(wrapper.find('[data-test="failure-gitlab-link"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="integration-mr-link"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="integration-no-mr"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="integration-pipeline-link"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="integration-no-pipeline"]').exists()).toBe(true)
+  })
+
+  it('项目禁用迭代阶段后详情页环境徽标显示已禁用，不冒充环境', async () => {
+    apiMocks.listIterationStageSettings.mockResolvedValue({
+      version: '1',
+      stages: [{ stageCode: 'INTEGRATION_TEST', label: '集成测试', order: 3, enabled: false }],
+    })
+    apiMocks.fetchJointIteration.mockResolvedValue(
+      makeDetail({ iterationStage: 'INTEGRATION_TEST' }),
+    )
+    const { wrapper } = await mountDetail()
+    expect(wrapper.get('[data-test="detail-env-tag"]').text()).toBe('集成测试（已禁用）')
   })
 })

@@ -8,20 +8,24 @@ import {
   createMilestone,
   deleteIteration,
   deleteMilestone,
+  listIterationStageSettings,
   listIterations,
   listMilestones,
   updateIteration,
   updateMilestone,
   type IterationRecord,
   type IterationStatus,
+  type IterationWorkItemSummary,
   type MilestoneRecord,
 } from '@/api/iterations'
 import { fetchProjectRole } from '@/api/projects'
-import { iterationKeys, milestoneKeys, qk } from '@/api/queryKeys'
+import { fetchProjectWorkspace } from '@/api/ai'
+import { iterationKeys, iterationStageKeys, milestoneKeys, qk } from '@/api/queryKeys'
 import { invalidateIterations, invalidateMilestones } from '@/api/invalidation'
 import {
   isActiveJointIterationStatus,
   listJointIterations,
+  listReleaseBranches,
   listReleaseCandidates,
   type DeliveryCandidateResponse,
   type JointIterationDetailResponse,
@@ -37,6 +41,12 @@ import {
   resolveReleaseErrorMessage,
 } from '@/features/release/releaseFormat'
 import { releaseKeys } from '@/features/release/releaseQueryKeys'
+import {
+  iterationStageLabel,
+  iterationStageTagType,
+  normalizeStageSettings,
+} from '@/features/project/iterationStage'
+import IterationWorkItemPicker from '@/features/project/IterationWorkItemPicker.vue'
 import { formatDateOnly } from '@/features/workitem/itemFormat'
 import { errorMessage } from '@/utils/error'
 
@@ -46,26 +56,9 @@ import { errorMessage } from '@/utils/error'
  * - 上半区迭代表：名称、状态、起止、进度、操作；
  * - 下半区里程碑表：名称、日期、达成开关、进度、操作；
  * - 无 MANAGE_ITERATION 时只读展示，隐藏新建 / 编辑 / 删除入口；
- * - 3014 名称重复、3015 已有进行中迭代、3016 仍被引用均就地提示。
+ * - 3014 名称重复、3016 仍被引用均就地提示；
+ * - 阶段选项读取项目阶段设置，只显示启用阶段；基线分支来自项目仓库分支。
  */
-const ITERATION_STATUS_OPTIONS: ReadonlyArray<{ value: IterationStatus; label: string }> = [
-  { value: 'PLANNED', label: '计划中' },
-  { value: 'ACTIVE', label: '进行中' },
-  { value: 'COMPLETED', label: '已完成' },
-]
-
-const ITERATION_STATUS_LABELS: Record<IterationStatus, string> = {
-  PLANNED: '计划中',
-  ACTIVE: '进行中',
-  COMPLETED: '已完成',
-}
-
-const ITERATION_STATUS_TAG: Record<IterationStatus, 'info' | 'success' | 'primary'> = {
-  PLANNED: 'info',
-  ACTIVE: 'success',
-  COMPLETED: 'primary',
-}
-
 const { projectKey, project } = useProjectContext()
 const queryClient = useQueryClient()
 const router = useRouter()
@@ -97,6 +90,66 @@ const milestonesQuery = useQuery({
   queryFn: () => listMilestones(projectKey.value),
   enabled: computed(() => Boolean(projectKey.value)),
 })
+
+const stageSettingsQuery = useQuery({
+  queryKey: computed(() => iterationStageKeys.settings(projectKey.value)),
+  queryFn: () => listIterationStageSettings(projectKey.value),
+  enabled: computed(() => Boolean(projectKey.value)),
+})
+
+const stageSettings = computed(() =>
+  normalizeStageSettings(stageSettingsQuery.data.value?.stages),
+)
+
+const enabledStageOptions = computed(() =>
+  stageSettings.value
+    .filter((stage) => stage.enabled)
+    .map((stage) => ({ value: stage.stageCode, label: stage.label })),
+)
+
+const workspaceQuery = useQuery({
+  queryKey: computed(() => ['projects', projectKey.value, 'workspace'] as const),
+  queryFn: () => fetchProjectWorkspace(projectKey.value),
+  enabled: computed(() => Boolean(projectKey.value)),
+  retry: false,
+})
+
+/** 项目绑定仓库时基线分支必填（repositoryUrl / gitlabProjectId 任一配置）。 */
+const repositoryConfigured = computed(() => {
+  const workspace = workspaceQuery.data.value
+  if (!workspace) {
+    return false
+  }
+  return Boolean(workspace.repositoryUrl?.trim() || workspace.gitlabProjectId?.trim())
+})
+
+function stageLabelFor(status: string, label?: string | null): string {
+  const fromSettings = stageSettings.value.find((stage) => stage.stageCode === status)
+  return iterationStageLabel(status, label ?? fromSettings?.label)
+}
+
+/** 状态下拉只展示启用阶段；当前所在禁用阶段保留回显且不可再次选择。 */
+function statusOptionsFor(currentStatus?: string | null): Array<{
+  value: string
+  label: string
+  disabled?: boolean
+}> {
+  const options: Array<{ value: string; label: string; disabled?: boolean }> =
+    enabledStageOptions.value.map((option) => ({ ...option }))
+  if (currentStatus && !options.some((option) => option.value === currentStatus)) {
+    const fromSettings = stageSettings.value.find((stage) => stage.stageCode === currentStatus)
+    options.push({
+      value: currentStatus,
+      label: `${iterationStageLabel(currentStatus, fromSettings?.label)}（已禁用）`,
+      disabled: true,
+    })
+  }
+  return options
+}
+
+function defaultStageCode(): string {
+  return enabledStageOptions.value[0]?.value ?? 'DEV'
+}
 
 const releasesQuery = useQuery({
   queryKey: computed(() => releaseKeys.list(projectKey.value, { page: 1, size: 100 })),
@@ -258,10 +311,6 @@ function setKnownError(target: typeof iterationError, error: unknown): void {
     target.value = '名称已被同项目的其他迭代 / 里程碑占用（HTTP 409，错误码 3014），请换一个名称。'
     return
   }
-  if (error.code === 3015) {
-    target.value = '项目已有进行中的迭代（HTTP 409，错误码 3015），请先把当前迭代标记为已完成。'
-    return
-  }
   if (error.code === 3016) {
     target.value = '该条目仍被工作项引用（HTTP 409，错误码 3016），请先把相关工作项移出后再删除。'
     return
@@ -280,6 +329,9 @@ function setKnownError(target: typeof iterationError, error: unknown): void {
 /** el-table 的 slot row 类型为 DefaultRow；调用业务函数前收窄。 */
 function asIteration(row: unknown): IterationRecord {
   return row as IterationRecord
+}
+function itemsForIteration(row: IterationRecord): IterationWorkItemSummary[] {
+  return row.items ?? []
 }
 function asMilestone(row: unknown): MilestoneRecord {
   return row as MilestoneRecord
@@ -306,7 +358,7 @@ async function onIterationStatusChange(row: IterationRecord, value: unknown): Pr
   iterationError.value = ''
   try {
     await updateIteration(projectKey.value, row.id, { status })
-    ElMessage.success(`迭代「${row.name}」状态已改为「${ITERATION_STATUS_LABELS[status]}」`)
+    ElMessage.success(`迭代「${row.name}」已切换到「${stageLabelFor(status)}」`)
     invalidateIterationSurfaces()
   } catch (error) {
     setKnownError(iterationError, error)
@@ -328,6 +380,8 @@ interface IterationFormState {
   name: string
   goal: string
   status: IterationStatus
+  baseBranch: string
+  itemIds: string[]
   startDate: string
   endDate: string
   sort: number
@@ -336,18 +390,83 @@ interface IterationFormState {
 const iterationForm = reactive<IterationFormState>({
   name: '',
   goal: '',
-  status: 'PLANNED',
+  status: 'DEV',
+  baseBranch: '',
+  itemIds: [],
   startDate: '',
   endDate: '',
   sort: 0,
 })
 
-const iterationRules: FormRules = {
+const iterationRules = computed<FormRules>(() => ({
   name: [
     { required: true, message: '请输入迭代名称', trigger: 'blur' },
     { max: 64, message: '迭代名称最多 64 个字符', trigger: 'blur' },
   ],
   goal: [{ max: 512, message: '迭代目标最多 512 个字符', trigger: 'blur' }],
+  baseBranch: repositoryConfigured.value
+    ? [{ required: true, message: '请选择基线分支', trigger: 'change' }]
+    : [],
+}))
+
+const editingInitialItems = ref<IterationWorkItemSummary[]>([])
+const branchOptions = ref<string[]>([])
+const defaultBranch = ref('')
+const branchLoading = ref(false)
+
+const branchSelectOptions = computed(() => {
+  const options = new Set<string>()
+  if (defaultBranch.value) {
+    options.add(defaultBranch.value)
+  }
+  for (const branch of branchOptions.value) {
+    if (branch) {
+      options.add(branch)
+    }
+  }
+  if (iterationForm.baseBranch) {
+    options.add(iterationForm.baseBranch)
+  }
+  return [...options]
+})
+
+function branchOptionLabel(branch: string): string {
+  return branch === defaultBranch.value ? `${branch}（默认）` : branch
+}
+
+async function loadBranches(keyword = ''): Promise<void> {
+  if (!projectKey.value || branchLoading.value) {
+    return
+  }
+  branchLoading.value = true
+  try {
+    const result = await listReleaseBranches(projectKey.value, keyword || undefined, {
+      silentError: true,
+    })
+    if (result.defaultBranch) {
+      defaultBranch.value = result.defaultBranch
+    }
+    const merged = new Set([...branchOptions.value, ...(result.branches ?? [])])
+    branchOptions.value = [...merged]
+    if (!iterationForm.baseBranch) {
+      const fallback =
+        defaultBranch.value || workspaceQuery.data.value?.defaultBranch?.trim() || ''
+      if (fallback) {
+        iterationForm.baseBranch = fallback
+      }
+    }
+  } catch {
+    const fallback = workspaceQuery.data.value?.defaultBranch?.trim() || ''
+    if (!iterationForm.baseBranch && fallback) {
+      iterationForm.baseBranch = fallback
+    }
+  } finally {
+    branchLoading.value = false
+  }
+}
+
+function searchBranches(keyword: string): void {
+  void loadBranches(keyword.trim())
 }
 
 const nextIterationSort = computed(
@@ -361,12 +480,17 @@ function openIterationCreate(): void {
   editingIterationId.value = null
   iterationForm.name = ''
   iterationForm.goal = ''
-  iterationForm.status = 'PLANNED'
+  iterationForm.status = defaultStageCode()
+  iterationForm.baseBranch = workspaceQuery.data.value?.defaultBranch?.trim() || ''
+  iterationForm.itemIds = []
+  editingInitialItems.value = []
   iterationForm.startDate = ''
   iterationForm.endDate = ''
   iterationForm.sort = nextIterationSort.value
   iterationDialogError.value = ''
   iterationDialogVisible.value = true
+  branchOptions.value = []
+  void loadBranches()
 }
 
 function openIterationEdit(row: IterationRecord): void {
@@ -377,11 +501,17 @@ function openIterationEdit(row: IterationRecord): void {
   iterationForm.name = row.name
   iterationForm.goal = row.goal ?? ''
   iterationForm.status = row.status
+  iterationForm.baseBranch = row.baseBranch ?? ''
+  const items = row.items ?? []
+  editingInitialItems.value = items
+  iterationForm.itemIds = items.map((item) => String(item.id))
   iterationForm.startDate = row.startDate ?? ''
   iterationForm.endDate = row.endDate ?? ''
   iterationForm.sort = row.sort
   iterationDialogError.value = ''
   iterationDialogVisible.value = true
+  branchOptions.value = []
+  void loadBranches()
 }
 
 watch(iterationDialogVisible, (open) => {
@@ -397,6 +527,8 @@ const iterationSaveMutation = useMutation({
       name: iterationForm.name.trim(),
       goal: iterationForm.goal.trim(),
       status: iterationForm.status,
+      baseBranch: iterationForm.baseBranch.trim() || null,
+      itemIds: [...new Set(iterationForm.itemIds)],
       startDate: iterationForm.startDate || null,
       endDate: iterationForm.endDate || null,
       sort: iterationForm.sort,
@@ -423,6 +555,10 @@ async function submitIteration(): Promise<void> {
   }
   if (iterationForm.startDate && iterationForm.endDate && iterationForm.endDate < iterationForm.startDate) {
     iterationDialogError.value = '结束日期不能早于开始日期'
+    return
+  }
+  if (repositoryConfigured.value && !iterationForm.baseBranch.trim()) {
+    iterationDialogError.value = '请选择基线分支'
     return
   }
   iterationSaveMutation.mutate()
@@ -644,7 +780,7 @@ async function confirmDeleteMilestone(row: MilestoneRecord): Promise<void> {
         <div>
           <div class="panel__title">迭代</div>
           <div class="panel__sub">
-            每个项目最多 1 个「进行中」迭代 · 共 {{ iterationRows.length }} 个迭代
+            同一阶段可并行多个迭代 · 共 {{ iterationRows.length }} 个迭代
           </div>
         </div>
         <el-button
@@ -685,7 +821,7 @@ async function confirmDeleteMilestone(row: MilestoneRecord): Promise<void> {
             </template>
           </el-table-column>
 
-          <el-table-column label="状态" width="130">
+          <el-table-column label="阶段" width="170">
             <template #default="{ row }">
               <el-select
                 v-if="canWrite"
@@ -693,23 +829,62 @@ async function confirmDeleteMilestone(row: MilestoneRecord): Promise<void> {
                 size="small"
                 :disabled="iterationPending"
                 class="status-select"
+                :data-test="`iteration-stage-select-${asIteration(row).id}`"
                 @change="onIterationStatusChange(asIteration(row), $event)"
               >
                 <el-option
-                  v-for="option in ITERATION_STATUS_OPTIONS"
+                  v-for="option in statusOptionsFor(asIteration(row).status)"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"
+                  :disabled="option.disabled"
                 />
               </el-select>
               <el-tag
                 v-else
                 size="small"
                 effect="plain"
-                :type="ITERATION_STATUS_TAG[asIteration(row).status]"
+                :type="iterationStageTagType(asIteration(row).status)"
               >
-                {{ ITERATION_STATUS_LABELS[asIteration(row).status] }}
+                {{ stageLabelFor(asIteration(row).status, asIteration(row).statusLabel) }}
               </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="基线分支" width="150">
+            <template #default="{ row }">
+              <code
+                v-if="asIteration(row).baseBranch"
+                class="branch-code"
+                data-test="iteration-base-branch"
+              >
+                {{ asIteration(row).baseBranch }}
+              </code>
+              <span v-else class="muted">—</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="关联工作项" min-width="190">
+            <template #default="{ row }">
+              <div class="iteration-items-cell" data-test="iteration-items">
+                <span class="iteration-items-count">
+                  {{ asIteration(row).itemTotal }} 项
+                </span>
+                <span
+                  v-for="item in itemsForIteration(asIteration(row)).slice(0, 3)"
+                  :key="item.id"
+                  class="iteration-item-chip"
+                  :title="`${item.itemKey} ${item.title}`"
+                >
+                  <code>{{ item.itemKey }}</code>
+                </span>
+                <span
+                  v-if="itemsForIteration(asIteration(row)).length > 3"
+                  class="iteration-items-more"
+                >
+                  +{{ itemsForIteration(asIteration(row)).length - 3 }}
+                </span>
+              </div>
             </template>
           </el-table-column>
 
@@ -770,8 +945,8 @@ async function confirmDeleteMilestone(row: MilestoneRecord): Promise<void> {
                   v-if="canManageRelease"
                   size="small"
                   type="primary"
-                  :plain="asIteration(row).status !== 'COMPLETED'"
-                  :text="asIteration(row).status === 'COMPLETED'"
+                  :plain="asIteration(row).status !== 'RELEASED'"
+                  :text="asIteration(row).status === 'RELEASED'"
                   title="将本迭代已验收需求创建为联合迭代集"
                   :loading="creatingReleaseIterationId === asIteration(row).id"
                   data-test="iteration-create-release"
@@ -978,14 +1153,49 @@ async function confirmDeleteMilestone(row: MilestoneRecord): Promise<void> {
             placeholder="本迭代要达成的目标"
           />
         </el-form-item>
+        <el-form-item
+          :label="repositoryConfigured ? '基线分支（必填）' : '基线分支'"
+          prop="baseBranch"
+        >
+          <el-select
+            v-model="iterationForm.baseBranch"
+            filterable
+            remote
+            clearable
+            :remote-method="searchBranches"
+            :loading="branchLoading"
+            :placeholder="defaultBranch ? `默认分支：${defaultBranch}` : '选择基线分支'"
+            no-match-text="无匹配分支"
+            data-test="iteration-base-branch-select"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="branch in branchSelectOptions"
+              :key="branch"
+              :label="branchOptionLabel(branch)"
+              :value="branch"
+            />
+          </el-select>
+          <div v-if="defaultBranch" class="form-hint" data-test="iteration-default-branch">
+            默认分支：<code>{{ defaultBranch }}</code>
+          </div>
+        </el-form-item>
+        <el-form-item label="关联需求 / 任务 / 子需求" prop="itemIds">
+          <IterationWorkItemPicker
+            v-model="iterationForm.itemIds"
+            :project-key="projectKey"
+            :initial-items="editingInitialItems"
+          />
+        </el-form-item>
         <div class="dialog-grid">
-          <el-form-item label="状态" prop="status">
-            <el-select v-model="iterationForm.status" style="width: 100%">
+          <el-form-item label="阶段" prop="status">
+            <el-select v-model="iterationForm.status" style="width: 100%" data-test="iteration-form-stage">
               <el-option
-                v-for="option in ITERATION_STATUS_OPTIONS"
+                v-for="option in statusOptionsFor(editingIterationId ? iterationForm.status : undefined)"
                 :key="option.value"
                 :label="option.label"
                 :value="option.value"
+                :disabled="option.disabled"
               />
             </el-select>
           </el-form-item>
@@ -1239,5 +1449,47 @@ async function confirmDeleteMilestone(row: MilestoneRecord): Promise<void> {
 .iteration-release-empty {
   font-size: 12px;
   color: var(--n-400);
+}
+
+.branch-code {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--n-700);
+}
+
+.iteration-items-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.iteration-items-count {
+  font-size: 12px;
+  color: var(--n-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.iteration-item-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--n-100);
+  font-size: 11px;
+  color: var(--n-700);
+}
+
+.iteration-item-chip code {
+  font-family: var(--font-mono, monospace);
+}
+
+.iteration-items-more {
+  font-size: 11px;
+  color: var(--n-500);
+}
+
+.form-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--n-500);
 }
 </style>

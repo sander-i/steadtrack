@@ -7,21 +7,24 @@ import {
   type AiAgentPoolSummary,
   type AiExecutorNode,
   type AiGlobalConfig,
-  type AiNodeManualOverride,
 } from '@/api/ai'
 import { nodeSlotCapacity } from '@/features/ai/aiDashboardMetrics'
 import {
+  AI_NODE_KIND_META,
+  AI_NODE_KIND_ORDER,
+  aiNodeKind,
   formatAiDateTime,
   isAiErrorCode,
   resolveAiErrorMessage,
+  type AiNodeKind,
 } from '@/features/ai/aiFormat'
 import AiExecutorNodeManager from '@/features/ai/AiExecutorNodeManager.vue'
 
 /**
  * Agent 池（STEADTRACK-35 / STEADTRACK-37 / STEADTRACK-38 / STEADTRACK-59 v3.0）：
  * - 顶部汇总条展示节点总数 / 在线 / 离线 / 活跃任务与槽位占用；
- * - 节点卡片网格（2 列）用 SVG 环形槽位占用图 + 状态标签展示，保留全部既有 data-test；
- * - 管理员可手动强制节点上线 / 下线（强制覆盖心跳自检），取消后恢复心跳自检；
+ * - 节点卡片按 LEGACY / per-agent / aggregate 分组展示（2 列网格），用 SVG 环形槽位占用图 + 状态标签展示，保留全部既有 data-test；
+ * - 管理员可手动强制节点下线（强制覆盖心跳自检），取消后恢复心跳自检；离线节点只能由真实心跳恢复在线；
  * - 能力信息对敏感 key 做隐藏，长内容截断并允许安全换行，不展示任何 token / 密钥。
  */
 const props = defineProps<{
@@ -36,7 +39,7 @@ const emit = defineEmits<{
   (e: 'changed', node: AiExecutorNode): void
 }>()
 
-type OverrideAction = AiNodeManualOverride | 'CLEAR'
+type OverrideAction = 'OFFLINE' | 'CLEAR'
 
 const SENSITIVE_KEY_PATTERN =
   /(token|secret|password|passwd|credential|authorization|auth|api[_-]?key|private[_-]?key|access[_-]?key|service[_-]?key)/i
@@ -97,6 +100,22 @@ const nodes = computed<AiExecutorNode[]>(() => {
   }
   return list
 })
+
+function nodeKind(node: AiExecutorNode): AiNodeKind {
+  return aiNodeKind(node)
+}
+
+function nodeKindMeta(node: AiExecutorNode) {
+  return AI_NODE_KIND_META[nodeKind(node)]
+}
+
+const nodeGroups = computed(() =>
+  AI_NODE_KIND_ORDER.map((kind) => ({
+    kind,
+    meta: AI_NODE_KIND_META[kind],
+    nodes: nodes.value.filter((node) => aiNodeKind(node) === kind),
+  })).filter((group) => group.nodes.length > 0),
+)
 
 watch(
   () => props.config,
@@ -164,7 +183,10 @@ function ringStrokeColor(node: AiExecutorNode): string {
   if (!node.online) {
     return 'rgba(var(--v3-rgb), 0.22)'
   }
-  return slotPercentOf(node) >= 75 ? 'var(--v3-warn)' : 'var(--v3-brand)'
+  if (slotPercentOf(node) >= 75) {
+    return 'var(--v3-warn)'
+  }
+  return nodeKind(node) === 'AGGREGATE' ? '#0f766e' : 'var(--v3-brand)'
 }
 
 function ringDashArray(node: AiExecutorNode): string {
@@ -288,7 +310,7 @@ function overrideText(node: AiExecutorNode): string {
   return `手动覆盖：${MANUAL_OVERRIDE_LABELS[override.toUpperCase()] ?? override}`
 }
 
-function canForce(node: AiExecutorNode, status: AiNodeManualOverride): boolean {
+function canForce(node: AiExecutorNode, status: 'OFFLINE'): boolean {
   if ((node.status ?? '').toUpperCase() === 'DISABLED') {
     return false
   }
@@ -319,9 +341,7 @@ async function changeManualOverride(
         : await setAiExecutorNodeManualOverride(node.id, action)
     localNodeUpdates[node.id] = updated
     emit('changed', updated)
-    if (action === 'ONLINE') {
-      ElMessage.success(`已将节点「${nodeDisplayName(updated)}」强制上线`)
-    } else if (action === 'OFFLINE') {
+    if (action === 'OFFLINE') {
       ElMessage.success(`已将节点「${nodeDisplayName(updated)}」强制下线`)
     } else {
       ElMessage.success(`已取消节点「${nodeDisplayName(updated)}」手动覆盖，恢复心跳自检`)
@@ -334,7 +354,7 @@ async function changeManualOverride(
     const fallback =
       action === 'CLEAR'
         ? '取消手动覆盖失败，请稍后重试'
-        : `强制${action === 'ONLINE' ? '上线' : '下线'}失败，请稍后重试`
+        : '强制下线失败，请稍后重试'
     actionErrors[node.id] = resolveAiErrorMessage(error, fallback)
   } finally {
     if (pendingAction.value?.nodeId === node.id && pendingAction.value.action === action) {
@@ -446,15 +466,32 @@ function refresh(): void {
         <el-empty description="暂无 Agent 节点" :image-size="72" />
       </div>
 
-      <!-- 节点卡片网格（环形槽位占用图 + 标签） -->
-      <div v-else class="agent-grid" data-test="ai-agent-pool-list">
+      <!-- 节点卡片按 LEGACY / per-agent / aggregate 分组 -->
+      <div v-else class="agent-groups" data-test="ai-agent-pool-list">
+        <section
+          v-for="group in nodeGroups"
+          :key="group.kind"
+          class="agent-group"
+          :class="`agent-group--${group.meta.key}`"
+          :data-test="`ai-agent-pool-group-${group.meta.key}`"
+          :data-kind="group.kind"
+        >
+          <header class="agent-group__head">
+            <span class="kind-chip" :class="group.meta.tagClass" data-test="ai-agent-pool-group-title">
+              {{ group.meta.label }}
+            </span>
+            <span class="agent-group__count">{{ group.nodes.length }} 个节点</span>
+            <span class="agent-group__desc">{{ group.meta.description }}</span>
+          </header>
+          <div class="agent-grid">
         <article
-          v-for="node in nodes"
+          v-for="node in group.nodes"
           :key="node.id"
           class="agent-card"
           :class="{ 'is-off': !node.online }"
           data-test="ai-agent-pool-row"
           :data-node-id="node.id"
+          :data-kind="nodeKind(node)"
         >
           <!-- 左侧环形槽位占用图 -->
           <div class="slot-ring" :aria-label="`槽位占用 ${slotPercentOf(node)}%`">
@@ -508,6 +545,14 @@ function refresh(): void {
                 data-test="ai-agent-pool-node-raw-status"
               >
                 {{ node.status }}
+              </span>
+              <span
+                class="kind-chip"
+                :class="nodeKindMeta(node).tagClass"
+                data-test="ai-agent-pool-node-kind"
+                :data-kind="nodeKind(node)"
+              >
+                {{ nodeKindMeta(node).label }}
               </span>
             </div>
 
@@ -632,16 +677,6 @@ function refresh(): void {
           <div class="agent-card__actions">
             <div v-if="editable" class="node-actions">
               <el-button
-                v-if="canForce(node, 'ONLINE')"
-                size="small"
-                :disabled="pendingAction !== null"
-                :loading="isPending(node, 'ONLINE')"
-                data-test="ai-agent-pool-force-online"
-                @click="changeManualOverride(node, 'ONLINE')"
-              >
-                强制上线
-              </el-button>
-              <el-button
                 v-if="canForce(node, 'OFFLINE')"
                 size="small"
                 :disabled="pendingAction !== null"
@@ -680,6 +715,8 @@ function refresh(): void {
             </span>
           </div>
         </article>
+          </div>
+        </section>
       </div>
 
       <!-- 节点与接入码管理 -->
@@ -811,6 +848,63 @@ function refresh(): void {
 .sum-cell__combo small {
   font-size: 13px;
   color: var(--v3-ink-3);
+}
+
+/* ---------- 节点分组与形态色标 ---------- */
+.agent-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.agent-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.agent-group__count {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--v3-ink-2);
+}
+
+.agent-group__desc {
+  font-size: 11.5px;
+  color: var(--v3-ink-3);
+}
+
+.kind-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.kind-chip--legacy {
+  background: rgba(var(--v3-rgb), 0.07);
+  color: var(--v3-ink-3);
+}
+
+.kind-chip--per-agent {
+  background: rgba(var(--v3-rgb), 0.1);
+  color: var(--v3-brand);
+}
+
+.kind-chip--aggregate {
+  background: rgba(15, 118, 110, 0.13);
+  color: #0f766e;
+}
+
+.agent-group--aggregate .agent-card {
+  box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.35);
 }
 
 /* ---------- 2 列节点卡片网格 ---------- */

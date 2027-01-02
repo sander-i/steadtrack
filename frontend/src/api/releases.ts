@@ -480,6 +480,7 @@ export interface JointIterationSummaryResponse {
   projectKey: string
   iterationId: string | null
   iterationName: string | null
+  iterationStage: string | null
   title: string
   baseRef: string
   status: JointIterationStatus
@@ -488,6 +489,8 @@ export interface JointIterationSummaryResponse {
   queuePosition: number | null
   enqueuedAt: string | null
   currentRevisionStatus: ManifestRevisionStatus | null
+  currentRevisionMrUrl: string | null
+  currentRevisionIntegrationBranch: string | null
   riskLevel: RiskLevel | null
   memberCount: number
   unresolvedConflictCount: number
@@ -690,6 +693,7 @@ export interface JointIterationDetailResponse {
   projectKey: string
   iterationId: string | null
   iterationName: string | null
+  iterationStage: string | null
   title: string
   description: string | null
   baseRef: string
@@ -815,6 +819,11 @@ export interface JointIterationDetailQuery {
 
 export interface PublishQueueQuery {
   baseRef?: string
+}
+
+export interface ReleaseBranchesResponse {
+  defaultBranch: string | null
+  branches: string[]
 }
 
 export interface ReleaseRequestOptions {
@@ -1098,6 +1107,20 @@ export function cancelJointIteration(
     url: releaseItemPath(projectKey, releaseId, '/cancel'),
     method: 'POST',
     data: payload,
+    silentError: options.silentError,
+  }).then((res) => res.data)
+}
+
+/** 查询项目远程仓库的分支短名。 */
+export function listReleaseBranches(
+  projectKey: string,
+  keyword?: string,
+  options: ReleaseRequestOptions = {},
+): Promise<ReleaseBranchesResponse> {
+  return request<ReleaseBranchesResponse>({
+    url: `${releasesBasePath(projectKey)}/branches`,
+    method: 'GET',
+    params: compactReleaseParams({ keyword }),
     silentError: options.silentError,
   }).then((res) => res.data)
 }

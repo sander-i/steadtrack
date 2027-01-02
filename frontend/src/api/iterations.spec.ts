@@ -12,12 +12,14 @@ import {
   createMilestone,
   deleteIteration,
   deleteMilestone,
+  listIterationStageSettings,
   listIterations,
   listMilestones,
   updateIteration,
+  updateIterationStageSettings,
   updateMilestone,
 } from './iterations'
-import { iterationKeys, milestoneKeys } from './queryKeys'
+import { iterationKeys, iterationStageKeys, milestoneKeys } from './queryKeys'
 
 describe('迭代 / 里程碑 API 契约', () => {
   beforeEach(() => {
@@ -96,6 +98,37 @@ describe('迭代 / 里程碑 API 契约', () => {
       data: { name: 'n' },
     })
   })
+
+  it('迭代阶段设置读取：GET /projects/{key}/settings/iteration-stages', async () => {
+    const settings = {
+      version: '2',
+      stages: [{ stageCode: 'DEV', label: '开发', order: 1, enabled: true }],
+    }
+    requestMock.mockResolvedValue({ data: settings })
+
+    await expect(listIterationStageSettings('PAY')).resolves.toBe(settings)
+    expect(requestMock).toHaveBeenCalledWith({
+      url: '/projects/PAY/settings/iteration-stages',
+      method: 'GET',
+    })
+  })
+
+  it('迭代阶段设置保存：PUT 携带带引号的 If-Match 与 stages 数组', async () => {
+    const saved = { version: '3', stages: [] }
+    requestMock.mockResolvedValue({ data: saved })
+    const stages = [
+      { stageCode: 'DEV', enabled: true },
+      { stageCode: 'GRAY', enabled: false },
+    ]
+
+    await expect(updateIterationStageSettings('PAY', '2', stages)).resolves.toBe(saved)
+    expect(requestMock).toHaveBeenLastCalledWith({
+      url: '/projects/PAY/settings/iteration-stages',
+      method: 'PUT',
+      headers: { 'If-Match': '"2"' },
+      data: { stages },
+    })
+  })
 })
 
 describe('迭代 / 里程碑 queryKey', () => {
@@ -104,6 +137,20 @@ describe('迭代 / 里程碑 queryKey', () => {
     expect(milestoneKeys.list('PAY')).toEqual(['projects', 'PAY', 'milestones', 'list'])
     expect(iterationKeys.list('')).toEqual(['projects', 'ALL', 'iterations', 'list'])
     expect(milestoneKeys.all('PAY')).toEqual(['projects', 'PAY', 'milestones'])
+    expect(iterationStageKeys.settings('PAY')).toEqual([
+      'projects',
+      'PAY',
+      'settings',
+      'iteration-stages',
+      'detail',
+    ])
+    expect(iterationStageKeys.settings('')).toEqual([
+      'projects',
+      'ALL',
+      'settings',
+      'iteration-stages',
+      'detail',
+    ])
   })
 
   it('list 键以 all 为前缀，便于整组失效', () => {

@@ -31,6 +31,7 @@ import {
   type AiJob,
   type AiJobPoolView,
   type AiLinkedBug,
+  type AiRetryPayload,
   type AiStage,
 } from '@/api/ai'
 import { listProjects } from '@/api/projects'
@@ -1337,8 +1338,109 @@ async function promptOptionalReason(
   }
 }
 
+// ---------------------------------------------------------------------------
+// 重试对话框（可选反馈 + includeAbsoluteDocPaths）
+// ---------------------------------------------------------------------------
+const retryDialogVisible = ref(false)
+const retryTargetJob = ref<AiJob | null>(null)
+const retryFeedback = ref('')
+const retryIncludeAbsoluteDocPaths = ref(false)
+const retrySubmitting = ref(false)
+const retryDialogError = ref('')
+
+function openRetryDialog(job: AiJob): void {
+  if (actionPending.value || retrySubmitting.value) {
+    return
+  }
+  actionError.value = ''
+  retryTargetJob.value = job
+  retryFeedback.value = ''
+  retryIncludeAbsoluteDocPaths.value = false
+  retryDialogError.value = ''
+  retryDialogVisible.value = true
+  actionDialogOpen.value = true
+}
+
+function closeRetryDialog(): void {
+  if (retrySubmitting.value) {
+    return
+  }
+  retryDialogVisible.value = false
+  retryTargetJob.value = null
+  retryDialogError.value = ''
+  actionDialogOpen.value = false
+}
+
+async function refreshAfterRetry(job: AiJob): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['ai', 'all-jobs', 'list'] }),
+    queryClient.invalidateQueries({ queryKey: ['ai', 'all-jobs', 'summary'] }),
+    queryClient.invalidateQueries({ queryKey: aiKeys.globalConfig() }),
+  ])
+  if (expandedJobId.value === job.id) {
+    try {
+      const fresh = await fetchAiJob(job.id)
+      if (expandedJobId.value === job.id) {
+        detailJob.value = fresh
+        detailError.value = ''
+        detailSyncedAt.value = Date.now()
+      }
+    } catch {
+      // 列表已刷新；详情保留现有内容，用户可手动重试。
+    }
+  }
+}
+
+async function confirmRetry(): Promise<void> {
+  const job = retryTargetJob.value
+  if (!job || retrySubmitting.value || actionPending.value) {
+    return
+  }
+  const feedback = retryFeedback.value.trim()
+  if (feedback.length > 500) {
+    retryDialogError.value = '内容不能超过 500 字'
+    return
+  }
+  retryDialogError.value = ''
+  actionError.value = ''
+  retrySubmitting.value = true
+  actionPending.value = actionKey(job, 'retry')
+  try {
+    const payload: AiRetryPayload = {
+      feedback: feedback || null,
+      idempotencyKey: createAiIdempotencyKey('retry'),
+    }
+    if (retryIncludeAbsoluteDocPaths.value) {
+      payload.includeAbsoluteDocPaths = true
+    }
+    await retryAiJob(job.id, payload)
+    ElMessage.success(ACTION_CONFIG.retry.success)
+    retryDialogVisible.value = false
+    retryTargetJob.value = null
+    actionDialogOpen.value = false
+    await refreshAfterRetry(job)
+  } catch (error) {
+    if (isAiErrorCode(error, 7001)) {
+      featureDisabledByAction.value = true
+      retryDialogVisible.value = false
+      retryTargetJob.value = null
+      actionDialogOpen.value = false
+      closeDetail()
+      return
+    }
+    retryDialogError.value = resolveAiErrorMessage(error, ACTION_CONFIG.retry.fallbackError)
+  } finally {
+    retrySubmitting.value = false
+    actionPending.value = ''
+  }
+}
+
 async function runAction(job: AiJob, action: JobAction): Promise<void> {
   if (actionPending.value || !actionAllowed(job, action)) {
+    return
+  }
+  if (action === 'retry') {
+    openRetryDialog(job)
     return
   }
   const config = ACTION_CONFIG[action]
@@ -1351,11 +1453,6 @@ async function runAction(job: AiJob, action: JobAction): Promise<void> {
   try {
     if (action === 'cancel') {
       await cancelAiJob(job.id, prompt.value)
-    } else if (action === 'retry') {
-      await retryAiJob(job.id, {
-        feedback: prompt.value,
-        idempotencyKey: createAiIdempotencyKey('retry'),
-      })
     } else if (action === 'takeover') {
       await takeoverAiJob(job.id, prompt.value)
     } else {
@@ -2585,6 +2682,70 @@ async function onBugCreated(
       @assigned="onNodeAssigned"
       @feature-disabled="onAssignFeatureDisabled"
     />
+
+    <!-- 重试弹窗：可选反馈与「补充文档绝对路径」 -->
+    <div
+      v-if="retryDialogVisible"
+      class="retry-modal"
+      data-test="ai-retry-dialog"
+    >
+      <div class="retry-modal__mask" aria-hidden="true" @click="closeRetryDialog" />
+      <div
+        class="retry-modal__panel"
+        role="dialog"
+        aria-label="重试 AI 任务"
+        :data-job-id="retryTargetJob?.id ?? ''"
+      >
+        <div class="retry-modal__title">
+          重试 AI 任务{{ retryTargetJob ? ` #${retryTargetJob.id}` : '' }}
+        </div>
+        <div class="retry-modal__desc">{{ ACTION_CONFIG.retry.message }}</div>
+        <label class="retry-modal__field">
+          <span>重试反馈（可选，最多 500 字）</span>
+          <textarea
+            v-model="retryFeedback"
+            rows="4"
+            maxlength="500"
+            :disabled="retrySubmitting"
+            placeholder="重试反馈（可选，最多 500 字）"
+            data-test="ai-retry-feedback"
+          />
+        </label>
+        <label class="retry-modal__check">
+          <input
+            v-model="retryIncludeAbsoluteDocPaths"
+            type="checkbox"
+            :disabled="retrySubmitting"
+            data-test="ai-retry-include-abs-paths"
+          />
+          <span>
+            补充文档绝对路径（includeAbsoluteDocPaths）：下一轮 prompt 在文档引用处追加完整绝对路径
+          </span>
+        </label>
+        <div v-if="retryDialogError" class="retry-modal__error" data-test="ai-retry-error">
+          {{ retryDialogError }}
+        </div>
+        <div class="retry-modal__actions">
+          <el-button
+            size="small"
+            :disabled="retrySubmitting"
+            data-test="ai-retry-cancel"
+            @click="closeRetryDialog"
+          >
+            取消
+          </el-button>
+          <el-button
+            size="small"
+            type="primary"
+            :loading="retrySubmitting"
+            data-test="ai-retry-confirm"
+            @click="confirmRetry"
+          >
+            确认重试
+          </el-button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -2596,6 +2757,96 @@ async function onBugCreated(
   max-width: var(--page-max);
   margin: 0 auto;
   padding-bottom: 56px;
+}
+
+.retry-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.retry-modal__mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.retry-modal__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(520px, 100%);
+  padding: 18px 20px;
+  background: var(--v3-surface, var(--n-0));
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.25);
+}
+
+.retry-modal__title {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--n-800);
+}
+
+.retry-modal__desc {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--n-600);
+}
+
+.retry-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--n-700);
+}
+
+.retry-modal__field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--n-800);
+  background: var(--n-0);
+  border: 1px solid var(--n-200);
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.retry-modal__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--n-700);
+  background: var(--n-50);
+  border: 1px solid var(--n-200);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.retry-modal__check input {
+  margin-top: 2px;
+}
+
+.retry-modal__error {
+  font-size: 12px;
+  color: var(--danger-text);
+}
+
+.retry-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .v3-card {

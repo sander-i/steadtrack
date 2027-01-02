@@ -205,6 +205,46 @@ export type AiNodeReasoningEffort = 'auto' | 'low' | 'medium' | 'high' | 'xhigh'
 export type AiNodeDeliveryStrategy = 'PUSH_ONLY' | 'CREATE_MR' | 'AUTO_MERGE_PREVIEW'
 export type AiNodeWorkRootPolicy = 'AUTO' | 'EXISTING_ONLY'
 
+/** 节点通信方言：LEGACY 旧协议 / REGENT 新协议。 */
+export type AiExecutorApiProtocol = 'LEGACY' | 'REGENT'
+/** 节点 agent 分类覆盖（可空=不覆盖）。 */
+export type AiExecutorAgentClass = 'main' | 'assistant' | 'subagent' | 'subtask'
+/** 任务思考等级。 */
+export type AiThinkingLevel = 'off' | 'low' | 'medium' | 'high'
+
+export const AI_EXECUTOR_API_PROTOCOLS: readonly AiExecutorApiProtocol[] = ['LEGACY', 'REGENT']
+export const AI_EXECUTOR_AGENT_CLASSES: readonly AiExecutorAgentClass[] = [
+  'main',
+  'assistant',
+  'subagent',
+  'subtask',
+]
+export const AI_THINKING_LEVEL_OPTIONS: ReadonlyArray<{
+  value: AiThinkingLevel
+  label: string
+}> = [
+  { value: 'off', label: 'off（关闭）' },
+  { value: 'low', label: 'low（低）' },
+  { value: 'medium', label: 'medium（中）' },
+  { value: 'high', label: 'high（高）' },
+]
+
+/** 节点上报的 agent 能力视图（REGENT）。 */
+export interface ExecutorNodeAgentView {
+  agentId: string
+  model: string | null
+  contextWindow: number | null
+  thinkingLevels: string[] | null
+  defaultThinkingLevel: string | null
+  agentClass: string | null
+  adapter: string | null
+  transport: string | null
+  stages: string[] | null
+  maxConcurrency: number | null
+  version: string | null
+  status: 'ACTIVE' | 'STALE' | 'OFFLINE' | string
+}
+
 /** 节点平台化运行策略（不含任何明文密钥）。 */
 export interface AiNodeRuntimeConfig {
   executionMode?: AiNodeExecutionMode
@@ -266,6 +306,16 @@ export interface AiExecutorNode {
   appliedConfig?: Record<string, unknown>
   /** 期望配置与节点已生效配置是否同步。 */
   configSynced?: boolean
+  /** 节点通信方言（旧数据默认 LEGACY）。 */
+  apiProtocol: AiExecutorApiProtocol
+  /** 节点 agent 分类覆盖；null 表示不覆盖。 */
+  agentClass: string | null
+  /** 节点上报的 agent 能力视图（aggregate / per-agent）。 */
+  agents: ExecutorNodeAgentView[]
+  /** 有效并发上限（节点上限与 agent 上报 maxConcurrency 取较小值）。 */
+  effectiveMaxConcurrency: number
+  /** 最近一次 claim 领取时间。 */
+  lastClaimAt: string | null
 }
 
 /** 创建执行器节点请求；token 仅提交、永不回显。 */
@@ -280,6 +330,8 @@ export interface AiExecutorNodeCreateRequest {
   drainMode?: boolean
   allowReleaseRuns?: boolean
   runtimeConfig?: AiNodeRuntimeConfig
+  apiProtocol?: AiExecutorApiProtocol
+  agentClass?: string | null
 }
 
 /** 更新执行器节点请求；token 留空表示不修改。 */
@@ -295,6 +347,18 @@ export interface AiExecutorNodeUpdateRequest {
   drainMode?: boolean
   allowReleaseRuns?: boolean
   runtimeConfig?: AiNodeRuntimeConfig
+  apiProtocol?: AiExecutorApiProtocol
+  /** null 表示清除覆盖（不覆盖）。 */
+  agentClass?: string | null
+}
+
+/** 轮换节点 token 响应：新 token 仅此一次返回。 */
+export interface AiExecutorNodeTokenRotated {
+  nodeId: number
+  nodeName: string
+  token: string
+  issuedAt: string
+  previousTokenExpiresAt: string
 }
 
 export type AiExecutorEnrollCodeStatus = 'ACTIVE' | 'USED' | 'REVOKED' | 'EXPIRED'
@@ -403,6 +467,19 @@ export interface AiJobEvent {
   message: string | null
   data: Record<string, unknown>
   createdAt: string
+  /** 事件来源：PLATFORM（平台事件）/ EXECUTOR（REGENT 执行器上报）；旧数据缺省视为平台事件。 */
+  source?: 'PLATFORM' | 'EXECUTOR' | string
+  /** 执行器事件序号（source=EXECUTOR 时有值）。 */
+  executorSeq?: number | null
+}
+
+/** REGENT 结果视图（ai_job.result 中 regent 相关字段的聚合展示）。 */
+export interface AiRegentResult {
+  status?: string
+  handoffHint?: string
+  remaining?: string[]
+  artifacts?: Record<string, unknown>
+  checks?: Record<string, unknown>
 }
 
 /** 项目自定义配置快照：切换 GLOBAL → CUSTOM 时用于恢复项目自己的值。 */
@@ -531,11 +608,17 @@ export interface AiJobPayload {
   idempotencyKey?: string
   skipPrerequisites?: boolean
   targetNode?: string | null
+  /** 目标 agent（REGENT 节点按 agentId 路由）；未选择时不发送。 */
+  targetAgent?: string
+  /** 思考等级；未选择时不发送。 */
+  thinkingLevel?: AiThinkingLevel
 }
 
 export interface AiRetryPayload {
   feedback?: string | null
   idempotencyKey?: string
+  /** 人工触发 prompt 补充模式：文档引用追加完整绝对路径。 */
+  includeAbsoluteDocPaths?: boolean
 }
 
 export interface AiLinkedBug {
@@ -667,6 +750,12 @@ export interface AiJob {
   leaseOwner: string | null
   /** 指定执行器节点名称；为空时表示未指定，由任意在线节点竞争领取。 */
   targetNode?: string | null
+  /** 目标 agent（REGENT 路由）。 */
+  targetAgent: string | null
+  /** 任务思考等级。 */
+  thinkingLevel: string | null
+  /** REGENT 执行器结果视图；旧任务或未产生结果时为 null。 */
+  regentResult: AiRegentResult | null
   leaseExpiresAt: string | null
   heartbeatAt: string | null
   nextAttemptAt: string | null
@@ -886,7 +975,7 @@ export function updateGlobalAiConfig(
   }).then((res) => res.data)
 }
 
-/** 管理员手动覆盖节点上下线（强制状态覆盖心跳自检）。 */
+/** 管理员手动覆盖节点状态（强制覆盖心跳自检）；ONLINE 仅用于兼容历史数据展示，平台已移除强制上线。 */
 export function setAiExecutorNodeManualOverride(
   nodeId: string,
   status: AiNodeManualOverride,
@@ -931,6 +1020,17 @@ export function updateAiExecutorNode(
     url: `/ai-config/executor-nodes/${encodeURIComponent(nodeId)}`,
     method: 'PUT',
     data: payload,
+    ...SILENT,
+  }).then((res) => res.data)
+}
+
+/** 管理员轮换节点 Token（新 Token 仅此一次返回，旧 Token 保留 5 分钟宽限期）。 */
+export function rotateAiExecutorNodeToken(
+  nodeId: string,
+): Promise<AiExecutorNodeTokenRotated> {
+  return request<AiExecutorNodeTokenRotated>({
+    url: `/ai-config/executor-nodes/${encodeURIComponent(nodeId)}/rotate-token`,
+    method: 'POST',
     ...SILENT,
   }).then((res) => res.data)
 }

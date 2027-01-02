@@ -61,31 +61,130 @@ export function formatReleaseDateTime(value: string | null | undefined): string 
   return formatDateTime(value)
 }
 
-/** 从 MR 链接与分支名派生 GitLab 分支浏览链接。 */
+/** 仅接受 http(s) 外链；非法或空值返回空串，避免渲染死链或危险协议。 */
+export function safeExternalUrl(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    return ''
+  }
+  const value = raw.trim()
+  return /^https?:\/\//i.test(value) ? value : ''
+}
+
+function gitLabRepoPrefix(mrUrl: string | null | undefined): string {
+  const url = safeExternalUrl(mrUrl)
+  if (!url) {
+    return ''
+  }
+  const match = url.match(/^(https?:\/\/[^?#]+?)\/-\/merge_requests\//i)
+  return match?.[1] ?? url.replace(/\/+$/, '')
+}
+
+/** 从 MR 链接与分支名派生 GitLab 分支浏览链接；无 http(s) 地址返回空串。 */
 export function deriveGitLabBranchUrl(
   mrUrl: string | null | undefined,
   branchName: string | null | undefined,
 ): string {
-  const url = mrUrl?.trim()
+  const prefix = gitLabRepoPrefix(mrUrl)
   const branch = branchName?.trim()
-  if (!url || !branch) {
-    return ''
-  }
-  const match = url.match(/^(.*?)\/-\/merge_requests\//)
-  const prefix = match ? match[1] : url.replace(/\/+$/, '')
-  if (!prefix) {
+  if (!prefix || !branch) {
     return ''
   }
   return `${prefix}/-/tree/${encodeURI(branch)}`
 }
 
-/** 规范化目标分支展示（去掉 refs/heads/ 前缀便于阅读，保留完整值用于接口）。 */
-export function formatBranchShortName(branch: string | null | undefined): string {
-  const value = branch?.trim()
-  if (!value) {
-    return '—'
+/** 从 MR 链接与提交 SHA 派生 GitLab 提交链接；无 http(s) 地址返回空串。 */
+export function deriveGitLabCommitUrl(
+  mrUrl: string | null | undefined,
+  sha: string | null | undefined,
+): string {
+  const prefix = gitLabRepoPrefix(mrUrl)
+  const commit = sha?.trim()
+  if (!prefix || !commit) {
+    return ''
   }
-  return value.startsWith('refs/heads/') ? value.slice('refs/heads/'.length) : value
+  return `${prefix}/-/commit/${encodeURIComponent(commit)}`
+}
+
+export interface GitLabPipelineLink {
+  status: string
+  url: string
+}
+
+/**
+ * 解析已持久化的验证报告中的 GitLab 流水线信息（validationReport.pipeline / ciJobUrl）。
+ * 仅返回后端或执行器上报的真实 URL，不做域名拼接猜测。
+ */
+export function parseGitLabPipeline(
+  report: Record<string, unknown> | null | undefined,
+): GitLabPipelineLink | null {
+  if (!report || typeof report !== 'object') {
+    return null
+  }
+  const pipeline = report['pipeline']
+  let status = ''
+  let url = ''
+  if (pipeline && typeof pipeline === 'object' && !Array.isArray(pipeline)) {
+    const record = pipeline as Record<string, unknown>
+    if (typeof record['status'] === 'string') {
+      status = record['status'].trim()
+    }
+    url = safeExternalUrl(record['url'] ?? record['webUrl'] ?? record['web_url'])
+  }
+  if (!url) {
+    url = safeExternalUrl(report['ciJobUrl'])
+  }
+  if (!status && typeof report['pipelineStatus'] === 'string') {
+    status = report['pipelineStatus'].trim()
+  }
+  if (!url && !status) {
+    return null
+  }
+  return { status, url }
+}
+
+export interface GitLabJumpLink {
+  label: string
+  url: string
+}
+
+/**
+ * 失败现场直达链接：优先 MR，其次集成分支 / 提交 / pipeline。
+ * 所有 URL 均来自已有数据字段或基于 MR 仓库前缀可靠派生；无可用地址返回 null。
+ */
+export function resolveGitLabFailureLink(input: {
+  mrUrl?: string | null
+  repoUrl?: string | null
+  integrationBranch?: string | null
+  integrationHeadSha?: string | null
+  pipelineUrl?: string | null
+}): GitLabJumpLink | null {
+  const mrUrl = safeExternalUrl(input.mrUrl)
+  if (mrUrl) {
+    return { label: '前往 GitLab 查看 MR 错误现场', url: mrUrl }
+  }
+  const repoBase = safeExternalUrl(input.repoUrl) || mrUrl
+  const branchUrl = deriveGitLabBranchUrl(repoBase, input.integrationBranch)
+  if (branchUrl) {
+    return { label: '前往 GitLab 查看集成分支', url: branchUrl }
+  }
+  const commitUrl = deriveGitLabCommitUrl(repoBase, input.integrationHeadSha)
+  if (commitUrl) {
+    return { label: '前往 GitLab 查看提交', url: commitUrl }
+  }
+  const pipelineUrl = safeExternalUrl(input.pipelineUrl)
+  if (pipelineUrl) {
+    return { label: '前往 GitLab 查看流水线', url: pipelineUrl }
+  }
+  return null
+}
+
+/** 表单、比较和查询参数共用短分支名，不将空值转换成展示占位符。 */
+export function normalizeBranchName(branch: string | null | undefined): string {
+  return branch?.trim().replace(/^refs\/heads\//, '').trim() ?? ''
+}
+
+export function formatBranchShortName(branch: string | null | undefined): string {
+  return normalizeBranchName(branch) || '—'
 }
 
 /** 判断错误是否为指定的发布业务码（9xxx）。 */
@@ -795,7 +894,7 @@ export function formFromProjectReleasePolicy(
   policy: ProjectReleasePolicyResponse,
 ): ProjectReleasePolicyForm {
   return {
-    defaultBaseRef: policy.defaultBaseRef || 'main',
+    defaultBaseRef: normalizeBranchName(policy.defaultBaseRef) || 'main',
     queueDriftPolicy: policy.queueDriftPolicy || 'AUTO_REVERIFY_INHERIT',
     mergeStrategy: policy.mergeStrategy || 'NO_FF',
     previewStrategy: policy.previewStrategy || 'DYNAMIC_PER_REVISION',
@@ -829,7 +928,7 @@ export function addPathPattern(list: string[], raw: string): string {
 }
 
 export function validateProjectReleasePolicyForm(form: ProjectReleasePolicyForm): string {
-  if (!form.defaultBaseRef.trim()) {
+  if (!normalizeBranchName(form.defaultBaseRef)) {
     return '默认目标分支不能为空'
   }
   if (
@@ -846,7 +945,7 @@ export function buildUpdateProjectReleasePolicyPayload(
   form: ProjectReleasePolicyForm,
 ): UpdateProjectReleasePolicyRequest {
   return {
-    defaultBaseRef: form.defaultBaseRef.trim(),
+    defaultBaseRef: normalizeBranchName(form.defaultBaseRef),
     queueDriftPolicy: form.queueDriftPolicy,
     mergeStrategy: form.mergeStrategy,
     previewStrategy: form.previewStrategy,

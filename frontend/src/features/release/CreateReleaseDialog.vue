@@ -7,6 +7,7 @@ import { iterationKeys } from '@/api/queryKeys'
 import {
   createJointIteration,
   createReleaseIdempotencyKey,
+  fetchProjectReleasePolicy,
   updateJointIterationMembers,
   type CreateJointIterationRequest,
   type DeliveryCandidateResponse,
@@ -16,10 +17,14 @@ import {
 import {
   formatBranchShortName,
   jointIterationStatusText,
+  normalizeBranchName,
   producerTypeText,
   resolveReleaseErrorMessage,
   shortSha,
 } from './releaseFormat'
+import ReleaseBranchSelect from './ReleaseBranchSelect.vue'
+import { releaseKeys } from './releaseQueryKeys'
+import { useReleaseBranches } from './useReleaseBranches'
 
 const props = withDefaults(
   defineProps<{
@@ -27,13 +32,15 @@ const props = withDefaults(
     mode?: 'create' | 'join'
     projectKey: string
     defaultBaseBranch?: string
+    localBranches?: readonly string[]
     defaultIterationId?: string
     selectedCandidates: ReadonlyArray<DeliveryCandidateResponse>
     joinableReleases?: ReadonlyArray<JointIterationSummaryResponse>
   }>(),
   {
     mode: 'create',
-    defaultBaseBranch: 'main',
+    defaultBaseBranch: '',
+    localBranches: undefined,
     defaultIterationId: '',
     joinableReleases: () => [],
   },
@@ -57,7 +64,7 @@ interface CreateFormState {
 const form = reactive<CreateFormState>({
   title: '',
   description: '',
-  baseRef: 'main',
+  baseRef: '',
   iterationId: '',
   autoPrecheck: true,
   targetReleaseId: '',
@@ -66,10 +73,31 @@ const form = reactive<CreateFormState>({
 
 const formError = ref('')
 
+const creating = computed(() => props.modelValue && props.mode === 'create' && Boolean(props.projectKey))
+const branchesQuery = useReleaseBranches(() => props.projectKey, () => creating.value)
+// 从工作项或迭代页面直接打开时，工作台没有提供当前基线。
+const policyQuery = useQuery({
+  queryKey: computed(() => releaseKeys.policy(props.projectKey)),
+  queryFn: () => fetchProjectReleasePolicy(props.projectKey, { silentError: true }),
+  enabled: computed(() => creating.value && !props.defaultBaseBranch),
+  retry: false,
+})
+const baseBranch = computed({
+  get: () =>
+    form.baseRef ||
+    normalizeBranchName(props.defaultBaseBranch) ||
+    normalizeBranchName(policyQuery.data.value?.defaultBaseRef) ||
+    normalizeBranchName(branchesQuery.data.value?.defaultBranch) ||
+    'main',
+  set: (name: string) => {
+    form.baseRef = normalizeBranchName(name)
+  },
+})
+
 const iterationsQuery = useQuery({
   queryKey: computed(() => iterationKeys.list(props.projectKey)),
   queryFn: () => listIterations(props.projectKey),
-  enabled: computed(() => props.modelValue && props.mode === 'create' && Boolean(props.projectKey)),
+  enabled: creating,
   staleTime: 30_000,
 })
 
@@ -99,7 +127,7 @@ watch(
     formError.value = ''
     form.title = buildDefaultTitle(props.selectedCandidates)
     form.description = ''
-    form.baseRef = props.defaultBaseBranch?.trim() || 'main'
+    form.baseRef = ''
     form.iterationId = props.defaultIterationId?.trim() || ''
     form.autoPrecheck = true
     form.targetReleaseId = props.joinableReleases[0]?.id ?? ''
@@ -176,12 +204,11 @@ function submit(): void {
     formError.value = '请填写联合迭代集标题'
     return
   }
-  const baseRef = form.baseRef.trim() || 'main'
   createMutation.mutate({
     title,
     description: form.description.trim() || null,
     iterationId: form.iterationId || null,
-    baseRef,
+    baseRef: baseBranch.value,
     workItemIds,
     autoPrecheck: form.autoPrecheck,
     idempotencyKey: createReleaseIdempotencyKey(),
@@ -246,9 +273,12 @@ function close(): void {
 
       <div class="form-row-2">
         <el-form-item label="目标基线分支">
-          <el-input
-            v-model="form.baseRef"
-            placeholder="main"
+          <ReleaseBranchSelect
+            v-model="baseBranch"
+            :remote="branchesQuery.data.value"
+            :failed="branchesQuery.isError.value"
+            :extra-branches="localBranches ?? [policyQuery.data.value?.defaultBaseRef ?? '']"
+            class="w-full"
             data-test="create-release-base-ref"
           />
         </el-form-item>

@@ -5,7 +5,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import { ApiError } from '@/api/types'
 import type { AiJob, AiPrecheckResultRecord } from '@/api/ai'
-import { makeEffective, makeItemConfig, makeJob, makePrecheck } from './aiTestFixtures'
+import {
+  makeEffective,
+  makeExecutorNode,
+  makeItemConfig,
+  makeJob,
+  makePrecheck,
+  makeProjectConfig,
+} from './aiTestFixtures'
 
 const mocks = vi.hoisted(() => ({
   runAiPrecheck: vi.fn(),
@@ -566,5 +573,91 @@ describe('AiTriggerDialog', () => {
     await settle()
     expect(wrapper.emitted('triggered')?.[0]?.[0]).toMatchObject({ id: '401' })
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+  })
+
+  it('目标 Agent 下拉仅聚合 ACTIVE agentId 并去重；选择后触发携带 targetAgent/thinkingLevel', async () => {
+    const makeAgent = (
+      agentId: string,
+      status: string,
+      model: string | null = 'model-x',
+    ) => ({
+      agentId,
+      model,
+      contextWindow: 200000,
+      thinkingLevels: ['low', 'medium', 'high'],
+      defaultThinkingLevel: 'medium',
+      agentClass: 'main',
+      adapter: null,
+      transport: null,
+      stages: ['CODING', 'TESTING'],
+      maxConcurrency: 1,
+      version: '1.0.0',
+      status,
+    })
+    const config = makeItemConfig({
+      projectConfig: makeProjectConfig({
+        executorNodes: [
+          makeExecutorNode({
+            id: 'node-1',
+            name: 'runner-1',
+            agents: [
+              makeAgent('agent-b', 'ACTIVE'),
+              makeAgent('agent-off', 'OFFLINE'),
+              makeAgent('agent-stale', 'STALE'),
+            ],
+          }),
+          makeExecutorNode({
+            id: 'node-2',
+            name: 'runner-2',
+            agents: [makeAgent('agent-a', 'ACTIVE'), makeAgent('agent-b', 'ACTIVE')],
+          }),
+          makeExecutorNode({
+            id: 'node-3',
+            name: 'runner-3',
+            online: true,
+            agents: [],
+            capabilities: { agentId: 'agent-legacy' },
+          }),
+          makeExecutorNode({
+            id: 'node-4',
+            name: 'runner-disabled',
+            status: 'DISABLED',
+            agents: [makeAgent('agent-disabled', 'ACTIVE')],
+          }),
+        ],
+      }),
+    })
+    const wrapper = mountDialog({ config })
+    await nextTick()
+
+    const targetSelect = wrapper.find('[data-test="ai-trigger-target-agent"]')
+    const optionValues = targetSelect
+      .findAll('option')
+      .map((option) => option.attributes('value'))
+    expect(optionValues).toEqual(['agent-a', 'agent-b', 'agent-legacy'])
+    expect(wrapper.find('[data-test="ai-trigger-thinking-level"]').exists()).toBe(true)
+
+    await wrapper.find('[data-test="ai-trigger-category-ADD_FIELD"]').setValue(true)
+    await targetSelect.setValue('agent-b')
+    await wrapper.find('[data-test="ai-trigger-thinking-level"]').setValue('high')
+    await nextTick()
+    expect(wrapper.find('[data-test="ai-trigger-precheck-placeholder"]').exists()).toBe(true)
+
+    await wrapper.find('[data-test="ai-trigger-precheck"]').trigger('click')
+    await settle()
+    await wrapper.find('[data-test="ai-trigger-confirm"]').trigger('click')
+    await settle()
+
+    expect(mocks.triggerAiJob).toHaveBeenCalledWith('PAY-12', {
+      stage: 'CODING',
+      changeCategory: 'ADD_FIELD',
+      bugSafeConfirmed: undefined,
+      idempotencyKey: expect.stringMatching(
+        /-CODING-ADD_FIELD-na-agent-agent-b-think-high$/,
+      ),
+      skipPrerequisites: false,
+      targetAgent: 'agent-b',
+      thinkingLevel: 'high',
+    })
   })
 })

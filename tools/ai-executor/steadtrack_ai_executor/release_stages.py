@@ -1090,9 +1090,7 @@ class ReleaseRunExecutor:
             except Exception as del_exc:
                 log_parts.append(f"cleanup branch {branch} failed: {redact(str(del_exc), ctx.secrets())}")
 
-        artifact_ref = str(payload.get("artifactRef") or "").strip()
-        promoted_ref = (artifact_ref.replace("rc-", "release-", 1) if artifact_ref.startswith("rc-")
-                        else (f"release:{artifact_ref}" if artifact_ref else None))
+        artifact_ref = str(payload.get("artifactRef") or "").strip() or None
         summary = (
             f"联合迭代发布成功：{base_ref} <- {_short(release_commit_sha)} "
             f"(tag={release_tag}, tree={_short(verified_tree_sha)})"
@@ -1102,7 +1100,7 @@ class ReleaseRunExecutor:
             "releaseCommitSha": release_commit_sha,
             "verifiedTreeSha": verified_tree_sha,
             "releaseTag": release_tag,
-            "promotedArtifactRef": promoted_ref,
+            "artifactRef": artifact_ref,
             "cleanedBranches": cleaned_branches,
             "summary": summary,
         }

@@ -1,5 +1,7 @@
 # 联合迭代发布无状态执行器通信契约（JSON Schema）
 
+> **注意**：本文件仅覆盖联合迭代发布无状态执行器（`/api/v1/release/executor/runs/*`），不涉及 AI 任务队列；AI 任务执行器（regent）协议见 `docs/ai-executor-regent-protocol.md`。
+
 **版本**：v1.0（Wave 1 冻结契约）  
 **对应后端 DTO**：`com.steadtrack.release.dto.ReleaseExecutorDtos`  
 **对应数据库表**：`joint_iteration_run`、`joint_iteration_revision`、`joint_iteration_conflict_resolution`、`joint_iteration_release_snapshot`
@@ -446,7 +448,7 @@
 
 ---
 
-### 4.4 `RELEASE_PUBLISH`（树哈希强断言原子合入、打 Tag、晋升制品、清理旧分支）
+### 4.4 `RELEASE_PUBLISH`（树哈希强断言原子合入、打 Tag、回传构建产物引用、清理旧分支）
 
 #### Payload JSON Schema
 ```json
@@ -489,7 +491,10 @@
     "releaseCommitSha": { "type": "string", "pattern": "^[0-9a-fA-F]{40}$" },
     "verifiedTreeSha": { "type": "string", "pattern": "^[0-9a-fA-F]{40}$" },
     "releaseTag": { "type": "string" },
-    "promotedArtifactRef": { "type": ["string", "null"] },
+    "artifactRef": {
+      "type": ["string", "null"],
+      "description": "构建阶段生成的原始构建产物引用；执行器不做制品晋升，真实晋升由平台 ReleaseArtifactPromotionPort 完成"
+    },
     "cleanedBranches": { "type": "array", "items": { "type": "string" } },
     "summary": { "type": ["string", "null"] }
   },

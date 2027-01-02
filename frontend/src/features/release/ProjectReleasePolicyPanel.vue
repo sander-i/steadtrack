@@ -23,7 +23,9 @@ import {
   validateProjectReleasePolicyForm,
   type ProjectReleasePolicyForm,
 } from './releaseFormat'
+import ReleaseBranchSelect from './ReleaseBranchSelect.vue'
 import { releaseKeys } from './releaseQueryKeys'
+import { useReleaseBranches } from './useReleaseBranches'
 
 const props = withDefaults(
   defineProps<{
@@ -49,6 +51,7 @@ const highRiskPatternError = ref('')
 const mediumRiskDraft = ref('')
 const mediumRiskPatternError = ref('')
 
+const branchesQuery = useReleaseBranches(() => props.projectKey)
 const policyQuery = useQuery({
   queryKey: computed(() => releaseKeys.policy(props.projectKey)),
   queryFn: () => fetchProjectReleasePolicy(props.projectKey, { silentError: true }),
@@ -187,6 +190,7 @@ function reloadPolicy(): void {
   formError.value = ''
   conflictMessage.value = ''
   void policyQuery.refetch()
+  void branchesQuery.refetch()
 }
 
 function savePolicy(): void {
@@ -354,10 +358,13 @@ function removeMediumRiskPattern(pattern: string): void {
         <div class="policy-grid-2">
           <div class="field-block">
             <span class="field-label">默认目标基线分支</span>
-            <el-input
+            <ReleaseBranchSelect
               v-model="form.defaultBaseRef"
+              :remote="branchesQuery.data.value"
+              :failed="branchesQuery.isError.value"
+              :extra-branches="[policy.defaultBaseRef]"
+              class="w-full"
               :disabled="readonly"
-              placeholder="main"
               data-test="policy-default-base-ref"
             />
             <span class="field-hint">新建联合迭代集与发布队列默认使用的基线分支（如 main）。</span>

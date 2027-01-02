@@ -4,15 +4,19 @@ import {
   AI_CHANGE_CATEGORIES,
   AI_DEV_STAGE_ORDER,
   AI_STAGE_LABELS,
+  AI_THINKING_LEVEL_OPTIONS,
   createAiIdempotencyKey,
   runAiPrecheck,
   triggerAiJob,
   type AiChangeCategory,
+  type AiExecutorNode,
   type AiItemConfig,
   type AiJob,
+  type AiJobPayload,
   type AiPrecheckRequest,
   type AiPrecheckResultRecord,
   type AiStage,
+  type AiThinkingLevel,
 } from '@/api/ai'
 import AiPrecheckDetails from '@/features/ai/AiPrecheckDetails.vue'
 import {
@@ -37,8 +41,9 @@ const props = withDefaults(
     itemType: string
     config: AiItemConfig
     initialStage?: AiStage | null
+    executorNodes?: AiExecutorNode[]
   }>(),
-  { initialStage: null },
+  { initialStage: null, executorNodes: () => [] },
 )
 
 const emit = defineEmits<{
@@ -50,6 +55,8 @@ const selectedStage = ref<AiStage | ''>('')
 const changeCategory = ref<AiChangeCategory | ''>('')
 const bugSafeConfirmed = ref(false)
 const skipPrerequisites = ref(false)
+const targetAgent = ref('')
+const thinkingLevel = ref<'' | AiThinkingLevel>('')
 
 const precheck = ref<AiPrecheckResultRecord | null>(null)
 const precheckError = ref('')
@@ -61,6 +68,45 @@ const sessionNonce = ref('')
 const enabledStages = computed<AiStage[]>(() =>
   AI_DEV_STAGE_ORDER.filter((stage) => props.config.effective.stages.includes(stage)),
 )
+
+/** 节点池 executorNodes 聚合出的 active agentId 去重列表（REGENT 路由目标）。 */
+const availableAgents = computed<string[]>(() => {
+  const nodes =
+    props.executorNodes && props.executorNodes.length > 0
+      ? props.executorNodes
+      : (props.config.projectConfig?.executorNodes ?? [])
+  const ids = new Set<string>()
+  for (const node of nodes) {
+    const nodeStatus = String(node.status ?? '').trim().toUpperCase()
+    if (nodeStatus === 'DISABLED') {
+      continue
+    }
+    const agents = Array.isArray(node.agents) ? node.agents : []
+    if (agents.length > 0) {
+      for (const agent of agents) {
+        const agentId = typeof agent.agentId === 'string' ? agent.agentId.trim() : ''
+        if (!agentId) {
+          continue
+        }
+        const status = String(agent.status ?? '').trim().toUpperCase()
+        if (status === 'ACTIVE') {
+          ids.add(agentId)
+        }
+      }
+      continue
+    }
+    // 旧节点（仅心跳上报顶层 capabilities.agentId）回退取顶层 agentId。
+    const capsAgentId = node.capabilities?.agentId
+    if (
+      typeof capsAgentId === 'string' &&
+      capsAgentId.trim() &&
+      node.online !== false
+    ) {
+      ids.add(capsAgentId.trim())
+    }
+  }
+  return Array.from(ids).sort((left, right) => left.localeCompare(right))
+})
 
 const allowedCategories = computed(() => {
   const raw = props.config.effective.precheckRules?.allowedChangeCategories ?? []
@@ -144,7 +190,15 @@ const idempotencyKey = computed(() => {
   const stage = selectedStage.value || 'none'
   const category = changeCategory.value || 'none'
   const safe = isBug.value ? (bugSafeConfirmed.value ? 'safe' : 'unsafe') : 'na'
-  return `${sessionNonce.value}-${stage}-${category}-${safe}`
+  const extras: string[] = []
+  if (targetAgent.value) {
+    extras.push(`agent-${targetAgent.value}`)
+  }
+  if (thinkingLevel.value) {
+    extras.push(`think-${thinkingLevel.value}`)
+  }
+  const suffix = extras.length > 0 ? `-${extras.join('-')}` : ''
+  return `${sessionNonce.value}-${stage}-${category}-${safe}${suffix}`
 })
 
 function resetPrecheckState(): void {
@@ -168,13 +222,15 @@ watch(
     changeCategory.value = ''
     bugSafeConfirmed.value = Boolean(props.config.bugSafeConfirmed)
     skipPrerequisites.value = false
+    targetAgent.value = ''
+    thinkingLevel.value = ''
     sessionNonce.value = createAiIdempotencyKey('start')
     resetPrecheckState()
   },
   { immediate: true },
 )
 
-watch([selectedStage, changeCategory, bugSafeConfirmed], () => {
+watch([selectedStage, changeCategory, bugSafeConfirmed, targetAgent, thinkingLevel], () => {
   if (!props.modelValue) {
     return
   }
@@ -243,13 +299,20 @@ async function confirmTrigger(): Promise<void> {
   triggering.value = true
   triggerError.value = ''
   try {
-    const job = await triggerAiJob(props.itemKey, {
+    const payload: AiJobPayload = {
       stage: selectedStage.value,
       changeCategory: changeCategory.value || null,
       bugSafeConfirmed: isBug.value ? bugSafeConfirmed.value : undefined,
       idempotencyKey: idempotencyKey.value,
       skipPrerequisites: skipPrerequisites.value,
-    })
+    }
+    if (targetAgent.value) {
+      payload.targetAgent = targetAgent.value
+    }
+    if (thinkingLevel.value) {
+      payload.thinkingLevel = thinkingLevel.value
+    }
+    const job = await triggerAiJob(props.itemKey, payload)
     emit('triggered', job)
     emit('update:modelValue', false)
   } catch (error) {
@@ -303,6 +366,55 @@ async function confirmTrigger(): Promise<void> {
         <span v-else class="trigger__hint">
           未启用的阶段不会自动推进，流程将停在当前阶段等待人工处理。
         </span>
+      </div>
+
+      <div class="trigger__field">
+        <span class="trigger__label">
+          目标 Agent
+          <span class="trigger__label-note">（可选；REGENT 节点按 agentId 路由，不选则按平台默认规则调度）</span>
+        </span>
+        <el-select
+          v-model="targetAgent"
+          class="trigger__select"
+          filterable
+          clearable
+          no-match-text="无匹配项"
+          :placeholder="availableAgents.length > 0 ? '不指定（平台自动选择）' : '节点池暂无 active Agent'"
+          :disabled="availableAgents.length === 0 || triggering"
+          data-test="ai-trigger-target-agent"
+        >
+          <el-option
+            v-for="agentId in availableAgents"
+            :key="agentId"
+            :label="agentId"
+            :value="agentId"
+          />
+        </el-select>
+        <span v-if="availableAgents.length > 0" class="trigger__hint">
+          候选来自节点池中状态为 ACTIVE 的 Agent（去重）。
+        </span>
+      </div>
+
+      <div class="trigger__field">
+        <span class="trigger__label">
+          思考等级
+          <span class="trigger__label-note">（可选；仅对支持该等级的 REGENT 节点生效）</span>
+        </span>
+        <el-select
+          v-model="thinkingLevel"
+          class="trigger__select"
+          clearable
+          placeholder="不指定（使用节点默认）"
+          :disabled="triggering"
+          data-test="ai-trigger-thinking-level"
+        >
+          <el-option
+            v-for="option in AI_THINKING_LEVEL_OPTIONS"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
+          />
+        </el-select>
       </div>
 
       <div class="trigger__field">

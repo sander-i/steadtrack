@@ -14,7 +14,7 @@ const { projectKey } = useProjectContext()
       <div class="page-head__main">
         <h1 class="page-title">迭代</h1>
         <p class="page-sub">
-          规划交付节奏与里程碑；工作项可在详情页归属到迭代。项目内最多一个进行中迭代。
+          规划交付节奏与里程碑；工作项可在详情页归属到迭代。同一阶段可并行多个迭代。
         </p>
       </div>
       <div class="page-head__actions">

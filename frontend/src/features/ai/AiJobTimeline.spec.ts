@@ -461,4 +461,149 @@ describe('AiJobTimeline', () => {
     expect(secondText).not.toContain('×')
     expect(secondText).toContain('#3 · 2026-12-18 10:00 · +40 秒')
   })
+
+  it('执行器事件（source=EXECUTOR）展示独立图标/徽标与可折叠详情，不与平台事件混淆', async () => {
+    const job = makeJob({
+      id: '94',
+      status: 'RUNNING',
+      startedAt: '2026-12-18T02:00:00Z',
+      events: [
+        makeJobEvent({
+          id: 'e1',
+          seq: 1,
+          eventType: 'STAGE_STARTED',
+          message: '执行器开始 coding',
+          source: 'EXECUTOR',
+          executorSeq: 1,
+          data: { executorSeq: 1, ts: '2026-12-18T02:00:01Z' },
+          createdAt: '2026-12-18T02:00:01Z',
+        }),
+        makeJobEvent({
+          id: 'e2',
+          seq: 2,
+          eventType: 'TOOL_USE',
+          message: '调用工具 Read',
+          source: 'EXECUTOR',
+          executorSeq: 2,
+          data: { tool: 'Read', path: 'src/a.ts' },
+          createdAt: '2026-12-18T02:00:02Z',
+        }),
+        makeJobEvent({
+          id: 'e3',
+          seq: 3,
+          eventType: 'STAGE_STARTED',
+          message: '执行器开始 coding',
+          data: {},
+          createdAt: '2026-12-18T02:00:03Z',
+        }),
+      ],
+    })
+    const wrapper = mountTimeline({ job })
+    await nextTick()
+    expect(wrapper.find('[data-test="ai-timeline-toggle"]').text()).toBe('展开事件时间线（3）')
+    await wrapper.find('[data-test="ai-timeline-toggle"]').trigger('click')
+    await nextTick()
+
+    const events = wrapper.findAll('[data-test="ai-timeline-event"]')
+    expect(events).toHaveLength(3)
+
+    // 执行器事件：独立样式、图标、徽标与折叠详情
+    const executorStage = events[0]!
+    expect(executorStage.attributes('data-source')).toBe('EXECUTOR')
+    expect(executorStage.classes()).toContain('job-event--executor')
+    expect(executorStage.classes()).not.toContain('job-event--primary')
+    expect(executorStage.find('[data-test="ai-executor-event-icon"]').text()).toBe('▶')
+    expect(executorStage.find('[data-test="ai-executor-event-badge"]').text()).toBe(
+      '执行器阶段开始',
+    )
+    expect(executorStage.find('[data-test="ai-executor-event-detail"]').exists()).toBe(false)
+    await executorStage.find('[data-test="ai-executor-event-toggle"]').trigger('click')
+    await nextTick()
+    expect(executorStage.find('[data-test="ai-executor-event-detail"]').text()).toContain(
+      'ts: 2026-12-18T02:00:01Z',
+    )
+    await executorStage.find('[data-test="ai-executor-event-toggle"]').trigger('click')
+    await nextTick()
+    expect(executorStage.find('[data-test="ai-executor-event-detail"]').exists()).toBe(false)
+
+    const toolUse = events[1]!
+    expect(toolUse.find('[data-test="ai-executor-event-icon"]').text()).toBe('⚙')
+    expect(toolUse.find('[data-test="ai-executor-event-badge"]').text()).toBe('执行器工具调用')
+    expect(toolUse.text()).toContain('调用工具 Read')
+    await toolUse.find('[data-test="ai-executor-event-toggle"]').trigger('click')
+    await nextTick()
+    expect(toolUse.find('[data-test="ai-executor-event-detail"]').text()).toContain('tool: Read')
+    expect(toolUse.find('[data-test="ai-executor-event-detail"]').text()).toContain(
+      'path: src/a.ts',
+    )
+
+    // 旧事件（无 source 字段）保持平台事件样式，且不会与执行器事件合并
+    const platformEvent = events[2]!
+    expect(platformEvent.attributes('data-source')).toBeUndefined()
+    expect(platformEvent.classes()).toContain('job-event--primary')
+    expect(platformEvent.classes()).not.toContain('job-event--executor')
+    expect(platformEvent.find('[data-test="ai-executor-event-icon"]').exists()).toBe(false)
+    expect(platformEvent.text()).not.toContain('×')
+  })
+
+  it('展示 targetAgent / thinkingLevel 与 regentResult（status、remaining、handoffHint、artifacts、checks）', async () => {
+    const job = makeJob({
+      id: '95',
+      status: 'SUCCEEDED',
+      targetAgent: 'agent-main',
+      thinkingLevel: 'high',
+      regentResult: {
+        status: 'NEEDS_REVIEW',
+        handoffHint: 'docs/handoff.md 补全验收记录',
+        remaining: ['补充单测', '更新验收文档'],
+        artifacts: {
+          commitSha: 'a'.repeat(40),
+          changedFiles: ['src/a.ts', 'src/b.ts'],
+        },
+        checks: {
+          passed: true,
+          results: [
+            { name: 'unit-test', command: 'npm test', exitCode: 0, status: 'PASSED', summary: 'ok' },
+          ],
+        },
+      },
+    })
+    const wrapper = mountTimeline({ job })
+    await nextTick()
+
+    expect(wrapper.find('[data-test="ai-job-target-agent"]').text()).toBe('agent-main')
+    expect(wrapper.find('[data-test="ai-job-thinking-level"]').text()).toBe('high')
+
+    const block = wrapper.find('[data-test="ai-job-regent-result"]')
+    expect(block.exists()).toBe(true)
+    expect(block.find('[data-test="ai-regent-status"]').text()).toBe('NEEDS_REVIEW')
+    expect(block.find('[data-test="ai-regent-handoff-hint"]').text()).toContain(
+      'docs/handoff.md 补全验收记录',
+    )
+    const remaining = block.find('[data-test="ai-regent-remaining"]')
+    expect(remaining.text()).toContain('补充单测')
+    expect(remaining.text()).toContain('更新验收文档')
+    const artifacts = block.find('[data-test="ai-regent-artifacts"]')
+    expect(artifacts.text()).toContain('commitSha')
+    expect(artifacts.text()).toContain('a'.repeat(40))
+    expect(artifacts.text()).toContain('src/a.ts、src/b.ts')
+    const checks = block.find('[data-test="ai-regent-checks"]')
+    expect(checks.text()).toContain('passed')
+    expect(checks.text()).toContain('true')
+    expect(checks.text()).toContain('PASSED')
+    expect(checks.text()).toContain('unit-test')
+    expect(checks.text()).toContain('npm test')
+    expect(checks.text()).toContain('exit 0')
+
+    wrapper.unmount()
+
+    // 空值时：不展示 regent 区块与目标字段
+    const empty = mountTimeline({
+      job: makeJob({ id: '96', targetAgent: null, thinkingLevel: null, regentResult: null }),
+    })
+    await nextTick()
+    expect(empty.find('[data-test="ai-job-regent-result"]').exists()).toBe(false)
+    expect(empty.find('[data-test="ai-job-target-agent"]').exists()).toBe(false)
+    expect(empty.find('[data-test="ai-job-thinking-level"]').exists()).toBe(false)
+  })
 })

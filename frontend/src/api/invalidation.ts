@@ -11,6 +11,7 @@
 import type { QueryClient } from '@tanstack/vue-query'
 import {
   iterationKeys,
+  iterationStageKeys,
   milestoneKeys,
   notificationKeys,
   qk,
@@ -119,6 +120,16 @@ export function invalidateNotifications(qc: QueryClient): void {
 export function invalidateIterations(qc: QueryClient, projectKey: string): void {
   void qc.invalidateQueries({ queryKey: iterationKeys.all(projectKey) })
   invalidateItemLists(qc, projectKey)
+  invalidateBoard(qc, projectKey)
+  invalidateMyWork(qc)
+  // 工作项详情与「关联迭代」聚合缓存同属 ['work-items'] 前缀。
+  void qc.invalidateQueries({ queryKey: ['work-items'] })
+}
+
+/** 迭代阶段设置保存后：刷新阶段设置与迭代列表缓存。 */
+export function invalidateIterationStageSettings(qc: QueryClient, projectKey: string): void {
+  void qc.invalidateQueries({ queryKey: iterationStageKeys.all(projectKey) })
+  void qc.invalidateQueries({ queryKey: iterationKeys.all(projectKey) })
 }
 
 /** 里程碑写操作：里程碑列表 + 工作项表面。 */

@@ -9,11 +9,15 @@ import {
   deleteAiExecutorNode,
   listAiExecutorEnrollCodes,
   revokeAiExecutorEnrollCode,
+  rotateAiExecutorNodeToken,
   updateAiExecutorNode,
+  type AiExecutorAgentClass,
+  type AiExecutorApiProtocol,
   type AiExecutorEnrollCode,
   type AiExecutorEnrollCodeCreated,
   type AiExecutorNode,
   type AiExecutorNodeCreateRequest,
+  type AiExecutorNodeTokenRotated,
   type AiExecutorNodeUpdateRequest,
   type AiNodeCliEngine,
   type AiNodeDeliveryStrategy,
@@ -22,8 +26,15 @@ import {
   type AiNodeRuntimeConfig,
   type AiNodeWorkRootPolicy,
   type AiStage,
+  type ExecutorNodeAgentView,
 } from '@/api/ai'
-import { isAiErrorCode, resolveAiErrorMessage } from '@/features/ai/aiFormat'
+import {
+  AI_NODE_KIND_META,
+  aiNodeKind,
+  isAiErrorCode,
+  resolveAiErrorMessage,
+  type AiNodeKind,
+} from '@/features/ai/aiFormat'
 import { formatDateTime } from '@/features/project/projectFormat'
 
 /**
@@ -114,6 +125,22 @@ const WORK_ROOT_POLICY_OPTIONS: ReadonlyArray<{ value: '' | AiNodeWorkRootPolicy
   { value: 'EXISTING_ONLY', label: 'EXISTING_ONLY（仅复用本地已有目录）' },
 ]
 
+const API_PROTOCOL_OPTIONS: ReadonlyArray<{ value: AiExecutorApiProtocol; label: string }> = [
+  { value: 'LEGACY', label: 'LEGACY（旧版协议）' },
+  { value: 'REGENT', label: 'REGENT（regent 协议）' },
+]
+
+const AGENT_CLASS_OPTIONS: ReadonlyArray<{ value: '' | AiExecutorAgentClass; label: string }> = [
+  { value: '', label: '不覆盖' },
+  { value: 'main', label: 'main' },
+  { value: 'assistant', label: 'assistant' },
+  { value: 'subagent', label: 'subagent' },
+  { value: 'subtask', label: 'subtask' },
+]
+
+const ENROLL_MAX_USES_LIMIT = 64
+const ENROLL_MAX_USES_DEFAULT = 64
+
 const MERGE_RUNS_OPTIONS: ReadonlyArray<{ value: '' | 'true' | 'false'; label: string }> = [
   { value: '', label: '默认（按阶段白名单自动判定）' },
   { value: 'true', label: '允许领取发布运行' },
@@ -154,6 +181,8 @@ interface NodeFormState {
   deliveryStrategy: '' | AiNodeDeliveryStrategy
   workRootPolicy: '' | AiNodeWorkRootPolicy
   credentialRef: string
+  apiProtocol: AiExecutorApiProtocol
+  agentClass: '' | AiExecutorAgentClass
 }
 
 interface PlatformSnapshot {
@@ -164,6 +193,8 @@ interface PlatformSnapshot {
   drainMode: boolean
   allowReleaseRuns: boolean
   runtimeConfigJson: string
+  apiProtocol: AiExecutorApiProtocol
+  agentClass: '' | AiExecutorAgentClass
 }
 
 function defaultFormState(): NodeFormState {
@@ -190,6 +221,8 @@ function defaultFormState(): NodeFormState {
     deliveryStrategy: '',
     workRootPolicy: '',
     credentialRef: '',
+    apiProtocol: 'LEGACY',
+    agentClass: '',
   }
 }
 
@@ -206,6 +239,9 @@ const formError = ref('')
 const actionError = ref('')
 const formSubmitting = ref(false)
 const pendingActionId = ref<string | null>(null)
+// 轮换后的新 Token 仅在此临时展示一次，不写入节点对象 / store，关闭即清空。
+const rotatedToken = ref<AiExecutorNodeTokenRotated | null>(null)
+const rotateTargetId = ref<string | null>(null)
 
 // 一键接入码（STEADTRACK-40）状态
 const enrollFormOpen = ref(false)
@@ -216,7 +252,7 @@ const enrollError = ref('')
 const enrollForm = reactive<{ nodeName: string; ttlMinutes: number; maxUses: number }>({
   nodeName: '',
   ttlMinutes: 30,
-  maxUses: 1,
+  maxUses: ENROLL_MAX_USES_DEFAULT,
 })
 const createdEnroll = ref<AiExecutorEnrollCodeCreated | null>(null)
 const enrollCodes = ref<AiExecutorEnrollCode[]>([])
@@ -404,6 +440,8 @@ watch(
       createdEnroll.value = null
       enrollError.value = ''
       enrollCodes.value = []
+      rotatedToken.value = null
+      rotateTargetId.value = null
       return
     }
     void loadEnrollCodes()
@@ -438,7 +476,7 @@ function openEnrollForm(): void {
   enrollError.value = ''
   enrollForm.nodeName = ''
   enrollForm.ttlMinutes = 30
-  enrollForm.maxUses = 1
+  enrollForm.maxUses = ENROLL_MAX_USES_DEFAULT
   enrollFormOpen.value = true
 }
 
@@ -622,6 +660,130 @@ function nodeHeartbeatText(node: AiExecutorNode): string {
 function nodeMaxConcurrency(node: AiExecutorNode): number {
   const value = Number(node.maxConcurrency)
   return Number.isFinite(value) && value >= 1 ? Math.trunc(value) : 1
+}
+
+function nodeProtocol(node: AiExecutorNode): AiExecutorApiProtocol {
+  return String(node.apiProtocol ?? '').trim().toUpperCase() === 'REGENT' ? 'REGENT' : 'LEGACY'
+}
+
+function nodeProtocolTagType(node: AiExecutorNode): 'primary' | 'info' {
+  return nodeProtocol(node) === 'REGENT' ? 'primary' : 'info'
+}
+
+function nodeKind(node: AiExecutorNode): AiNodeKind {
+  return aiNodeKind(node)
+}
+
+function nodeRegentMode(node: AiExecutorNode): string | null {
+  const kind = aiNodeKind(node)
+  return kind === 'LEGACY' ? null : AI_NODE_KIND_META[kind].label
+}
+
+function nodeAgentClass(node: AiExecutorNode): string {
+  return (node.agentClass ?? '').trim() || '—'
+}
+
+function nodeEffectiveConcurrency(node: AiExecutorNode): number {
+  const value = Number(node.effectiveMaxConcurrency)
+  return Number.isFinite(value) && value >= 1 ? Math.trunc(value) : nodeMaxConcurrency(node)
+}
+
+function nodeLastClaimText(node: AiExecutorNode): string {
+  return node.lastClaimAt ? formatDateTime(node.lastClaimAt) : '—'
+}
+
+function capabilityText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function capabilityNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.trunc(value)
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value)
+    if (Number.isFinite(parsed)) {
+      return Math.trunc(parsed)
+    }
+  }
+  return null
+}
+
+function capabilityStringList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) {
+    return null
+  }
+  const list = value.map((item) => String(item ?? '').trim()).filter(Boolean)
+  return list.length > 0 ? list : null
+}
+
+/** agent 能力视图：优先 agents[]，为空时回退节点顶层 capabilities 的 model/contextWindow/thinkingLevels。 */
+function nodeAgentViews(node: AiExecutorNode): ExecutorNodeAgentView[] {
+  if (Array.isArray(node.agents) && node.agents.length > 0) {
+    return node.agents
+  }
+  const caps = node.capabilities ?? {}
+  const agentId = capabilityText(caps.agentId)
+  const model = capabilityText(caps.model)
+  const contextWindow = capabilityNumber(caps.contextWindow)
+  const thinkingLevels = capabilityStringList(caps.thinkingLevels)
+  const defaultThinkingLevel = capabilityText(caps.defaultThinkingLevel) || null
+  const agentClass = capabilityText(caps.agentClass) || capabilityText(caps.class) || null
+  const maxConcurrency = capabilityNumber(caps.maxConcurrency)
+  const stages = capabilityStringList(caps.stages)
+  if (
+    !agentId &&
+    !model &&
+    contextWindow === null &&
+    !thinkingLevels &&
+    !defaultThinkingLevel &&
+    !agentClass &&
+    maxConcurrency === null
+  ) {
+    return []
+  }
+  return [
+    {
+      agentId: agentId || '—',
+      model: model || null,
+      contextWindow,
+      thinkingLevels,
+      defaultThinkingLevel,
+      agentClass,
+      adapter: capabilityText(caps.adapter) || null,
+      transport: capabilityText(caps.transport) || null,
+      stages,
+      maxConcurrency,
+      version: capabilityText(caps.version) || null,
+      status: capabilityText(caps.status) || '—',
+    },
+  ]
+}
+
+function agentThinkingText(agent: ExecutorNodeAgentView): string {
+  const levels = agent.thinkingLevels ?? []
+  if (levels.length === 0) {
+    return agent.defaultThinkingLevel ? `默认 ${agent.defaultThinkingLevel}` : '—'
+  }
+  const base = levels.join('/')
+  return agent.defaultThinkingLevel ? `${base}（默认 ${agent.defaultThinkingLevel}）` : base
+}
+
+function agentStatusTagType(status: string): 'success' | 'warning' | 'info' {
+  switch (String(status ?? '').trim().toUpperCase()) {
+    case 'ACTIVE':
+      return 'success'
+    case 'STALE':
+      return 'warning'
+    default:
+      return 'info'
+  }
+}
+
+function agentContextText(agent: ExecutorNodeAgentView): string {
+  return agent.contextWindow !== null && agent.contextWindow !== undefined
+    ? String(agent.contextWindow)
+    : '—'
 }
 
 function nodeScheduleWindowLabel(node: AiExecutorNode): string {
@@ -904,6 +1066,8 @@ function openCreate(): void {
     drainMode: false,
     allowReleaseRuns: true,
     runtimeConfigJson: '{}',
+    apiProtocol: 'LEGACY',
+    agentClass: '',
   }
   formError.value = ''
   actionError.value = ''
@@ -955,6 +1119,8 @@ function openEdit(node: AiExecutorNode): void {
     deliveryStrategy: rc.deliveryStrategy ?? '',
     workRootPolicy: rc.workRootPolicy ?? '',
     credentialRef: rc.credentialRef ?? '',
+    apiProtocol: nodeProtocol(node),
+    agentClass: (node.agentClass ?? '') as '' | AiExecutorAgentClass,
   }
   editingId.value = node.id
   resetFormState(nextState)
@@ -968,6 +1134,8 @@ function openEdit(node: AiExecutorNode): void {
     drainMode: nextState.drainMode,
     allowReleaseRuns: nextState.mergeRunsEnabled !== 'false',
     runtimeConfigJson: JSON.stringify(builtInitial.value),
+    apiProtocol: nextState.apiProtocol,
+    agentClass: nextState.agentClass,
   }
   formError.value = ''
   actionError.value = ''
@@ -1070,6 +1238,8 @@ async function submitForm(): Promise<void> {
     drainMode: false,
     allowReleaseRuns: true,
     runtimeConfigJson: '{}',
+    apiProtocol: 'LEGACY' as AiExecutorApiProtocol,
+    agentClass: '' as '' | AiExecutorAgentClass,
   }
   const capsChanged =
     form.capabilitiesText.trim() !== initialCapabilitiesText.value.trim()
@@ -1104,6 +1274,12 @@ async function submitForm(): Promise<void> {
       if (runtimeJson !== baseline.runtimeConfigJson) {
         payload.runtimeConfig = runtimeResult.value
       }
+      if (form.apiProtocol !== baseline.apiProtocol) {
+        payload.apiProtocol = form.apiProtocol
+      }
+      if (form.agentClass !== baseline.agentClass) {
+        payload.agentClass = form.agentClass || null
+      }
       const updated = await updateAiExecutorNode(editingId.value, payload)
       localUpdates[updated.id] = updated
       emit('changed', updated)
@@ -1136,6 +1312,12 @@ async function submitForm(): Promise<void> {
       }
       if (runtimeJson !== '{}') {
         payload.runtimeConfig = runtimeResult.value
+      }
+      if (form.apiProtocol !== 'LEGACY') {
+        payload.apiProtocol = form.apiProtocol
+      }
+      if (form.agentClass) {
+        payload.agentClass = form.agentClass
       }
       const created = await createAiExecutorNode(payload)
       localCreatedNodes.value = [...localCreatedNodes.value, created]
@@ -1240,6 +1422,50 @@ async function toggleNode(node: AiExecutorNode): Promise<void> {
   }
 }
 
+async function rotateNodeToken(node: AiExecutorNode): Promise<void> {
+  if (!props.editable || pendingActionId.value || formSubmitting.value) {
+    return
+  }
+  const name = nodeName(node)
+  try {
+    await ElMessageBox.confirm(
+      `轮换节点「${name}」的 Token 后，新 Token 仅展示一次，旧 Token 在 5 分钟宽限期内仍可使用；请立即保存新 Token 并更新该节点的 config.env。确定轮换？`,
+      '轮换节点 Token？',
+      {
+        type: 'warning',
+        confirmButtonText: '确认轮换',
+        cancelButtonText: '取消',
+      },
+    )
+  } catch {
+    return
+  }
+  pendingActionId.value = node.id
+  rotateTargetId.value = node.id
+  actionError.value = ''
+  try {
+    const rotated = await rotateAiExecutorNodeToken(node.id)
+    rotatedToken.value = rotated
+    ElMessage.success(`节点「${name}」Token 已轮换，请立即复制保存新 Token（仅展示一次）`)
+  } catch (error) {
+    handleActionError(error, '轮换节点 Token 失败，请稍后重试')
+  } finally {
+    pendingActionId.value = null
+    rotateTargetId.value = null
+  }
+}
+
+function clearRotatedToken(): void {
+  rotatedToken.value = null
+}
+
+/** 确认弹窗/关闭节点被删除时清理一次性 Token 展示。 */
+function forgetRotatedTokenFor(nodeId: string): void {
+  if (rotatedToken.value && String(rotatedToken.value.nodeId) === String(nodeId)) {
+    rotatedToken.value = null
+  }
+}
+
 async function removeNode(node: AiExecutorNode): Promise<void> {
   if (!props.editable || pendingActionId.value || formSubmitting.value) {
     return
@@ -1270,6 +1496,7 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
       editingId.value = null
     }
     emit('deleted', node.id)
+    forgetRotatedTokenFor(node.id)
     ElMessage.success(`节点「${name}」已删除`)
   } catch (error) {
     handleActionError(error, '删除执行器节点失败，请稍后重试')
@@ -1384,7 +1611,8 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
     >
       <div class="node-manager__form-title">生成 Agent 工具随机接入码</div>
       <div class="node-manager__form-note">
-        接入码仅以 SHA-256 哈希保存，明文与接入指令仅在生成后展示一次。
+        接入码仅以 SHA-256 哈希保存，明文与接入指令仅在生成后展示一次。一个接入码可注册多个节点（按不同节点计入使用次数），节点池默认上限
+        {{ ENROLL_MAX_USES_LIMIT }}。
       </div>
       <div class="node-manager__grid node-manager__grid--three">
         <label class="node-field">
@@ -1417,11 +1645,14 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
           <el-input-number
             v-model="enrollForm.maxUses"
             :min="1"
-            :max="20"
+            :max="ENROLL_MAX_USES_LIMIT"
             :disabled="enrollSubmitting"
             controls-position="right"
             data-test="ai-node-enroll-max-uses"
           />
+          <span class="node-field__hint">
+            默认 {{ ENROLL_MAX_USES_DEFAULT }}（节点池默认上限 {{ ENROLL_MAX_USES_LIMIT }}）；同一接入码可注册多个节点。
+          </span>
         </label>
       </div>
       <el-alert
@@ -1640,6 +1871,52 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
       </div>
     </el-dialog>
 
+    <div
+      v-if="rotatedToken"
+      class="node-manager__rotate-result"
+      data-test="ai-node-rotated-token"
+    >
+      <div class="node-manager__enroll-result-head">
+        <div>
+          <div class="node-manager__form-title">
+            节点「{{ rotatedToken.nodeName }}」的新 Token（仅此次显示）
+          </div>
+          <div class="node-manager__meta">
+            签发时间 {{ formatDateTime(rotatedToken.issuedAt) }} · 旧 Token 宽限至
+            {{ formatDateTime(rotatedToken.previousTokenExpiresAt) }}（5 分钟）
+          </div>
+        </div>
+        <div class="node-manager__head-actions">
+          <el-button
+            size="small"
+            type="primary"
+            data-test="ai-node-rotated-token-copy"
+            @click="copyText(rotatedToken.token, '新 Token')"
+          >
+            复制新 Token
+          </el-button>
+          <el-button
+            size="small"
+            text
+            data-test="ai-node-rotated-token-close"
+            @click="clearRotatedToken"
+          >
+            我已保存，收起
+          </el-button>
+        </div>
+      </div>
+      <div class="node-manager__access-row">
+        <span class="node-manager__access-label">新 Token</span>
+        <code class="node-manager__access-value" data-test="ai-node-rotated-token-value">{{
+          rotatedToken.token
+        }}</code>
+      </div>
+      <div class="node-manager__access-hint">
+        新 Token 仅此一次展示，关闭后无法再次查看；旧 Token 在宽限期内（5 分钟）仍可用，请尽快更新节点
+        config.env。
+      </div>
+    </div>
+
     <el-alert
       v-if="actionError"
       class="node-manager__alert"
@@ -1701,6 +1978,43 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
             }}
           </span>
         </label>
+      </div>
+      <div class="node-manager__section-title">通信协议与 Agent 分类（REGENT / 节点池）</div>
+      <div class="node-manager__grid">
+        <div class="node-field">
+          <span class="node-field__label">通信协议（apiProtocol）</span>
+          <el-select
+            v-model="form.apiProtocol"
+            :disabled="formSubmitting"
+            data-test="ai-node-manager-api-protocol"
+          >
+            <el-option
+              v-for="option in API_PROTOCOL_OPTIONS"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+          <span class="node-field__hint">
+            REGENT 为 regent 执行器新协议（裸对象 + 批量事件）；LEGACY 为旧版执行器协议。
+          </span>
+        </div>
+        <div class="node-field">
+          <span class="node-field__label">Agent 分类覆盖（agentClass）</span>
+          <el-select
+            v-model="form.agentClass"
+            :disabled="formSubmitting"
+            data-test="ai-node-manager-agent-class"
+          >
+            <el-option
+              v-for="option in AGENT_CLASS_OPTIONS"
+              :key="option.value || 'none'"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+          <span class="node-field__hint">不覆盖表示沿用节点/agent 自身上报的分类。</span>
+        </div>
       </div>
       <div class="node-manager__section-title">并发与夜间无人值守窗口（服务端热下发，无需改本机 config.env）</div>
       <div class="node-manager__grid node-manager__grid--three">
@@ -2015,6 +2329,7 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
           <tr>
             <th>节点</th>
             <th>状态</th>
+            <th>协议 / Agent 能力</th>
             <th>主机 / 平台</th>
             <th>能力</th>
             <th>调度策略 / 配置同步</th>
@@ -2037,6 +2352,67 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
               <el-tag size="small" :type="nodeStatusTagType(node)" effect="plain">
                 {{ nodeStatusLabel(node) }}
               </el-tag>
+            </td>
+            <td class="node-manager__protocol" data-test="ai-node-manager-protocol-cell">
+              <div class="node-manager__protocol-row">
+                <el-tag
+                  size="small"
+                  :type="nodeProtocolTagType(node)"
+                  :effect="nodeProtocol(node) === 'REGENT' ? 'dark' : 'plain'"
+                  :class="{ 'protocol-tag--aggregate': nodeKind(node) === 'AGGREGATE' }"
+                  data-test="ai-node-manager-protocol"
+                  :data-protocol="nodeProtocol(node)"
+                  :data-kind="nodeKind(node)"
+                >
+                  {{ nodeProtocol(node) }}
+                </el-tag>
+                <span
+                  v-if="nodeRegentMode(node)"
+                  class="node-manager__regent-mode"
+                  :class="nodeKind(node) === 'AGGREGATE' ? 'is-aggregate' : 'is-per-agent'"
+                  data-test="ai-node-manager-regent-mode"
+                  :data-kind="nodeKind(node)"
+                >
+                  {{ nodeRegentMode(node) }}
+                </span>
+                <span class="node-manager__agent-class" data-test="ai-node-manager-agent-class-value">
+                  class: {{ nodeAgentClass(node) }}
+                </span>
+              </div>
+              <template v-if="nodeAgentViews(node).length > 0">
+                <div
+                  v-for="(agent, agentIndex) in nodeAgentViews(node)"
+                  :key="`${node.id}-${agent.agentId}-${agentIndex}`"
+                  class="node-manager__agent"
+                  data-test="ai-node-manager-agent"
+                >
+                  <div class="node-manager__agent-head">
+                    <span class="node-manager__agent-id">{{ agent.agentId }}</span>
+                    <span v-if="agent.agentClass" class="node-manager__meta">
+                      {{ agent.agentClass }}
+                    </span>
+                    <el-tag
+                      v-if="agent.status && agent.status !== '—'"
+                      size="small"
+                      :type="agentStatusTagType(agent.status)"
+                      effect="plain"
+                    >
+                      {{ agent.status }}
+                    </el-tag>
+                  </div>
+                  <div class="node-manager__meta" data-test="ai-node-manager-agent-caps">
+                    模型 {{ agent.model || '—' }} · 上下文 {{ agentContextText(agent) }} · 思考等级
+                    {{ agentThinkingText(agent) }}
+                  </div>
+                </div>
+              </template>
+              <div
+                v-else
+                class="node-manager__meta"
+                data-test="ai-node-manager-agent-empty"
+              >
+                未上报模型能力
+              </div>
             </td>
             <td class="node-manager__host" data-test="ai-node-manager-host">
               <div>{{ nodeHostSummary(node).primary }}</div>
@@ -2084,10 +2460,27 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
             <td class="node-manager__heartbeat" data-test="ai-node-manager-heartbeat">
               <div>{{ nodeHeartbeatText(node) }}</div>
               <div class="node-manager__meta">
-                运行中 {{ node.activeJobs ?? 0 }} / 上限 {{ nodeMaxConcurrency(node) }}
+                运行中 {{ node.activeJobs ?? 0 }} / 上限 {{ nodeMaxConcurrency(node) }} · 有效并发
+                <span data-test="ai-node-manager-effective-concurrency">{{
+                  nodeEffectiveConcurrency(node)
+                }}</span>
+              </div>
+              <div class="node-manager__meta" data-test="ai-node-manager-last-claim">
+                最近领取：{{ nodeLastClaimText(node) }}
               </div>
             </td>
             <td v-if="editable" class="node-manager__actions">
+              <el-button
+                size="small"
+                text
+                type="warning"
+                :disabled="formSubmitting || pendingActionId !== null"
+                :loading="rotateTargetId === node.id"
+                data-test="ai-node-manager-rotate-token"
+                @click="rotateNodeToken(node)"
+              >
+                轮换 Token
+              </el-button>
               <el-button
                 size="small"
                 text
@@ -2282,6 +2675,74 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
   border: 1px solid var(--el-color-success-light-5, #b3e19d);
   border-radius: var(--r-md, 8px);
   background: var(--el-color-success-light-9, #f0f9eb);
+}
+
+.node-manager__rotate-result {
+  display: grid;
+  gap: 8px;
+  margin: 12px 16px 0;
+  padding: 14px;
+  border: 1px solid var(--el-color-warning-light-5, #f3d19e);
+  border-radius: var(--r-md, 8px);
+  background: var(--el-color-warning-light-9, #fdf6ec);
+}
+
+.node-manager__protocol {
+  min-width: 180px;
+  max-width: 260px;
+  line-height: 1.5;
+}
+
+.node-manager__protocol-row,
+.node-manager__agent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.node-manager__protocol .protocol-tag--aggregate.el-tag {
+  --el-tag-bg-color: #0f766e;
+  --el-tag-border-color: #0f766e;
+  --el-tag-text-color: #fff;
+}
+
+.node-manager__regent-mode {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.node-manager__regent-mode.is-per-agent {
+  background: var(--el-color-primary-light-9, #ecf5ff);
+  color: var(--el-color-primary, #409eff);
+}
+
+.node-manager__regent-mode.is-aggregate {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
+.node-manager__agent + .node-manager__agent {
+  margin-top: 4px;
+}
+
+.node-manager__agent-id {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--n-800);
+  word-break: break-all;
+}
+
+.node-manager__agent-class {
+  font-size: 11px;
+  color: var(--n-500);
 }
 
 .node-manager__enroll-result-head {

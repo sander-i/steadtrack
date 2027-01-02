@@ -6,7 +6,11 @@ import {
   buildReleasePipelineSteps,
   buildUpdateProjectReleasePolicyPayload,
   deriveGitLabBranchUrl,
+  deriveGitLabCommitUrl,
   formatBranchShortName,
+  parseGitLabPipeline,
+  safeExternalUrl,
+  resolveGitLabFailureLink,
   formFromProjectReleasePolicy,
   hasUnapprovedHighRiskResolution,
   isViewingHistoricalRevision,
@@ -44,6 +48,58 @@ describe('releaseFormat', () => {
       ),
     ).toBe('https://gitlab.example.com/team/steadtrack/-/tree/integration/ji-12/r3')
     expect(deriveGitLabBranchUrl(null, 'integration/ji-12/r3')).toBe('')
+  })
+
+  it('GitLab 链接派生与失败跳转：校验协议、优先级与无数据不伪造', () => {
+    const mrUrl = 'https://gitlab.example.com/team/steadtrack/-/merge_requests/215'
+    expect(safeExternalUrl('javascript:alert(1)')).toBe('')
+    expect(safeExternalUrl(' https://gitlab.example.com/a/b ')).toBe('https://gitlab.example.com/a/b')
+    expect(deriveGitLabCommitUrl(mrUrl, SHA_BASE)).toBe(
+      `https://gitlab.example.com/team/steadtrack/-/commit/${SHA_BASE}`,
+    )
+    expect(deriveGitLabCommitUrl('not-a-url', SHA_BASE)).toBe('')
+
+    expect(parseGitLabPipeline(null)).toBeNull()
+    expect(parseGitLabPipeline({})).toBeNull()
+    expect(
+      parseGitLabPipeline({
+        pipeline: { status: 'failed', web_url: 'https://gitlab.example.com/team/steadtrack/-/pipelines/9' },
+      }),
+    ).toEqual({ status: 'failed', url: 'https://gitlab.example.com/team/steadtrack/-/pipelines/9' })
+    expect(
+      parseGitLabPipeline({ ciJobUrl: 'javascript:alert(1)', pipelineStatus: 'failed' }),
+    ).toEqual({ status: 'failed', url: '' })
+
+    expect(resolveGitLabFailureLink({})).toBeNull()
+    expect(
+      resolveGitLabFailureLink({
+        mrUrl,
+        integrationBranch: 'integration/ji-12/r3',
+        integrationHeadSha: SHA_BASE,
+        pipelineUrl: 'https://gitlab.example.com/team/steadtrack/-/pipelines/9',
+      })?.url,
+    ).toBe(mrUrl)
+    expect(
+      resolveGitLabFailureLink({
+        repoUrl: 'https://gitlab.example.com/team/steadtrack',
+        integrationBranch: 'integration/ji-12/r3',
+      }),
+    ).toEqual({
+      label: '前往 GitLab 查看集成分支',
+      url: 'https://gitlab.example.com/team/steadtrack/-/tree/integration/ji-12/r3',
+    })
+    expect(
+      resolveGitLabFailureLink({
+        repoUrl: 'https://gitlab.example.com/team/steadtrack',
+        integrationHeadSha: SHA_BASE,
+      })?.url,
+    ).toBe(`https://gitlab.example.com/team/steadtrack/-/commit/${SHA_BASE}`)
+    expect(
+      resolveGitLabFailureLink({ pipelineUrl: 'https://gitlab.example.com/team/steadtrack/-/pipelines/9' }),
+    ).toEqual({
+      label: '前往 GitLab 查看流水线',
+      url: 'https://gitlab.example.com/team/steadtrack/-/pipelines/9',
+    })
   })
 
   it('resolveReleaseErrorMessage 优先识别 9xxx 发布域业务错误码', () => {

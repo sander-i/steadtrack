@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { PublishQueueEntry, PublishQueueResponse } from '@/api/releases'
+import type { PublishQueueEntry, PublishQueueResponse, ReleaseBranchesResponse } from '@/api/releases'
 import CopyableCode from './CopyableCode.vue'
+import ReleaseBranchSelect from './ReleaseBranchSelect.vue'
 import {
   formatBranchShortName,
   formatReleaseDateTime,
@@ -14,12 +15,15 @@ import {
 const props = withDefaults(
   defineProps<{
     baseBranch: string
-    branchOptions: ReadonlyArray<string>
+    remote?: ReleaseBranchesResponse
+    branchesFailed?: boolean
+    localBranches: readonly string[]
     queue: PublishQueueResponse | null | undefined
     loading?: boolean
     errorMessage?: string
   }>(),
   {
+    remote: undefined,
     loading: false,
     errorMessage: '',
   },
@@ -30,27 +34,6 @@ const emit = defineEmits<{
   (e: 'open-release', releaseId: string): void
   (e: 'refresh'): void
 }>()
-
-const normalizedOptions = computed<Array<{ value: string; label: string }>>(() => {
-  const seen = new Set<string>()
-  const result: Array<{ value: string; label: string }> = []
-  const append = (raw: string): void => {
-    const cleaned = raw.trim()
-    if (!cleaned || seen.has(cleaned)) {
-      return
-    }
-    seen.add(cleaned)
-    result.push({ value: cleaned, label: formatBranchShortName(cleaned) })
-  }
-  append(props.baseBranch)
-  for (const item of props.branchOptions) {
-    append(item)
-  }
-  if (!seen.has('main')) {
-    append('main')
-  }
-  return result
-})
 
 const publishing = computed<PublishQueueEntry | null>(() => props.queue?.publishing ?? null)
 const queuedEntries = computed<PublishQueueEntry[]>(() => props.queue?.queued ?? [])
@@ -70,13 +53,6 @@ const mobileSummaryText = computed(() => {
   return parts.join(' · ')
 })
 
-function onBranchChange(value: string | undefined): void {
-  const next = (value ?? '').trim() || 'main'
-  if (next !== props.baseBranch) {
-    emit('update:baseBranch', next)
-  }
-}
-
 function openEntry(entry: PublishQueueEntry): void {
   emit('open-release', entry.jointIterationId)
 }
@@ -88,25 +64,16 @@ function openEntry(entry: PublishQueueEntry): void {
       <div class="queue-bar__title-group">
         <span class="queue-bar__badge">串行发布队列</span>
         <span class="queue-bar__branch-label">目标基线分支</span>
-        <el-select
+        <ReleaseBranchSelect
           :model-value="baseBranch"
+          :remote="remote"
+          :extra-branches="localBranches"
+          :failed="branchesFailed"
           class="queue-bar__select"
           size="small"
-          filterable
-          allow-create
-          default-first-option
-          no-match-text="无匹配项"
-          placeholder="选择目标分支"
           data-test="queue-branch-select"
-          @change="onBranchChange"
-        >
-          <el-option
-            v-for="opt in normalizedOptions"
-            :key="opt.value"
-            :label="opt.label"
-            :value="opt.value"
-          />
-        </el-select>
+          @update:model-value="emit('update:baseBranch', $event)"
+        />
         <span class="queue-bar__sha" data-test="queue-base-sha">
           当前基线 SHA：
           <CopyableCode

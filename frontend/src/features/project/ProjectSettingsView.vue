@@ -7,6 +7,7 @@ import { qk } from '@/api/queryKeys'
 import ProjectAiConfigPanel from '@/features/ai/ProjectAiConfigPanel.vue'
 import ProjectWorkspacePanel from '@/features/ai/ProjectWorkspacePanel.vue'
 import IterationPanel from '@/features/project/IterationPanel.vue'
+import IterationStageSettingsPanel from '@/features/project/IterationStageSettingsPanel.vue'
 import ProjectBasicPanel from '@/features/project/ProjectBasicPanel.vue'
 import ProjectMemberPanel from '@/features/project/ProjectMemberPanel.vue'
 import ProjectRoleMatrix from '@/features/project/ProjectRoleMatrix.vue'
@@ -18,7 +19,7 @@ import { useProjectContext } from '@/features/project/useProjectContext'
 /**
  * 项目设置（FR-PROJ-02 / 03 / 04 + M3-2 + STEADTRACK-31 / STEADTRACK-38 / 联合迭代发布）。
  *
- * URL 契约：页签由 `?tab=` 驱动，取值 basic | members | states | iterations | release | roles | ai | workspace。
+ * URL 契约：页签由 `?tab=` 驱动，取值 basic | members | states | iterations | iteration-stages | release | roles | ai | workspace。
  * 省略 tab（或显式 basic）表示默认「基本信息」，不写入 URL；非法值回退 basic。
  * 切换页签使用 router.replace，刷新、浏览器前进后退与分享链接均可还原。
  *
@@ -34,6 +35,7 @@ const SETTINGS_TABS = [
   'members',
   'states',
   'iterations',
+  'iteration-stages',
   'release',
   'roles',
   'ai',
@@ -69,6 +71,7 @@ const tabAccess = computed<Record<SettingsTab, boolean>>(() => ({
   members: canManageProject.value,
   states: canManageProject.value,
   iterations: canViewIterations.value,
+  'iteration-stages': canViewIterations.value,
   release: true,
   roles: true,
   ai: canManageProject.value,
@@ -193,6 +196,9 @@ watch(
       </el-tab-pane>
       <el-tab-pane v-if="canViewIterations" label="迭代与里程碑" name="iterations">
         <IterationPanel />
+      </el-tab-pane>
+      <el-tab-pane v-if="canViewIterations" label="迭代阶段" name="iteration-stages">
+        <IterationStageSettingsPanel :can-manage="canManageProject" />
       </el-tab-pane>
       <el-tab-pane label="发布策略" name="release">
         <ProjectReleasePolicyPanel :project-key="projectKey" :can-manage="canManageProject" />
