@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.steadtrack.support.ApiTestSupport;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import org.springframework.http.ResponseEntity;
 class MyWorkApiIT extends ApiTestSupport {
 
     private static final String PASSWORD = "Secret@12345";
+    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final AtomicInteger SEQ = new AtomicInteger(700);
 
     @Test
@@ -42,16 +44,20 @@ class MyWorkApiIT extends ApiTestSupport {
         long todoId = todo.path("id").asLong();
         long doneId = stateByCategory(admin, memberKey, "done").path("id").asLong();
 
+        // 「今天」必须按业务时区（Asia/Shanghai）取，与 WorkItemQueryService.summary 口径一致；
+        // 直接用 LocalDate.now() 会跟随 JVM 默认时区（CI Runner 为 UTC），UTC 16:00 后上海已是次日，
+        // 会把「今天到期」误判为逾期。
+        LocalDate today = LocalDate.now(ZONE);
         String overdueKey = createItem(admin, memberKey, Map.of(
                 "type", "TASK",
                 "title", "逾期任务 " + memberKey,
                 "assigneeId", String.valueOf(userId),
-                "dueDate", LocalDate.now().minusDays(1).toString()));
+                "dueDate", today.minusDays(1).toString()));
         String todayKey = createItem(admin, memberKey, Map.of(
                 "type", "TASK",
                 "title", "今天到期 " + memberKey,
                 "assigneeId", String.valueOf(userId),
-                "dueDate", LocalDate.now().toString()));
+                "dueDate", today.toString()));
         String doneKey = createItem(admin, memberKey, Map.of(
                 "type", "TASK",
                 "title", "已完成任务 " + memberKey,
