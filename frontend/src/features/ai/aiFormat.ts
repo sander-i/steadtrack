@@ -40,41 +40,40 @@ export const AI_NODE_KIND_ORDER: readonly AiNodeKind[] = ['LEGACY', 'PER_AGENT',
 
 export const AI_NODE_KIND_META: Record<
   AiNodeKind,
-  { key: string; label: string; description: string; tagClass: string }
+  { key: string; label: string; description: string; tagClass: string; color: string }
 > = {
   LEGACY: {
     key: 'legacy',
     label: 'LEGACY',
     description: '旧版执行器直连节点',
     tagClass: 'kind-chip--legacy',
+    color: 'var(--v3-ink-3)',
   },
   PER_AGENT: {
     key: 'per-agent',
     label: 'per-agent',
     description: 'REGENT · 每个 agent 独立注册一个节点',
     tagClass: 'kind-chip--per-agent',
+    color: 'var(--v3-brand)',
   },
   AGGREGATE: {
     key: 'aggregate',
     label: 'aggregate',
     description: 'REGENT · 单个节点聚合多个 agent',
     tagClass: 'kind-chip--aggregate',
+    color: '#0F766E',
   },
 }
 
-/** 判定节点形态：REGENT 且 capabilities.agents 非空数组视为 aggregate，否则为 per-agent。 */
-export function aiNodeKind(
-  node: Pick<AiExecutorNode, 'apiProtocol' | 'capabilities'>,
-): AiNodeKind {
-  const protocol = String(node.apiProtocol ?? '').trim().toUpperCase()
-  if (protocol !== 'REGENT') {
+/** 仅 REGENT 按心跳 capabilities.agents 分组，忽略节点响应中单独的 agents 列表。 */
+export function aiNodeKind(node: {
+  apiProtocol?: string | null
+  capabilities?: AiExecutorNode['capabilities'] | null
+}): AiNodeKind {
+  if (String(node.apiProtocol ?? '').trim().toUpperCase() !== 'REGENT') {
     return 'LEGACY'
   }
-  const caps = node.capabilities
-  const agents =
-    caps && typeof caps === 'object' && !Array.isArray(caps)
-      ? (caps as Record<string, unknown>).agents
-      : undefined
+  const agents = node.capabilities?.agents
   return Array.isArray(agents) && agents.length > 0 ? 'AGGREGATE' : 'PER_AGENT'
 }
 

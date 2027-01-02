@@ -210,7 +210,7 @@ public final class AiDtos {
             OffsetDateTime previousTokenExpiresAt) {
     }
 
-    /** 管理员手动强制节点上线/下线（覆盖心跳自检）。 */
+    /** 管理员强制下线请求。status 仅支持 OFFLINE，取消覆盖使用 DELETE。 */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record NodeManualOverrideRequest(
             String status,

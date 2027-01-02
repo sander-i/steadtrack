@@ -49,7 +49,7 @@ const RING_RADIUS = 28
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 const MANUAL_OVERRIDE_LABELS: Record<string, string> = {
-  ONLINE: '强制上线',
+  ONLINE: '强制上线', // 仅展示历史覆盖
   OFFLINE: '强制下线',
 }
 
@@ -101,21 +101,17 @@ const nodes = computed<AiExecutorNode[]>(() => {
   return list
 })
 
-function nodeKind(node: AiExecutorNode): AiNodeKind {
-  return aiNodeKind(node)
-}
-
-function nodeKindMeta(node: AiExecutorNode) {
-  return AI_NODE_KIND_META[nodeKind(node)]
-}
-
-const nodeGroups = computed(() =>
-  AI_NODE_KIND_ORDER.map((kind) => ({
+const nodeGroups = computed(() => {
+  const byKind: Record<AiNodeKind, AiExecutorNode[]> = { LEGACY: [], PER_AGENT: [], AGGREGATE: [] }
+  for (const node of nodes.value) {
+    byKind[aiNodeKind(node)].push(node)
+  }
+  return AI_NODE_KIND_ORDER.filter((kind) => byKind[kind].length > 0).map((kind) => ({
     kind,
     meta: AI_NODE_KIND_META[kind],
-    nodes: nodes.value.filter((node) => aiNodeKind(node) === kind),
-  })).filter((group) => group.nodes.length > 0),
-)
+    nodes: byKind[kind],
+  }))
+})
 
 watch(
   () => props.config,
@@ -177,16 +173,6 @@ function slotPercentOf(node: AiExecutorNode): number {
   const cap = slotCapOf(node)
   const active = Math.max(0, Number(node.activeJobs) || 0)
   return cap > 0 ? Math.min(100, Math.round((active / cap) * 100)) : 0
-}
-
-function ringStrokeColor(node: AiExecutorNode): string {
-  if (!node.online) {
-    return 'rgba(var(--v3-rgb), 0.22)'
-  }
-  if (slotPercentOf(node) >= 75) {
-    return 'var(--v3-warn)'
-  }
-  return nodeKind(node) === 'AGGREGATE' ? '#0f766e' : 'var(--v3-brand)'
 }
 
 function ringDashArray(node: AiExecutorNode): string {
@@ -310,11 +296,11 @@ function overrideText(node: AiExecutorNode): string {
   return `手动覆盖：${MANUAL_OVERRIDE_LABELS[override.toUpperCase()] ?? override}`
 }
 
-function canForce(node: AiExecutorNode, status: 'OFFLINE'): boolean {
+function canForceOffline(node: AiExecutorNode): boolean {
   if ((node.status ?? '').toUpperCase() === 'DISABLED') {
     return false
   }
-  return (node.manualOverride ?? '').toUpperCase() !== status
+  return (node.manualOverride ?? '').toUpperCase() !== 'OFFLINE'
 }
 
 function nodeDisplayName(node: AiExecutorNode): string {
@@ -396,7 +382,7 @@ function refresh(): void {
       <div>
         <div class="panel__title" data-test="ai-agent-pool-title">Agent 池</div>
         <div class="panel__sub">
-          展示当前已配置的执行器节点与槽位占用；管理员可手动强制上/下线覆盖心跳自检，也可生成接入码或增删节点。
+          查看执行器节点和槽位占用。管理员可将节点强制下线、取消手动覆盖、生成接入码或增删节点。
         </div>
       </div>
       <div class="panel__actions">
@@ -436,7 +422,7 @@ function refresh(): void {
 
     <div v-else-if="config" class="panel__body" data-test="ai-agent-pool-body">
       <div v-if="!editable" class="readonly-hint" data-test="ai-agent-pool-readonly">
-        当前账号仅可查看 Agent 池；仅系统管理员可手动强制节点上/下线或取消手动覆盖。
+        当前账号仅可查看 Agent 池。只有系统管理员可以将节点强制下线或取消手动覆盖。
       </div>
 
       <!-- 顶部汇总条 -->
@@ -473,6 +459,7 @@ function refresh(): void {
           :key="group.kind"
           class="agent-group"
           :class="`agent-group--${group.meta.key}`"
+          :style="{ '--node-kind-color': group.meta.color }"
           :data-test="`ai-agent-pool-group-${group.meta.key}`"
           :data-kind="group.kind"
         >
@@ -491,7 +478,7 @@ function refresh(): void {
           :class="{ 'is-off': !node.online }"
           data-test="ai-agent-pool-row"
           :data-node-id="node.id"
-          :data-kind="nodeKind(node)"
+          :data-kind="group.kind"
         >
           <!-- 左侧环形槽位占用图 -->
           <div class="slot-ring" :aria-label="`槽位占用 ${slotPercentOf(node)}%`">
@@ -509,13 +496,15 @@ function refresh(): void {
                 cy="35"
                 :r="RING_RADIUS"
                 fill="none"
-                :stroke="ringStrokeColor(node)"
+                :stroke="group.meta.color"
                 stroke-width="6.5"
                 stroke-linecap="round"
                 :stroke-dasharray="ringDashArray(node)"
               />
             </svg>
-            <span class="slot-ring__pct">{{ slotPercentOf(node) }}%</span>
+            <span class="slot-ring__pct" :class="{ 'is-busy': slotPercentOf(node) >= 75 }">
+              {{ slotPercentOf(node) }}%
+            </span>
           </div>
 
           <!-- 中间节点详情 -->
@@ -548,11 +537,11 @@ function refresh(): void {
               </span>
               <span
                 class="kind-chip"
-                :class="nodeKindMeta(node).tagClass"
+                :class="group.meta.tagClass"
                 data-test="ai-agent-pool-node-kind"
-                :data-kind="nodeKind(node)"
+                :data-kind="group.kind"
               >
-                {{ nodeKindMeta(node).label }}
+                {{ group.meta.label }}
               </span>
             </div>
 
@@ -677,7 +666,7 @@ function refresh(): void {
           <div class="agent-card__actions">
             <div v-if="editable" class="node-actions">
               <el-button
-                v-if="canForce(node, 'OFFLINE')"
+                v-if="canForceOffline(node)"
                 size="small"
                 :disabled="pendingAction !== null"
                 :loading="isPending(node, 'OFFLINE')"
@@ -703,7 +692,7 @@ function refresh(): void {
                 class="node-sub"
                 data-test="ai-agent-pool-node-disabled-hint"
               >
-                节点已禁用，无法手动覆盖
+                节点已禁用，无法强制下线
               </span>
             </div>
             <span
@@ -886,25 +875,16 @@ function refresh(): void {
   font-weight: 650;
   line-height: 16px;
   white-space: nowrap;
-}
-
-.kind-chip--legacy {
-  background: rgba(var(--v3-rgb), 0.07);
-  color: var(--v3-ink-3);
-}
-
-.kind-chip--per-agent {
-  background: rgba(var(--v3-rgb), 0.1);
-  color: var(--v3-brand);
+  color: var(--node-kind-color);
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .kind-chip--aggregate {
-  background: rgba(15, 118, 110, 0.13);
-  color: #0f766e;
+  background: color-mix(in srgb, currentColor 10%, white);
 }
 
 .agent-group--aggregate .agent-card {
-  box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.35);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--node-kind-color) 35%, transparent);
 }
 
 /* ---------- 2 列节点卡片网格 ---------- */
@@ -941,7 +921,12 @@ function refresh(): void {
 }
 
 .slot-ring__track {
-  stroke: rgba(var(--v3-rgb), 0.1);
+  stroke: var(--node-kind-color);
+  stroke-opacity: 0.14;
+}
+
+.slot-ring__pct.is-busy {
+  color: var(--v3-warn);
 }
 
 .slot-ring__pct {

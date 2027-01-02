@@ -186,6 +186,7 @@ export interface AiProjectConfigUpdateRequest {
   defaultChangeCategory: AiChangeCategory | null
 }
 
+/** 节点响应保留历史 ONLINE 覆盖，新的手动覆盖仅允许 OFFLINE。 */
 export type AiNodeManualOverride = 'ONLINE' | 'OFFLINE'
 
 /** 全局执行模式：远程 Agent 或本地模拟。 */
@@ -975,10 +976,10 @@ export function updateGlobalAiConfig(
   }).then((res) => res.data)
 }
 
-/** 管理员手动覆盖节点状态（强制覆盖心跳自检）；ONLINE 仅用于兼容历史数据展示，平台已移除强制上线。 */
+/** 管理员将节点强制下线。 */
 export function setAiExecutorNodeManualOverride(
   nodeId: string,
-  status: AiNodeManualOverride,
+  status: 'OFFLINE',
   reason: string | null = null,
 ): Promise<AiExecutorNode> {
   const trimmed = reason?.trim() ?? ''

@@ -48,7 +48,7 @@ class AiRegentCapabilityAndPromptTest {
                 .containsEntry("maxConcurrency", 2)
                 .containsEntry("platform", "windows-amd64")
                 .containsEntry("hostname", "ws-dev-01");
-        assertThat(AiExecutorCapabilityParser.WHITELIST).hasSize(13);
+        assertThat(AiExecutorCapabilityParser.WHITELIST).hasSize(13).contains("hostname");
         assertThat(safe).doesNotContainKeys("bin", "args", "env", "workspacePath");
         assertThat(safe.get("thinkingLevels")).isEqualTo(List.of("off", "low"));
         assertThat(safe.get("stages")).isEqualTo(List.of("CODING", "TESTING"));
@@ -62,6 +62,33 @@ class AiRegentCapabilityAndPromptTest {
         // defaultThinkingLevel 不在 thinkingLevels 数组内 → 丢弃；非法 contextWindow → 置空不写入
         assertThat(agents.get(1)).containsEntry("agentId", "a2")
                 .doesNotContainKeys("defaultThinkingLevel", "contextWindow");
+    }
+
+    @Test
+    void hostnameIsTrimmedBeforeTruncationAtNodeAndAgentLevels() {
+        String nodeHost = "n".repeat(255);
+        String agentHost = "a".repeat(255);
+        Map<String, Object> safe = AiExecutorCapabilityParser.sanitizeTopLevel(Map.of(
+                "hostname", "  " + nodeHost + "-extra  ",
+                "unknown", "ignored",
+                "agents", List.of(
+                        Map.of("agentId", "a1", "hostname", "  ws-dev-01  ", "unknown", "ignored"),
+                        Map.of("agentId", "a2", "hostname", "  " + agentHost + "-extra  "))));
+
+        assertThat(safe).containsOnlyKeys("hostname", "agents").containsEntry("hostname", nodeHost);
+        assertThat(safe.get("agents")).isEqualTo(List.of(
+                Map.of("agentId", "a1", "hostname", "ws-dev-01"),
+                Map.of("agentId", "a2", "hostname", agentHost)));
+    }
+
+    @Test
+    void blankOrMissingHostnamesAreOmitted() {
+        Map<String, Object> safe = AiExecutorCapabilityParser.sanitizeTopLevel(Map.of(
+                "hostname", " \t ",
+                "agents", List.of(Map.of("agentId", "a1", "hostname", "  "), Map.of("agentId", "a2"))));
+
+        assertThat(safe).doesNotContainKey("hostname");
+        assertThat(safe.get("agents")).isEqualTo(List.of(Map.of("agentId", "a1"), Map.of("agentId", "a2")));
     }
 
     @Test

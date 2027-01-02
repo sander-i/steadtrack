@@ -700,6 +700,26 @@ describe('事件时间线展示辅助', () => {
     expect(aiJobLiveStatus(null).elapsedText).toBe('—')
   })
 
+  it('非 REGENT 即使上报多个 agent 也归入 LEGACY', () => {
+    const capabilities = { agents: [{ agentId: 'a' }, { agentId: 'b' }] }
+    for (const apiProtocol of [undefined, null, '', 'LEGACY', 'UNKNOWN']) {
+      expect(aiNodeKind({ apiProtocol, capabilities })).toBe('LEGACY')
+    }
+  })
+
+  it('REGENT 仅在心跳的 agents 是非空数组时归入 aggregate', () => {
+    expect(aiNodeKind({ apiProtocol: 'REGENT' })).toBe('PER_AGENT')
+    expect(aiNodeKind({ apiProtocol: 'REGENT', capabilities: null })).toBe('PER_AGENT')
+    for (const agents of [[], null, 'agent', { length: 1 }]) {
+      expect(aiNodeKind({ apiProtocol: 'REGENT', capabilities: { agents } })).toBe('PER_AGENT')
+    }
+    const node = { apiProtocol: 'REGENT', agents: [{ agentId: 'a' }], capabilities: {} }
+    expect(aiNodeKind(node)).toBe('PER_AGENT')
+    expect(aiNodeKind({ apiProtocol: ' regent ', capabilities: { agents: node.agents } })).toBe(
+      'AGGREGATE',
+    )
+  })
+
   it('aiNodeKind 区分 LEGACY、REGENT per-agent 与 aggregate，并暴露分组展示元数据', () => {
     expect(aiNodeKind({ apiProtocol: 'LEGACY', capabilities: {} })).toBe('LEGACY')
     expect(aiNodeKind({ apiProtocol: 'REGENT', capabilities: { agentId: 'claude' } })).toBe(
@@ -714,8 +734,6 @@ describe('事件时间线展示辅助', () => {
         },
       }),
     ).toBe('AGGREGATE')
-    // 空 agents 数组按后端同一口径视作 per-agent
-    expect(aiNodeKind({ apiProtocol: 'REGENT', capabilities: { agents: [] } })).toBe('PER_AGENT')
     expect(AI_NODE_KIND_META.LEGACY.label).toBe('LEGACY')
     expect(AI_NODE_KIND_META.PER_AGENT.label).toBe('per-agent')
     expect(AI_NODE_KIND_META.AGGREGATE.label).toBe('aggregate')

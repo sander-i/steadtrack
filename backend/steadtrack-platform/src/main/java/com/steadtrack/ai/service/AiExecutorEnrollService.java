@@ -48,6 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AiExecutorEnrollService {
 
+    private static final String REGENT_HOSTNAME_GUIDANCE =
+            "per-agent 和 aggregate 节点均在心跳的 capabilities.hostname 上报 os.hostname()。"
+                    + "节点顶层和 agents[] 条目中的 hostname 均去除首尾空白，最多保留前 255 个字符，空白值忽略。";
+
     public static final String ENROLL_PATH = "/api/v1/ai/executor/enroll";
     public static final String ENROLL_GUIDE_PATH = "/api/v1/ai/executor/enroll/guide";
     public static final String ENROLL_DAEMON_SH_PATH = "/api/v1/ai/executor/enroll/daemon.sh";
@@ -382,7 +386,9 @@ public class AiExecutorEnrollService {
         Map<String, Object> requestSchema = new LinkedHashMap<>();
         requestSchema.put("code", "必填，管理员生成的可复用接入码（默认最多绑定 64 个不同节点，TTL 默认 30 分钟可配至 1440）");
         requestSchema.put("nodeName", "可选，1–64 字符；per-agent 节点建议命名 <prefix>-<host>-<instance>-<agentId>");
-        requestSchema.put("capabilities", "可选，regent 能力对象；顶层/agents[] 仅接受白名单 13 字段：agentId/model/contextWindow/thinkingLevels/defaultThinkingLevel/class/adapter/transport/stages/maxConcurrency/version/platform/hostname");
+        requestSchema.put("capabilities", "regent 心跳可选字段，注册时请省略。节点顶层和 agents[] 条目共用白名单 13 字段"
+                + "（agentId/model/contextWindow/thinkingLevels/defaultThinkingLevel/class/adapter/transport/"
+                + "stages/maxConcurrency/version/platform/hostname），未知键丢弃。");
         requestSchema.put("client / hostname / platform / version", "可选；携带任一 LEGACY 扩展字段时按旧 Agent 工具协议返回 ApiResponse 信封并建 LEGACY 节点（deprecated）");
 
         List<String> steps = List.of(
@@ -390,7 +396,8 @@ public class AiExecutorEnrollService {
                         + " 提交 JSON（至少包含 code，推荐携带 nodeName；不带 client/hostname/platform/version/capabilities 即为 regent 方言，返回裸 JSON {nodeId, nodeName, token, issuedAt}）。",
                 "2. 保存一次性返回的 token（长期有效，仅存哈希；重新 enroll 会返回同一 nodeId 并签发新 token，旧 token 保留 5 分钟宽限）。",
                 "3. 使用 Authorization: Bearer <token> 调用 POST " + normalizedBase + HEARTBEAT_PATH
-                        + "，请求体可带 capabilities/status/appliedConfigVersion/appliedConfig；响应 desiredConfig 含 configVersion/maxConcurrency/allowedStages/drainMode/claimEnabled/status/class。",
+                        + "，请求体可带 capabilities/status/appliedConfigVersion/appliedConfig。" + REGENT_HOSTNAME_GUIDANCE
+                        + "响应 desiredConfig 含 configVersion/maxConcurrency/allowedStages/drainMode/claimEnabled/status/class。",
                 "4. 心跳 status=OFFLINE 表示节点主动下线（保留节点与 token，可再次 ONLINE 恢复）；心跳超时 3×15s=45s 平台自动判离线。",
                 "5. 任务协议：POST " + CLAIM_PATH + "（空队列 204 无体，有任务裸 JSON，单节点最小间隔 1s，超出 429+Retry-After）；"
                         + "POST " + EVENTS_TOP_PATH + "（批量事件 {nodeId,jobId,events}）；POST " + COMPLETE_TOP_PATH
@@ -591,6 +598,7 @@ public class AiExecutorEnrollService {
                 "按以下顺序启动：",
                 "- 调用 POST " + enrollUrl + "，请求体只带 {code, nodeName}（不要带 client/hostname/platform/version/capabilities，即走 regent 方言），拿到裸响应 {nodeId, nodeName, token, issuedAt}；同一 (接入码, 节点名) 重复 enroll 会返回同一 nodeId 并签发新 token（旧 token 5 分钟宽限）。token 长期有效，请写入本机私有配置，不要提交到 Git。",
                 "- 使用 Authorization: Bearer <token> 调用 POST " + baseUrl + HEARTBEAT_PATH + " 上线，capabilities 仅上报白名单 13 字段（agentId/model/contextWindow/thinkingLevels/defaultThinkingLevel/class/adapter/transport/stages/maxConcurrency/version/platform/hostname），不要上报 bin/args/env/路径。",
+                "- " + REGENT_HOSTNAME_GUIDANCE,
                 "- 按 desiredConfig（configVersion/maxConcurrency/allowedStages/drainMode/claimEnabled/status/class）热加载；所有请求携带 Idempotency-Key；401 NODE_UNKNOWN 时停止 claim 并按 401/403 分类记录，不要自动重新 enroll。",
                 "- 任务链路：POST " + CLAIM_PATH + " 领单（空 204）→ POST " + EVENTS_TOP_PATH
                         + " 批量事件 → POST " + COMPLETE_TOP_PATH + " 或 POST " + FAIL_TOP_PATH

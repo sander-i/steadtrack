@@ -107,7 +107,7 @@ class AiExecutorRegentProtocolIT extends AiTestSupport {
     }
 
     @Test
-    void heartbeatReturnsDesiredConfigSupersetAndFiltersCapabilitiesWhitelist() {
+    void heartbeatReturnsDesiredConfigSupersetAndFiltersCapabilitiesWhitelist() throws Exception {
         String admin = adminToken();
         String code = createEnrollCode(admin, 2);
         String nodeName = "regent-hb-" + nextKey().toLowerCase();
@@ -121,6 +121,7 @@ class AiExecutorRegentProtocolIT extends AiTestSupport {
         try {
             String heartbeatBody = "{\"nodeId\":\"" + nodeId + "\",\"status\":\"ONLINE\","
                     + "\"capabilities\":{\"agentId\":\"coding-agent\",\"model\":\"deepseek-v4\","
+                    + "\"hostname\":\" ws-dev-01 \","
                     + "\"contextWindow\":128000,\"thinkingLevels\":[\"off\",\"low\"],"
                     + "\"defaultThinkingLevel\":\"low\",\"class\":\"main\",\"stages\":[\"CODING\"],"
                     + "\"maxConcurrency\":2,\"bin\":\"C:/secret/regent.exe\","
@@ -145,6 +146,15 @@ class AiExecutorRegentProtocolIT extends AiTestSupport {
                     Long.parseLong(nodeId));
             assertThat(storedCaps).contains("coding-agent").doesNotContain("bin")
                     .doesNotContain("env").doesNotContain("sk-should-not-store");
+            JsonNode capabilities = objectMapper.readTree(storedCaps);
+            assertThat(capabilities.path("hostname").asText()).isEqualTo("ws-dev-01");
+            ResponseEntity<String> config = exchange("/api/v1/ai-config/global", HttpMethod.GET, emptyEntity(admin));
+            assertThat(config.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(body(config).path("data").path("executorNodes")).anySatisfy(node -> {
+                assertThat(node.path("id").asText()).isEqualTo(nodeId);
+                assertThat(node.path("capabilities")).isEqualTo(capabilities);
+            });
+
             Integer agentRows = jdbcTemplate.queryForObject(
                     "SELECT count(*) FROM ai_executor_node_agent WHERE node_id = ? AND "
                             + "agent_id = 'coding-agent' AND status = 'ACTIVE'",

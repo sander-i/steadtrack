@@ -141,8 +141,9 @@ REGENT 响应字段（`WireEnrollResponse`，裸对象，无信封）：
 | 10 | `maxConcurrency` | 正整数 | agent 自报并发；探测失败（unresolvable/unexecutable/unsupported）的 agent **不上报**该字段，条目保留但不计入容量 |
 | 11 | `version` | string | 执行器/适配器版本 |
 | 12 | `platform` | string | 运行平台（如 `win32`） |
-| 13 | `hostname` | string | 节点所在主机名（regent 心跳上报 `os.hostname()`；per-agent 与 aggregate 均挂在节点顶层，用于区分不同主机上的同名节点） |
+| 13 | `hostname` | string | 可选，节点所在主机名。per-agent 和 aggregate 节点均在心跳的 `capabilities.hostname` 上报 `os.hostname()`，旧节点可省略 |
 
+- 节点顶层的 `hostname` 和 `agents[]` 条目中的 `hostname` 分别清洗。先去除首尾空白，空白值忽略，超过 255 个字符时只保留前 255 个字符。两处的主机名均只保存在节点的 `capabilities` JSON 中。
 - 只持久化以上白名单字段；`bin` / `args` / `env` / 凭据路径 / 本机路径 / 内部状态文本一律丢弃不落库（未知键直接忽略）。
 - 非法字段（类型错、枚举外、默认档位不在数组内）置 null，不猜测、不回落。
 - **per-agent 节点 `agentId` 归属优先级**：`capabilities.agentId` > 节点名按 `<prefix>-<host>-<instance短id>-<agentId>` 取最后一段（仅缺省回退，且该 agentId 需已注册）。aggregate 节点以 `agents[]` 条目的 `agentId` 为准。
@@ -492,7 +493,8 @@ complete 进入 `AiWorkflowOrchestrator.onStageComplete` 之前执行适配：
     "stages": ["CODING", "TESTING", "ACCEPTANCE"],
     "maxConcurrency": 2,
     "version": "0.3.4",
-    "platform": "win32"
+    "platform": "win32",
+    "hostname": "ws-dev-01"
   }
 }
 ```

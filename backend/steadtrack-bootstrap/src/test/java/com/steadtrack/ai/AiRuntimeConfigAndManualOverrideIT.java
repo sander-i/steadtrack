@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 /**
- * STEADTRACK-36/37 集成测试：管理员可配置调度与执行运行时参数、Agent 池手动强制上下线
+ * STEADTRACK-36/37 集成测试：管理员可配置调度与执行运行时参数、Agent 池强制下线
  * 覆盖心跳自检、取消覆盖恢复心跳自检，以及配置/覆盖行为对预检、领取和租约的影响。
  */
 class AiRuntimeConfigAndManualOverrideIT extends AiTestSupport {
@@ -123,7 +123,7 @@ class AiRuntimeConfigAndManualOverrideIT extends AiTestSupport {
             ResponseEntity<String> online = overrideNode(nodeId, "ONLINE", "强制上线测试", admin);
             assertThat(online.getStatusCode()).as(online.getBody())
                     .isEqualTo(HttpStatus.BAD_REQUEST);
-            assertThat(body(online).path("message").asText()).contains("强制上线");
+            assertThat(body(online).path("message").asText()).contains("强制上线已移除");
             assertThat(jdbcTemplate.queryForObject(
                     "SELECT manual_override FROM ai_executor_node WHERE id = ?", String.class,
                     nodeId)).isNull();
@@ -153,6 +153,17 @@ class AiRuntimeConfigAndManualOverrideIT extends AiTestSupport {
             assertThat(offline.getStatusCode()).as(offline.getBody()).isEqualTo(HttpStatus.OK);
             assertThat(body(offline).path("data").path("status").asText()).isEqualTo("OFFLINE");
             assertThat(body(offline).path("data").path("online").asBoolean()).isFalse();
+            // 已有下线覆盖时，拒绝 ONLINE 也不能清空覆盖或改写操作人、时间和原因。
+            String overrideSql = "SELECT manual_override, manual_override_by, manual_override_at, "
+                    + "manual_override_reason FROM ai_executor_node WHERE id = ?";
+            Map<String, Object> savedOverride = jdbcTemplate.queryForMap(overrideSql, nodeId);
+            assertThat(savedOverride).containsEntry("manual_override", "OFFLINE")
+                    .containsEntry("manual_override_reason", "排空节点");
+            ResponseEntity<String> rejected = overrideNode(nodeId, "ONLINE", "恢复节点", admin);
+            assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(body(rejected).path("message").asText()).contains("强制上线已移除");
+            assertThat(jdbcTemplate.queryForMap(overrideSql, nodeId)).isEqualTo(savedOverride);
+
             assertThat(jdbcTemplate.queryForObject(
                     "SELECT count(*) FROM ai_job_event WHERE event_type = "
                             + "'AI_EXECUTOR_NODE_OVERRIDE_UPDATED' AND data->>'nodeId' = ?",

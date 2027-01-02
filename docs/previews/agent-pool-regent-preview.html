@@ -2,22 +2,22 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>Agent 池 · regent 接入节点预览（模拟数据）</title>
+<title>Agent 池 · REGENT 接入节点预览（模拟数据）</title>
 <style>
   :root{
     --bg:#F6F5F2; --surface:#FFFFFF; --surface-2:#FAF9F6; --off:#EFEDE8;
     --line:rgba(40,32,20,.08); --line-2:rgba(40,32,20,.15);
     --ink:#1F1B16; --ink-2:#544E44; --ink-3:#69635A;
-    --brand:#5B4BD6; --brand-soft:#EFECFF; --brand-ink:#4536B8;
+    --brand:#5B4BD6; --brand-ink:#4536B8;
     --ok:#07704F; --ok-soft:#E4F5EE; --warn:#955402; --warn-soft:#FFF1D6;
-    --err:#B83521; --err-soft:#FDEBE7; --info:#2A67C8; --info-soft:#E9F1FE;
+    --err:#B83521;
     --sans:"Microsoft YaHei","PingFang SC","Noto Sans SC","Segoe UI",system-ui,sans-serif;
     --mono:"Cascadia Mono","JetBrains Mono",Consolas,monospace;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
   body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
-  .page{width:1400px;margin:0 auto;padding:22px 24px 34px}
+  .page{width:1400px;margin:0 auto;padding:22px 24px}
 
   /* ---------- 顶部预览说明（非产品 UI） ---------- */
   .preview-banner{display:flex;align-items:flex-start;gap:14px;padding:12px 16px;border:1px dashed #C9A227;border-radius:12px;background:#FFFBEA;margin-bottom:14px}
@@ -27,18 +27,18 @@
 
   .legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
   .legend .lg{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
-  .legend .lg .no{flex:none;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700}
+  .legend .lg .no{flex:none;width:20px;height:20px;border-radius:50%;background:var(--node-kind-color);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700}
   .legend .lg .t{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:2px}
   .legend .lg .d{font-size:11.5px;color:var(--ink-3);line-height:1.6}
   .legend .lg code{font-family:var(--mono);font-size:11px;background:var(--surface-2);padding:0 4px;border-radius:4px;color:var(--ink-2)}
 
   /* ---------- 产品面板（复刻 AiAgentPoolPanel） ---------- */
   .ai-agent-pool-panel{background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line);overflow:hidden}
-  .panel__head{display:flex;align-items:flex-start;gap:16px;padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+  .panel__head{display:flex;align-items:flex-start;gap:16px;padding:18px 20px;border-bottom:1px solid var(--line)}
   .panel__head-main{flex:1;min-width:0}
-  .panel__title{font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
-  .panel__subtitle{margin-top:4px;font-size:12px;color:var(--ink-3)}
-  .panel__body{padding:16px 20px 22px;display:flex;flex-direction:column;gap:14px}
+  .panel__title{font-size:15px;font-weight:650;color:var(--ink)}
+  .panel__sub{margin-top:3px;font-size:12px;color:var(--ink-3)}
+  .panel__body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:18px}
 
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--ink-2);font-size:12px;font-family:var(--sans);cursor:default;white-space:nowrap}
   .btn-sm{height:26px;padding:0 10px;font-size:12px}
@@ -46,7 +46,7 @@
   .btn-link{border:none;background:transparent;color:var(--brand);padding:0 6px;height:24px}
   .btn-link.warn{color:var(--warn)}
   .btn-link.danger{color:var(--err)}
-  .btn-link.info{color:var(--info)}
+  .btn-link.success{color:var(--ok)}
 
   /* 顶部汇总条 */
   .sum-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -64,10 +64,11 @@
   .agent-card.is-off{background:var(--off)}
   .slot-ring{position:relative;width:70px;height:70px;flex-shrink:0}
   .slot-ring svg{transform:rotate(-90deg);display:block}
-  .slot-ring__track{stroke:rgba(40,32,20,.10)}
+  .slot-ring circle{stroke:var(--node-kind-color)}
+  .slot-ring__track{stroke-opacity:.14}
   .slot-ring__pct{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
   .agent-card__info{min-width:0;display:flex;flex-direction:column;gap:4px}
-  .agent-card__head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .agent-card__head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .agent-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
   .agent-dot.is-ok{background:var(--ok)}
   .agent-dot.is-off{background:var(--ink-3)}
@@ -76,61 +77,59 @@
   .tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;border:1px solid transparent}
   .tag-success{background:var(--ok-soft);color:var(--ok);border-color:rgba(7,112,79,.16)}
   .tag-info{background:#F4F4F5;color:#7A7469;border-color:rgba(40,32,20,.10)}
-  .tag-primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:700;letter-spacing:.02em}
-  .tag-plain-info{background:#fff;color:#8A8579;border-color:var(--line-2);font-family:var(--mono);font-size:10.5px;letter-spacing:.04em}
+  .tag-warning{background:var(--warn-soft);color:var(--warn);border-color:rgba(149,84,2,.16)}
   .tag-outline-brand{background:#fff;color:var(--brand-ink);border-color:rgba(91,75,214,.35)}
   .agent-card__meta{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:12px;color:var(--ink-3)}
   .agent-card__meta b{color:var(--ink)}
   .agent-card__meta .sep{color:var(--ink-3)}
   .node-sub{font-size:11.5px;color:var(--ink-3);overflow-wrap:anywhere}
-  .agent-card__policy{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:2px}
+  .agent-card__policy{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
   .node-policy{font-size:12px;color:var(--ink-2)}
+  .node-override{font-size:12px;font-weight:600;color:var(--warn)}
   .node-capabilities{margin-top:4px;padding:6px 10px;border-radius:9px;background:var(--surface-2);font-size:11.5px;line-height:17px;color:var(--ink-2);overflow-wrap:anywhere;word-break:break-word}
-  .agent-card.is-off .node-capabilities{background:#E7E4DD}
   .agent-card__actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-  .proto-hint{display:inline-flex;align-items:center;gap:6px;margin-right:2px}
 
   /* ---------- 节点管理表格（复刻 AiExecutorNodeManager） ---------- */
-  .node-manager{margin-top:4px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line);overflow:hidden}
-  .node-manager__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 10px}
+  .node-manager{border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line);overflow:hidden}
+  .node-manager__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
   .node-manager__title{font-size:14.5px;font-weight:700;color:var(--ink)}
   .node-manager__head-actions{display:flex;gap:8px}
   .node-manager__table-wrap{overflow-x:auto;padding:0 6px 6px}
   .node-manager__table{width:100%;border-collapse:collapse;table-layout:fixed}
-  .node-manager__table th,.node-manager__table td{padding:10px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:12px}
-  .node-manager__table th{font-size:11.5px;font-weight:600;color:var(--ink-3);background:var(--surface-2);white-space:nowrap}
+  .node-manager__table th,.node-manager__table td{padding:14px 7px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line);font-size:12px}
+  .node-manager__table th{padding-block:12px;font-size:11.5px;font-weight:600;color:var(--ink-3);background:var(--surface-2);white-space:nowrap}
   .node-manager__table tbody tr:last-child td{border-bottom:none}
-  .col-node{width:158px}.col-status{width:62px}.col-proto{width:230px}.col-host{width:118px}.col-caps{width:186px}.col-policy{width:150px}.col-hb{width:152px}.col-act{width:82px}
-  .node-manager__name{font-family:var(--mono);font-size:12px;font-weight:650;color:var(--ink);overflow-wrap:anywhere;line-height:1.45}
+  .col-node{width:198px}.col-status{width:58px}.col-proto{width:258px}.col-host{width:152px}.col-caps{width:166px}.col-policy{width:152px}.col-hb{width:182px}.col-act{width:134px}
+  .node-manager__name{font-size:12px;font-weight:500;color:var(--ink);overflow-wrap:anywhere;line-height:1.45}
   .node-manager__id{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);margin-top:2px}
   .node-manager__meta{font-size:11px;color:var(--ink-3);line-height:1.55}
   .node-manager__protocol-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .node-manager__agent-class{font-size:11px;color:var(--ink-3)}
   .node-manager__agent{margin-top:5px;padding-top:5px;border-top:1px dashed var(--line)}
-  .node-manager__agent:first-of-type{border-top:none}
+  .node-manager__agent>.node-manager__meta{letter-spacing:-.015em}
   .node-manager__agent-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .node-manager__agent-id{font-size:12px;font-weight:650;color:var(--ink);font-family:var(--mono)}
   .node-manager__meta--agentclass{font-size:10.5px;color:var(--ink-3);background:var(--surface-2);border-radius:4px;padding:0 4px;border:1px solid var(--line)}
   .tag-mini{height:17px;padding:0 5px;font-size:10px;border-radius:4px}
-  .node-manager__policy-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:11.5px;color:var(--ink-2)}
-  .node-manager__actions{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.2}
-  .node-manager__actions .btn-link{padding:0;height:20px;font-size:11.5px}
+  .node-manager__policy-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11.5px;color:var(--ink-2)}
+  .node-manager__actions{display:grid;grid-template-columns:max-content max-content;gap:4px 10px;justify-items:start}
+  .node-manager__actions .btn-link{padding:0;height:24px;font-size:11.5px}
   .kv{color:var(--ink-2)}
 
   /* ---------- 分组展示与形态色标 ---------- */
+  [data-kind="LEGACY"]{--node-kind-color:var(--ink-3)}
+  [data-kind="PER_AGENT"]{--node-kind-color:var(--brand)}
+  [data-kind="AGGREGATE"]{--node-kind-color:#0F766E}
   .agent-groups{display:flex;flex-direction:column;gap:16px}
   .agent-group__head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
   .agent-group__count{font-size:12px;font-weight:650;color:var(--ink-2)}
   .agent-group__desc{font-size:11.5px;color:var(--ink-3)}
-  .kind-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-family:var(--mono);font-size:11px;font-weight:650;line-height:16px;white-space:nowrap}
-  .kind-chip--legacy{background:rgba(40,32,20,.07);color:var(--ink-3)}
-  .kind-chip--per-agent{background:var(--brand-soft);color:var(--brand-ink)}
-  .kind-chip--aggregate{background:rgba(15,118,110,.13);color:#0F766E}
-  .agent-group--aggregate .agent-card{box-shadow:0 0 0 1px rgba(15,118,110,.35)}
-  .tag-aggregate{background:#0F766E;color:#fff;border-color:#0F766E;font-weight:700;letter-spacing:.02em}
-  .node-manager__regent-mode{display:inline-flex;align-items:center;padding:1px 7px;border-radius:99px;font-family:var(--mono);font-size:11px;font-weight:650;line-height:16px;white-space:nowrap}
-  .node-manager__regent-mode.is-per-agent{background:var(--brand-soft);color:var(--brand-ink)}
-  .node-manager__regent-mode.is-aggregate{background:rgba(15,118,110,.12);color:#0F766E}
+  .kind-chip,.node-manager__regent-mode{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-family:var(--mono);font-size:11px;font-weight:650;line-height:16px;white-space:nowrap;color:var(--node-kind-color);background:color-mix(in srgb,currentColor 10%,transparent)}
+  .node-manager__regent-mode{padding:1px 7px}
+  .kind-chip--aggregate,.node-manager__regent-mode.is-aggregate{background:color-mix(in srgb,currentColor 10%,white)}
+  .agent-group--aggregate .agent-card{box-shadow:0 0 0 1px color-mix(in srgb,var(--node-kind-color) 35%,transparent)}
+  .protocol-tag--legacy{background:#fff;color:var(--node-kind-color);border-color:color-mix(in srgb,currentColor 35%,transparent)}
+  .protocol-tag--per-agent,.protocol-tag--aggregate{background:var(--node-kind-color);color:#fff;border-color:var(--node-kind-color);font-weight:700;letter-spacing:.02em}
 </style>
 </head>
 <body>
@@ -140,31 +139,31 @@
   <div class="preview-banner">
     <span class="pb-tag">PREVIEW</span>
     <div class="pb-text">
-      <b>模拟数据预览：</b>按当前平台「Agent 池」组件实际渲染逻辑绘制（regent 尚未接入，以下节点名、ID、心跳时间、任务数均为示例）。<br>
-      重点看四处：<b>① Agent 池卡片按 LEGACY / per-agent / aggregate 三组展示</b>；<b>② REGENT 形态配色</b>（per-agent 紫色，aggregate 青绿色，含节点表协议标签与卡片边框/色标）；<b>③ 节点管理表的「协议 / Agent 能力」列</b>（aggregate 同时带 <code>REGENT</code> 青绿标签与 <code>aggregate</code> 形态文字）；<b>④「主机 / 平台」列</b>（regent 心跳已补齐 <code>hostname</code>，显示 <code>win · win32</code> / <code>lab-02 · win32</code>；已移除「强制上线」按钮）。
+      <b>Agent 池 · 模拟数据预览</b>　以下 6 个节点的名称、ID、心跳和任务数均为示例，按钮仅作展示。<br>
+      卡片与节点表使用相同的形态色标。对照「主机 / 平台」列可见，<b>win</b> 和 <b>lab-02</b> 是两台主机，均运行在 <code>win32</code> 平台。
     </div>
   </div>
 
   <div class="legend">
-    <div class="lg">
-      <span class="no">①</span>
+    <div class="lg" data-kind="LEGACY">
+      <span class="no">1</span>
       <div>
-        <div class="t">直接接入的旧 Agent 节点（LEGACY）</div>
-        <div class="d">协议标签为浅色描边 <code>LEGACY</code>，节点名为自由命名（如 <code>win claude cli</code>）；未上报模型能力时显示「未上报模型能力」，主机列可见 <code>hostname · platform</code> 与 <code>client · version</code>。</div>
+        <div class="t">LEGACY · 旧版执行器直连</div>
+        <div class="d">节点名可自定义，例如 <code>win claude cli</code>。节点表用灰色描边标出协议，主机名和平台下方显示客户端及版本。没有模型信息时，表中显示「未上报模型能力」。</div>
       </div>
     </div>
-    <div class="lg">
-      <span class="no">②</span>
+    <div class="lg" data-kind="PER_AGENT">
+      <span class="no">2</span>
       <div>
-        <div class="t">regent per-agent 节点（每个 agent 一个节点）</div>
-        <div class="d">协议标签为深色实心 <code>REGENT</code>；节点名固定格式 <code>前缀-主机-实例ID-agentId</code>（如 <code>regent-win-7f3a9c2e-claude</code>），一个节点下只有一条 agent 能力；心跳 capabilities 顶层额外上报 <code>hostname</code>，主机列显示 <code>hostname · platform</code>。</div>
+        <div class="t">REGENT · per-agent</div>
+        <div class="d">每个 agent 独立注册，节点名以 <code>agentId</code> 结尾。卡片展示前 8 项，另有 <code>stages</code>、<code>maxConcurrency</code>、<code>version</code>、<code>platform</code> 和 <code>hostname</code>，共 13 项。</div>
       </div>
     </div>
-    <div class="lg">
-      <span class="no">③</span>
+    <div class="lg" data-kind="AGGREGATE">
+      <span class="no">3</span>
       <div>
-        <div class="t">regent aggregate 节点（一个实例聚合多个 agent）</div>
-        <div class="d">协议标签采用<b>青绿色</b> <code>REGENT</code>（区别于 per-agent 的紫色）并带 <code>aggregate</code> 形态文字；节点名没有 agent 后缀，格式 <code>前缀-主机-实例ID</code>（如 <code>regent-win-9c04ab71</code>），下面列出该实例的多个 agent 能力；<code>hostname</code> 同样在节点 capabilities 顶层上报（不重复放进 <code>agents[]</code>）。</div>
+        <div class="t">REGENT · aggregate</div>
+        <div class="d">多个 agent 共用一个节点，节点名以实例 ID 结尾。青绿色槽位环显示整个节点的占用率。卡片列出 4 项顶层能力，节点表分别展示 <code>claude</code> 和 <code>dsh</code> 的模型能力。</div>
       </div>
     </div>
   </div>
@@ -174,9 +173,9 @@
     <div class="panel__head">
       <div class="panel__head-main">
         <div class="panel__title">Agent 池</div>
-        <div class="panel__subtitle">展示当前已配置的执行器节点与槽位占用；节点按 LEGACY / per-agent / aggregate 分组展示；管理员可强制节点下线或取消手动覆盖，也可生成接入码或增删节点。</div>
+        <div class="panel__sub">查看执行器节点和槽位占用。管理员可将节点强制下线、取消手动覆盖、生成接入码或增删节点。</div>
       </div>
-      <button class="btn">重新加载</button>
+      <button class="btn btn-sm">刷新</button>
     </div>
     <div class="panel__body">
 
@@ -188,233 +187,238 @@
         <div class="sum-cell is-brand"><span class="sum-cell__label">活跃任务 / 槽位</span><span class="sum-cell__combo"><span class="stat-card__value">3</span><small>/ 9</small></span></div>
       </div>
 
-      <!-- 分组：LEGACY -->
-      <section class="agent-group agent-group--legacy">
-        <div class="agent-group__head">
-          <span class="kind-chip kind-chip--legacy">LEGACY</span>
-          <span class="agent-group__count">2 个节点</span>
-          <span class="agent-group__desc">旧版执行器直连节点</span>
-        </div>
-        <div class="agent-grid">
-<article class="agent-card">
-          <div class="slot-ring">
-            <svg width="70" height="70" viewBox="0 0 70 70">
-              <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
-              <circle cx="35" cy="35" r="28" fill="none" stroke="#5B4BD6" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="58.6 175.9"/>
-            </svg>
-            <span class="slot-ring__pct">33%</span>
-          </div>
-          <div class="agent-card__info">
-            <div class="agent-card__head">
-              <span class="agent-dot is-ok"></span>
-              <span class="node-name">win claude cli</span>
-              <span class="tag tag-success">在线</span>
-              <span class="raw-badge">ONLINE</span>
-              <span class="kind-chip kind-chip--legacy">legacy</span>
-            </div>
-            <div class="agent-card__meta">
-              <span>活跃任务 <b>1</b> / 3 槽位</span><span class="sep">·</span>
-              <span>心跳 2027-01-01 19:52:01</span><span class="sep">·</span>
-              <span>并发 / 3</span><span class="sep">·</span>
-              <span>心跳自检：在线</span>
-            </div>
-            <div class="agent-card__policy">
-              <span class="node-policy">时段：全天</span>
-              <span class="node-sub">v4 已同步</span>
-            </div>
-            <div class="node-sub">#1 · LEGACY · 直接接入</div>
-            <div class="node-capabilities">model：default；claude：true；stages：CODING、TESTING、ACCEPTANCE、RELEASE；version：1.1.0；client：stride-ai-executor；hostname：win；platform：win32</div>
-          </div>
-          <div class="agent-card__actions"><button class="btn btn-sm">强制下线</button></div>
-        </article>
+      <div class="agent-groups" data-test="ai-agent-pool-list">
+        <!-- 分组：LEGACY -->
+        <section class="agent-group agent-group--legacy" data-test="ai-agent-pool-group-legacy" data-kind="LEGACY">
+          <header class="agent-group__head">
+            <span class="kind-chip kind-chip--legacy" data-test="ai-agent-pool-group-title">LEGACY</span>
+            <span class="agent-group__count">2 个节点</span>
+            <span class="agent-group__desc">旧版执行器直连节点</span>
+          </header>
+          <div class="agent-grid">
+            <article class="agent-card" data-test="ai-agent-pool-row" data-node-id="1" data-kind="LEGACY">
+              <div class="slot-ring" aria-label="槽位占用 33%">
+                <svg width="70" height="70" viewBox="0 0 70 70">
+                  <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
+                  <circle cx="35" cy="35" r="28" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="58.1 175.9"/>
+                </svg>
+                <span class="slot-ring__pct">33%</span>
+              </div>
+              <div class="agent-card__info">
+                <div class="agent-card__head">
+                  <span class="agent-dot is-ok"></span>
+                  <span class="node-name">win claude cli</span>
+                  <span class="tag tag-success">在线</span>
+                  <span class="raw-badge">ONLINE</span>
+                  <span class="kind-chip kind-chip--legacy" data-test="ai-agent-pool-node-kind" data-kind="LEGACY">LEGACY</span>
+                </div>
+                <div class="agent-card__meta">
+                  <span>活跃任务 <b>1</b> / 3 槽位</span><span class="sep">·</span>
+                  <span>心跳 2027-01-01 19:52:01</span><span class="sep">·</span>
+                  <span>并发 / 3</span><span class="sep">·</span>
+                  <span>心跳自检：在线</span>
+                </div>
+                <div class="agent-card__policy">
+                  <span class="node-policy">全天</span>
+                  <span class="node-sub">夜间自动推进：已开启</span>
+                  <span class="node-sub">v4 已同步</span>
+                </div>
+                <div class="node-sub" data-test="ai-agent-pool-node-id">#1</div>
+                <div class="node-capabilities" data-test="ai-agent-pool-node-capabilities">model：default；claude：true；stages：CODING、TESTING、ACCEPTANCE、RELEASE；version：1.1.0；client：stride-ai-executor；hostname：win；platform：win32</div>
+              </div>
+              <div class="agent-card__actions"><button class="btn btn-sm" data-test="ai-agent-pool-force-offline">强制下线</button></div>
+            </article>
 
-<article class="agent-card is-off">
-          <div class="slot-ring">
-            <svg width="70" height="70" viewBox="0 0 70 70">
-              <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
-              <circle cx="35" cy="35" r="28" fill="none" stroke="rgba(40,32,20,0.22)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0.0 175.9"/>
-            </svg>
-            <span class="slot-ring__pct">0%</span>
+            <article class="agent-card is-off" data-test="ai-agent-pool-row" data-node-id="75" data-kind="LEGACY">
+              <div class="slot-ring" aria-label="槽位占用 0%">
+                <svg width="70" height="70" viewBox="0 0 70 70">
+                  <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
+                  <circle cx="35" cy="35" r="28" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0.0 175.9"/>
+                </svg>
+                <span class="slot-ring__pct">0%</span>
+              </div>
+              <div class="agent-card__info">
+                <div class="agent-card__head">
+                  <span class="agent-dot is-off"></span>
+                  <span class="node-name">nas claude cli</span>
+                  <span class="tag tag-info">离线</span>
+                  <span class="raw-badge">OFFLINE</span>
+                  <span class="kind-chip kind-chip--legacy" data-test="ai-agent-pool-node-kind" data-kind="LEGACY">LEGACY</span>
+                </div>
+                <div class="agent-card__meta">
+                  <span>活跃任务 <b>0</b> / 2 槽位</span><span class="sep">·</span>
+                  <span>心跳 —</span><span class="sep">·</span>
+                  <span>并发 / 2</span><span class="sep">·</span>
+                  <span>心跳自检：离线</span>
+                </div>
+                <div class="agent-card__policy">
+                  <span class="node-policy">全天</span>
+                  <span class="node-sub">v6 已同步</span>
+                </div>
+                <div class="node-sub" data-test="ai-agent-pool-node-id">#75</div>
+                <div class="node-capabilities" data-test="ai-agent-pool-node-capabilities">claude：true；stages：CODING；version：1.1.0；client：stride-ai-executor；hostname：nas；platform：linux</div>
+              </div>
+              <div class="agent-card__actions"><button class="btn btn-sm" data-test="ai-agent-pool-force-offline">强制下线</button></div>
+            </article>
           </div>
-          <div class="agent-card__info">
-            <div class="agent-card__head">
-              <span class="agent-dot is-off"></span>
-              <span class="node-name">nas claude cli</span>
-              <span class="tag tag-info">离线</span>
-              <span class="raw-badge">OFFLINE</span>
-              <span class="kind-chip kind-chip--legacy">legacy</span>
-            </div>
-            <div class="agent-card__meta">
-              <span>活跃任务 <b>0</b> / 2 槽位</span><span class="sep">·</span>
-              <span>心跳 —</span><span class="sep">·</span>
-              <span>并发 / 2</span><span class="sep">·</span>
-              <span>心跳自检：离线</span>
-            </div>
-            <div class="agent-card__policy">
-              <span class="node-policy">时段：全天</span>
-              <span class="node-sub">v6 已同步</span>
-            </div>
-            <div class="node-sub">#75 · LEGACY · 直接接入</div>
-            <div class="node-capabilities">claude：true；stages：CODING；version：1.1.0；client：stride-ai-executor；hostname：nas；platform：linux</div>
-          </div>
-          <div class="agent-card__actions"><button class="btn btn-sm">强制下线</button></div>
-        </article>
-        </div>
-      </section>
+        </section>
 
-      <!-- 分组：per-agent -->
-      <section class="agent-group agent-group--per-agent">
-        <div class="agent-group__head">
-          <span class="kind-chip kind-chip--per-agent">per-agent</span>
-          <span class="agent-group__count">3 个节点</span>
-          <span class="agent-group__desc">REGENT · 每个 agent 独立注册一个节点</span>
-        </div>
-        <div class="agent-grid">
-<article class="agent-card">
-          <div class="slot-ring">
-            <svg width="70" height="70" viewBox="0 0 70 70">
-              <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
-              <circle cx="35" cy="35" r="28" fill="none" stroke="#5B4BD6" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="88.0 175.9"/>
-            </svg>
-            <span class="slot-ring__pct">50%</span>
-          </div>
-          <div class="agent-card__info">
-            <div class="agent-card__head">
-              <span class="agent-dot is-ok"></span>
-              <span class="node-name">regent-win-7f3a9c2e-claude</span>
-              <span class="tag tag-success">在线</span>
-              <span class="raw-badge">ONLINE</span>
-              <span class="kind-chip kind-chip--per-agent">per-agent</span>
-            </div>
-            <div class="agent-card__meta">
-              <span>活跃任务 <b>1</b> / 2 槽位</span><span class="sep">·</span>
-              <span>心跳 2027-01-01 19:52:08</span><span class="sep">·</span>
-              <span>并发 / 2</span><span class="sep">·</span>
-              <span>心跳自检：在线</span>
-            </div>
-            <div class="agent-card__policy">
-              <span class="node-policy">时段：全天</span>
-              <span class="node-sub">v3 已同步</span>
-            </div>
-            <div class="node-sub">#101 · REGENT · per-agent</div>
-            <div class="node-capabilities">agentId：claude；model：claude-sonnet-4-5；contextWindow：200000；thinkingLevels：low、medium、high；defaultThinkingLevel：medium；class：main；adapter：claude-code；transport：pipe 等 13 项</div>
-          </div>
-          <div class="agent-card__actions"><button class="btn btn-sm">强制下线</button></div>
-        </article>
+        <!-- 分组：per-agent -->
+        <section class="agent-group agent-group--per-agent" data-test="ai-agent-pool-group-per-agent" data-kind="PER_AGENT">
+          <header class="agent-group__head">
+            <span class="kind-chip kind-chip--per-agent" data-test="ai-agent-pool-group-title">per-agent</span>
+            <span class="agent-group__count">3 个节点</span>
+            <span class="agent-group__desc">REGENT · 每个 agent 独立注册一个节点</span>
+          </header>
+          <div class="agent-grid">
+            <article class="agent-card" data-test="ai-agent-pool-row" data-node-id="101" data-kind="PER_AGENT">
+              <div class="slot-ring" aria-label="槽位占用 50%">
+                <svg width="70" height="70" viewBox="0 0 70 70">
+                  <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
+                  <circle cx="35" cy="35" r="28" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="88.0 175.9"/>
+                </svg>
+                <span class="slot-ring__pct">50%</span>
+              </div>
+              <div class="agent-card__info">
+                <div class="agent-card__head">
+                  <span class="agent-dot is-ok"></span>
+                  <span class="node-name">regent-win-7f3a9c2e-claude</span>
+                  <span class="tag tag-success">在线</span>
+                  <span class="raw-badge">ONLINE</span>
+                  <span class="kind-chip kind-chip--per-agent" data-test="ai-agent-pool-node-kind" data-kind="PER_AGENT">per-agent</span>
+                </div>
+                <div class="agent-card__meta">
+                  <span>活跃任务 <b>1</b> / 2 槽位</span><span class="sep">·</span>
+                  <span>心跳 2027-01-01 19:52:08</span><span class="sep">·</span>
+                  <span>并发 / 2</span><span class="sep">·</span>
+                  <span>心跳自检：在线</span>
+                </div>
+                <div class="agent-card__policy">
+                  <span class="node-policy">全天</span>
+                  <span class="node-sub">v3 已同步</span>
+                </div>
+                <div class="node-sub" data-test="ai-agent-pool-node-id">#101</div>
+                <div class="node-capabilities" data-test="ai-agent-pool-node-capabilities">agentId：claude；model：claude-sonnet-4-5；contextWindow：200000；thinkingLevels：low、medium、high；defaultThinkingLevel：medium；class：main；adapter：claude-code；transport：pipe 等 13 项</div>
+              </div>
+              <div class="agent-card__actions"><button class="btn btn-sm" data-test="ai-agent-pool-force-offline">强制下线</button></div>
+            </article>
 
-<article class="agent-card">
-          <div class="slot-ring">
-            <svg width="70" height="70" viewBox="0 0 70 70">
-              <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
-              <circle cx="35" cy="35" r="28" fill="none" stroke="#5B4BD6" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0.0 175.9"/>
-            </svg>
-            <span class="slot-ring__pct">0%</span>
-          </div>
-          <div class="agent-card__info">
-            <div class="agent-card__head">
-              <span class="agent-dot is-ok"></span>
-              <span class="node-name">regent-win-7f3a9c2e-codex</span>
-              <span class="tag tag-success">在线</span>
-              <span class="raw-badge">ONLINE</span>
-              <span class="kind-chip kind-chip--per-agent">per-agent</span>
-            </div>
-            <div class="agent-card__meta">
-              <span>活跃任务 <b>0</b> / 1 槽位</span><span class="sep">·</span>
-              <span>心跳 2027-01-01 19:52:06</span><span class="sep">·</span>
-              <span>并发 / 1</span><span class="sep">·</span>
-              <span>心跳自检：在线</span>
-            </div>
-            <div class="agent-card__policy">
-              <span class="node-policy">时段：全天</span>
-              <span class="node-sub">v2 已同步</span>
-            </div>
-            <div class="node-sub">#102 · REGENT · per-agent</div>
-            <div class="node-capabilities">agentId：codex；model：gpt-5.2-codex；contextWindow：400000；thinkingLevels：low、medium、high、xhigh；defaultThinkingLevel：high；class：subagent；adapter：generic；transport：pipe 等 13 项</div>
-          </div>
-          <div class="agent-card__actions"><button class="btn btn-sm">强制下线</button></div>
-        </article>
+            <article class="agent-card" data-test="ai-agent-pool-row" data-node-id="102" data-kind="PER_AGENT">
+              <div class="slot-ring" aria-label="槽位占用 0%">
+                <svg width="70" height="70" viewBox="0 0 70 70">
+                  <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
+                  <circle cx="35" cy="35" r="28" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0.0 175.9"/>
+                </svg>
+                <span class="slot-ring__pct">0%</span>
+              </div>
+              <div class="agent-card__info">
+                <div class="agent-card__head">
+                  <span class="agent-dot is-ok"></span>
+                  <span class="node-name">regent-win-7f3a9c2e-codex</span>
+                  <span class="tag tag-success">在线</span>
+                  <span class="raw-badge">ONLINE</span>
+                  <span class="kind-chip kind-chip--per-agent" data-test="ai-agent-pool-node-kind" data-kind="PER_AGENT">per-agent</span>
+                </div>
+                <div class="agent-card__meta">
+                  <span>活跃任务 <b>0</b> / 1 槽位</span><span class="sep">·</span>
+                  <span>心跳 2027-01-01 19:52:06</span><span class="sep">·</span>
+                  <span>并发 / 1</span><span class="sep">·</span>
+                  <span>心跳自检：在线</span>
+                </div>
+                <div class="agent-card__policy">
+                  <span class="node-policy">全天</span>
+                  <span class="node-sub">v2 已同步</span>
+                </div>
+                <div class="node-override">排空中（暂停领单）</div>
+                <div class="node-sub" data-test="ai-agent-pool-node-id">#102</div>
+                <div class="node-capabilities" data-test="ai-agent-pool-node-capabilities">agentId：codex；model：gpt-5.2-codex；contextWindow：400000；thinkingLevels：low、medium、high、xhigh；defaultThinkingLevel：high；class：subagent；adapter：generic；transport：pipe 等 13 项</div>
+              </div>
+              <div class="agent-card__actions"><button class="btn btn-sm" data-test="ai-agent-pool-force-offline">强制下线</button></div>
+            </article>
 
-<article class="agent-card is-off">
-          <div class="slot-ring">
-            <svg width="70" height="70" viewBox="0 0 70 70">
-              <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
-              <circle cx="35" cy="35" r="28" fill="none" stroke="rgba(40,32,20,0.22)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0.0 175.9"/>
-            </svg>
-            <span class="slot-ring__pct">0%</span>
+            <article class="agent-card is-off" data-test="ai-agent-pool-row" data-node-id="104" data-kind="PER_AGENT">
+              <div class="slot-ring" aria-label="槽位占用 0%">
+                <svg width="70" height="70" viewBox="0 0 70 70">
+                  <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
+                  <circle cx="35" cy="35" r="28" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0.0 175.9"/>
+                </svg>
+                <span class="slot-ring__pct">0%</span>
+              </div>
+              <div class="agent-card__info">
+                <div class="agent-card__head">
+                  <span class="agent-dot is-off"></span>
+                  <span class="node-name">regent-lab-02-4d81e2aa-claude</span>
+                  <span class="tag tag-info">离线</span>
+                  <span class="raw-badge">OFFLINE</span>
+                  <span class="kind-chip kind-chip--per-agent" data-test="ai-agent-pool-node-kind" data-kind="PER_AGENT">per-agent</span>
+                </div>
+                <div class="agent-card__meta">
+                  <span>活跃任务 <b>0</b> / 2 槽位</span><span class="sep">·</span>
+                  <span>心跳 2027-01-01 18:40:12</span><span class="sep">·</span>
+                  <span>并发 / 2</span><span class="sep">·</span>
+                  <span>心跳自检：离线</span>
+                </div>
+                <div class="agent-card__policy">
+                  <span class="node-policy">全天</span>
+                  <span class="node-sub">v2 已同步</span>
+                </div>
+                <div class="node-sub" data-test="ai-agent-pool-node-id">#104</div>
+                <div class="node-capabilities" data-test="ai-agent-pool-node-capabilities">agentId：claude；model：claude-sonnet-4-5；contextWindow：200000；thinkingLevels：low、medium、high；defaultThinkingLevel：medium；class：main；adapter：claude-code；transport：pipe 等 13 项</div>
+              </div>
+              <div class="agent-card__actions"><button class="btn btn-sm" data-test="ai-agent-pool-force-offline">强制下线</button></div>
+            </article>
           </div>
-          <div class="agent-card__info">
-            <div class="agent-card__head">
-              <span class="agent-dot is-off"></span>
-              <span class="node-name">regent-lab-02-4d81e2aa-claude</span>
-              <span class="tag tag-info">离线</span>
-              <span class="raw-badge">OFFLINE</span>
-              <span class="kind-chip kind-chip--per-agent">per-agent</span>
-            </div>
-            <div class="agent-card__meta">
-              <span>活跃任务 <b>0</b> / 2 槽位</span><span class="sep">·</span>
-              <span>心跳 2027-01-01 18:40:12</span><span class="sep">·</span>
-              <span>并发 / 2</span><span class="sep">·</span>
-              <span>心跳自检：离线</span>
-            </div>
-            <div class="agent-card__policy">
-              <span class="node-policy">时段：全天</span>
-              <span class="node-sub">v2 已同步</span>
-            </div>
-            <div class="node-sub">#104 · REGENT · per-agent（第二台主机 lab-02 的 regent 实例，处于离线）</div>
-            <div class="node-capabilities">agentId：claude；model：claude-sonnet-4-5；contextWindow：200000；thinkingLevels：low、medium、high；defaultThinkingLevel：medium；class：main；adapter：claude-code；transport：pipe 等 13 项</div>
-          </div>
-          <div class="agent-card__actions"><button class="btn btn-sm">强制下线</button></div>
-        </article>
-        </div>
-      </section>
+        </section>
 
-      <!-- 分组：aggregate -->
-      <section class="agent-group agent-group--aggregate">
-        <div class="agent-group__head">
-          <span class="kind-chip kind-chip--aggregate">aggregate</span>
-          <span class="agent-group__count">1 个节点</span>
-          <span class="agent-group__desc">REGENT · 单个节点聚合多个 agent（青绿色标识）</span>
-        </div>
-        <div class="agent-grid">
-<article class="agent-card">
-          <div class="slot-ring">
-            <svg width="70" height="70" viewBox="0 0 70 70">
-              <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
-              <circle cx="35" cy="35" r="28" fill="none" stroke="#0F766E" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="58.6 175.9"/>
-            </svg>
-            <span class="slot-ring__pct">33%</span>
+        <!-- 分组：aggregate -->
+        <section class="agent-group agent-group--aggregate" data-test="ai-agent-pool-group-aggregate" data-kind="AGGREGATE">
+          <header class="agent-group__head">
+            <span class="kind-chip kind-chip--aggregate" data-test="ai-agent-pool-group-title">aggregate</span>
+            <span class="agent-group__count">1 个节点</span>
+            <span class="agent-group__desc">REGENT · 单个节点聚合多个 agent</span>
+          </header>
+          <div class="agent-grid">
+            <article class="agent-card" data-test="ai-agent-pool-row" data-node-id="103" data-kind="AGGREGATE">
+              <div class="slot-ring" aria-label="槽位占用 33%">
+                <svg width="70" height="70" viewBox="0 0 70 70">
+                  <circle cx="35" cy="35" r="28" fill="none" class="slot-ring__track" stroke-width="6.5"/>
+                  <circle cx="35" cy="35" r="28" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="58.1 175.9"/>
+                </svg>
+                <span class="slot-ring__pct">33%</span>
+              </div>
+              <div class="agent-card__info">
+                <div class="agent-card__head">
+                  <span class="agent-dot is-ok"></span>
+                  <span class="node-name">regent-win-9c04ab71</span>
+                  <span class="tag tag-success">在线</span>
+                  <span class="raw-badge">ONLINE</span>
+                  <span class="kind-chip kind-chip--aggregate" data-test="ai-agent-pool-node-kind" data-kind="AGGREGATE">aggregate</span>
+                </div>
+                <div class="agent-card__meta">
+                  <span>活跃任务 <b>1</b> / 3 槽位</span><span class="sep">·</span>
+                  <span>心跳 2027-01-01 19:52:04</span><span class="sep">·</span>
+                  <span>并发 / 3</span><span class="sep">·</span>
+                  <span>心跳自检：在线</span>
+                </div>
+                <div class="agent-card__policy">
+                  <span class="node-policy">全天</span>
+                  <span class="node-sub">v3 已同步</span>
+                </div>
+                <div class="node-sub" data-test="ai-agent-pool-node-id">#103</div>
+                <div class="node-capabilities" data-test="ai-agent-pool-node-capabilities">agents：claude、dsh；hostname：win；platform：win32；stages：CODING、TESTING、ACCEPTANCE（共 4 项）</div>
+              </div>
+              <div class="agent-card__actions"><button class="btn btn-sm" data-test="ai-agent-pool-force-offline">强制下线</button></div>
+            </article>
           </div>
-          <div class="agent-card__info">
-            <div class="agent-card__head">
-              <span class="agent-dot is-ok"></span>
-              <span class="node-name">regent-win-9c04ab71</span>
-              <span class="tag tag-success">在线</span>
-              <span class="raw-badge">ONLINE</span>
-              <span class="kind-chip kind-chip--aggregate">aggregate</span>
-            </div>
-            <div class="agent-card__meta">
-              <span>活跃任务 <b>1</b> / 3 槽位</span><span class="sep">·</span>
-              <span>心跳 2027-01-01 19:52:04</span><span class="sep">·</span>
-              <span>并发 / 3</span><span class="sep">·</span>
-              <span>心跳自检：在线</span>
-            </div>
-            <div class="agent-card__policy">
-              <span class="node-policy">时段：全天</span>
-              <span class="node-sub">v3 已同步</span>
-            </div>
-            <div class="node-sub">#103 · REGENT · aggregate（agents：claude、dsh）</div>
-            <div class="node-capabilities">stages：CODING、TESTING、ACCEPTANCE；platform：win32；hostname：win；agents：claude、dsh 等 4 项</div>
-          </div>
-          <div class="agent-card__actions"><button class="btn btn-sm">强制下线</button></div>
-        </article>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <!-- 节点与接入码管理 -->
       <div class="node-manager">
         <div class="node-manager__head">
           <div class="node-manager__title">接入码与节点管理</div>
           <div class="node-manager__head-actions">
+            <button class="btn btn-sm">接入码记录（0）</button>
             <button class="btn btn-sm btn-primary">生成接入码</button>
             <button class="btn btn-sm">手动新增节点</button>
           </div>
@@ -436,16 +440,16 @@
             <tbody>
 
               <!-- 行 1：REGENT per-agent · claude -->
-              <tr>
+              <tr data-test="ai-node-manager-row" data-node-id="101" data-kind="PER_AGENT">
                 <td>
                   <div class="node-manager__name">regent-win-7f3a9c2e-claude</div>
                   <div class="node-manager__id">#101</div>
                 </td>
                 <td><span class="tag tag-success">在线</span></td>
-                <td>
+                <td class="node-manager__protocol" data-test="ai-node-manager-protocol-cell">
                   <div class="node-manager__protocol-row">
-                    <span class="tag tag-primary">REGENT</span>
-                    <span class="node-manager__regent-mode is-per-agent">per-agent</span>
+                    <span class="tag protocol-tag--per-agent" data-test="ai-node-manager-protocol" data-protocol="REGENT" data-kind="PER_AGENT">REGENT</span>
+                    <span class="node-manager__regent-mode is-per-agent" data-test="ai-node-manager-regent-mode" data-kind="PER_AGENT">per-agent</span>
                     <span class="node-manager__agent-class">class: main</span>
                   </div>
                   <div class="node-manager__agent">
@@ -454,10 +458,10 @@
                       <span class="node-manager__meta--agentclass">main</span>
                       <span class="tag tag-success tag-mini">ACTIVE</span>
                     </div>
-                    <div class="node-manager__meta">模型 claude-sonnet-4-5 · 上下文 200000 · 思考等级 low、medium、high（默认 medium）</div>
+                    <div class="node-manager__meta">模型 claude-sonnet-4-5 · 上下文 200000<br>思考等级 low/medium/high（默认 medium）</div>
                   </div>
                 </td>
-                <td>
+                <td class="node-manager__host" data-test="ai-node-manager-host">
                   <div>win · win32</div>
                   <div class="node-manager__meta">v2.1.44</div>
                 </td>
@@ -476,24 +480,27 @@
                 </td>
                 <td>
                   <div class="node-manager__actions">
-                    <button class="btn-link btn info">轮换 Token</button>
+                    <button class="btn-link btn warn">轮换 Token</button>
+                    <button class="btn-link btn">复制配置</button>
                     <button class="btn-link btn">编辑</button>
+                    <button class="btn-link btn warn">排空</button>
+                    <button class="btn-link btn warn">禁用</button>
                     <button class="btn-link btn danger">删除</button>
                   </div>
                 </td>
               </tr>
 
               <!-- 行 2：REGENT per-agent · codex -->
-              <tr>
+              <tr data-test="ai-node-manager-row" data-node-id="102" data-kind="PER_AGENT">
                 <td>
                   <div class="node-manager__name">regent-win-7f3a9c2e-codex</div>
                   <div class="node-manager__id">#102</div>
                 </td>
                 <td><span class="tag tag-success">在线</span></td>
-                <td>
+                <td class="node-manager__protocol" data-test="ai-node-manager-protocol-cell">
                   <div class="node-manager__protocol-row">
-                    <span class="tag tag-primary">REGENT</span>
-                    <span class="node-manager__regent-mode is-per-agent">per-agent</span>
+                    <span class="tag protocol-tag--per-agent" data-test="ai-node-manager-protocol" data-protocol="REGENT" data-kind="PER_AGENT">REGENT</span>
+                    <span class="node-manager__regent-mode is-per-agent" data-test="ai-node-manager-regent-mode" data-kind="PER_AGENT">per-agent</span>
                     <span class="node-manager__agent-class">class: subagent</span>
                   </div>
                   <div class="node-manager__agent">
@@ -502,10 +509,10 @@
                       <span class="node-manager__meta--agentclass">subagent</span>
                       <span class="tag tag-success tag-mini">ACTIVE</span>
                     </div>
-                    <div class="node-manager__meta">模型 gpt-5.2-codex · 上下文 400000 · 思考等级 low、medium、high、xhigh（默认 high）</div>
+                    <div class="node-manager__meta">模型 gpt-5.2-codex · 上下文 400000<br>思考等级 low/medium/high/xhigh（默认 high）</div>
                   </div>
                 </td>
-                <td>
+                <td class="node-manager__host" data-test="ai-node-manager-host">
                   <div>win · win32</div>
                   <div class="node-manager__meta">v2.0.9</div>
                 </td>
@@ -514,7 +521,7 @@
                   <div class="node-manager__meta">含 agentId、model 等 13 项</div>
                 </td>
                 <td>
-                  <div class="node-manager__policy-row"><span>时段：全天</span><span class="tag tag-info tag-mini">排空中</span></div>
+                  <div class="node-manager__policy-row"><span>时段：全天</span><span class="tag tag-warning tag-mini">排空中</span></div>
                   <div class="node-manager__policy-row" style="margin-top:4px"><span class="tag tag-outline-brand tag-mini">v2 已同步</span></div>
                 </td>
                 <td>
@@ -524,24 +531,27 @@
                 </td>
                 <td>
                   <div class="node-manager__actions">
-                    <button class="btn-link btn info">轮换 Token</button>
+                    <button class="btn-link btn warn">轮换 Token</button>
+                    <button class="btn-link btn">复制配置</button>
                     <button class="btn-link btn">编辑</button>
+                    <button class="btn-link btn success">恢复领单</button>
+                    <button class="btn-link btn warn">禁用</button>
                     <button class="btn-link btn danger">删除</button>
                   </div>
                 </td>
               </tr>
 
               <!-- 行 3：REGENT aggregate -->
-              <tr>
+              <tr data-test="ai-node-manager-row" data-node-id="103" data-kind="AGGREGATE">
                 <td>
                   <div class="node-manager__name">regent-win-9c04ab71</div>
                   <div class="node-manager__id">#103</div>
                 </td>
                 <td><span class="tag tag-success">在线</span></td>
-                <td>
+                <td class="node-manager__protocol" data-test="ai-node-manager-protocol-cell">
                   <div class="node-manager__protocol-row">
-                    <span class="tag tag-aggregate">REGENT</span>
-                    <span class="node-manager__regent-mode is-aggregate">aggregate</span>
+                    <span class="tag protocol-tag--aggregate" data-test="ai-node-manager-protocol" data-protocol="REGENT" data-kind="AGGREGATE">REGENT</span>
+                    <span class="node-manager__regent-mode is-aggregate" data-test="ai-node-manager-regent-mode" data-kind="AGGREGATE">aggregate</span>
                     <span class="node-manager__agent-class">class: —</span>
                   </div>
                   <div class="node-manager__agent">
@@ -550,7 +560,7 @@
                       <span class="node-manager__meta--agentclass">main</span>
                       <span class="tag tag-success tag-mini">ACTIVE</span>
                     </div>
-                    <div class="node-manager__meta">模型 claude-sonnet-4-5 · 上下文 200000 · 思考等级 low、medium、high（默认 medium）</div>
+                    <div class="node-manager__meta">模型 claude-sonnet-4-5 · 上下文 200000<br>思考等级 low/medium/high（默认 medium）</div>
                   </div>
                   <div class="node-manager__agent">
                     <div class="node-manager__agent-head">
@@ -558,16 +568,15 @@
                       <span class="node-manager__meta--agentclass">assistant</span>
                       <span class="tag tag-success tag-mini">ACTIVE</span>
                     </div>
-                    <div class="node-manager__meta">模型 deepseek-v4.1-flash · 上下文 128000 · 思考等级 low、high（默认 low）</div>
+                    <div class="node-manager__meta">模型 deepseek-v4.1-flash · 上下文 128000<br>思考等级 low/high（默认 low）</div>
                   </div>
                 </td>
-                <td>
+                <td class="node-manager__host" data-test="ai-node-manager-host">
                   <div>win · win32</div>
-                  <div class="node-manager__meta">v2.1.44</div>
                 </td>
                 <td>
                   <div class="kv">阶段: CODING / TESTING / ACCEPTANCE</div>
-                  <div class="node-manager__meta">agents、hostname、platform、stages</div>
+                  <div class="node-manager__meta">agents、hostname、platform、stages 共 4 项</div>
                 </td>
                 <td>
                   <div class="node-manager__policy-row"><span>时段：全天</span></div>
@@ -580,36 +589,39 @@
                 </td>
                 <td>
                   <div class="node-manager__actions">
-                    <button class="btn-link btn info">轮换 Token</button>
+                    <button class="btn-link btn warn">轮换 Token</button>
+                    <button class="btn-link btn">复制配置</button>
                     <button class="btn-link btn">编辑</button>
+                    <button class="btn-link btn warn">排空</button>
+                    <button class="btn-link btn warn">禁用</button>
                     <button class="btn-link btn danger">删除</button>
                   </div>
                 </td>
               </tr>
 
               <!-- 行 4：REGENT per-agent 离线 -->
-              <tr>
+              <tr data-test="ai-node-manager-row" data-node-id="104" data-kind="PER_AGENT">
                 <td>
                   <div class="node-manager__name">regent-lab-02-4d81e2aa-claude</div>
                   <div class="node-manager__id">#104</div>
                 </td>
                 <td><span class="tag tag-info">离线</span></td>
-                <td>
+                <td class="node-manager__protocol" data-test="ai-node-manager-protocol-cell">
                   <div class="node-manager__protocol-row">
-                    <span class="tag tag-primary">REGENT</span>
-                    <span class="node-manager__regent-mode is-per-agent">per-agent</span>
+                    <span class="tag protocol-tag--per-agent" data-test="ai-node-manager-protocol" data-protocol="REGENT" data-kind="PER_AGENT">REGENT</span>
+                    <span class="node-manager__regent-mode is-per-agent" data-test="ai-node-manager-regent-mode" data-kind="PER_AGENT">per-agent</span>
                     <span class="node-manager__agent-class">class: main</span>
                   </div>
                   <div class="node-manager__agent">
                     <div class="node-manager__agent-head">
                       <span class="node-manager__agent-id">claude</span>
                       <span class="node-manager__meta--agentclass">main</span>
-                      <span class="tag tag-info tag-mini">STALE</span>
+                      <span class="tag tag-warning tag-mini">STALE</span>
                     </div>
-                    <div class="node-manager__meta">模型 claude-sonnet-4-5 · 上下文 200000 · 思考等级 low、medium、high（默认 medium）</div>
+                    <div class="node-manager__meta">模型 claude-sonnet-4-5 · 上下文 200000<br>思考等级 low/medium/high（默认 medium）</div>
                   </div>
                 </td>
-                <td>
+                <td class="node-manager__host" data-test="ai-node-manager-host">
                   <div>lab-02 · win32</div>
                   <div class="node-manager__meta">v2.1.44</div>
                 </td>
@@ -628,28 +640,31 @@
                 </td>
                 <td>
                   <div class="node-manager__actions">
-                    <button class="btn-link btn info">轮换 Token</button>
+                    <button class="btn-link btn warn">轮换 Token</button>
+                    <button class="btn-link btn">复制配置</button>
                     <button class="btn-link btn">编辑</button>
+                    <button class="btn-link btn warn">排空</button>
+                    <button class="btn-link btn warn">禁用</button>
                     <button class="btn-link btn danger">删除</button>
                   </div>
                 </td>
               </tr>
 
               <!-- 行 5：LEGACY 直连在线 -->
-              <tr>
+              <tr data-test="ai-node-manager-row" data-node-id="1" data-kind="LEGACY">
                 <td>
                   <div class="node-manager__name">win claude cli</div>
                   <div class="node-manager__id">#1</div>
                 </td>
                 <td><span class="tag tag-success">在线</span></td>
-                <td>
+                <td class="node-manager__protocol" data-test="ai-node-manager-protocol-cell">
                   <div class="node-manager__protocol-row">
-                    <span class="tag tag-plain-info">LEGACY</span>
+                    <span class="tag protocol-tag--legacy" data-test="ai-node-manager-protocol" data-protocol="LEGACY" data-kind="LEGACY">LEGACY</span>
                     <span class="node-manager__agent-class">class: —</span>
                   </div>
                   <div class="node-manager__meta" style="margin-top:5px">未上报模型能力</div>
                 </td>
-                <td>
+                <td class="node-manager__host" data-test="ai-node-manager-host">
                   <div>win · win32</div>
                   <div class="node-manager__meta">stride-ai-executor · v1.1.0</div>
                 </td>
@@ -668,29 +683,31 @@
                 </td>
                 <td>
                   <div class="node-manager__actions">
-                    <button class="btn-link btn info">轮换 Token</button>
+                    <button class="btn-link btn warn">轮换 Token</button>
                     <button class="btn-link btn">复制配置</button>
                     <button class="btn-link btn">编辑</button>
+                    <button class="btn-link btn warn">排空</button>
+                    <button class="btn-link btn warn">禁用</button>
                     <button class="btn-link btn danger">删除</button>
                   </div>
                 </td>
               </tr>
 
               <!-- 行 6：LEGACY 直连离线 -->
-              <tr>
+              <tr data-test="ai-node-manager-row" data-node-id="75" data-kind="LEGACY">
                 <td>
                   <div class="node-manager__name">nas claude cli</div>
                   <div class="node-manager__id">#75</div>
                 </td>
                 <td><span class="tag tag-info">离线</span></td>
-                <td>
+                <td class="node-manager__protocol" data-test="ai-node-manager-protocol-cell">
                   <div class="node-manager__protocol-row">
-                    <span class="tag tag-plain-info">LEGACY</span>
+                    <span class="tag protocol-tag--legacy" data-test="ai-node-manager-protocol" data-protocol="LEGACY" data-kind="LEGACY">LEGACY</span>
                     <span class="node-manager__agent-class">class: —</span>
                   </div>
                   <div class="node-manager__meta" style="margin-top:5px">未上报模型能力</div>
                 </td>
-                <td>
+                <td class="node-manager__host" data-test="ai-node-manager-host">
                   <div>nas · linux</div>
                   <div class="node-manager__meta">stride-ai-executor · v1.1.0</div>
                 </td>
@@ -703,15 +720,17 @@
                   <div class="node-manager__policy-row" style="margin-top:4px"><span class="tag tag-outline-brand tag-mini">v6 已同步</span></div>
                 </td>
                 <td>
-                  <div>—</div>
+                  <div>从未心跳</div>
                   <div class="node-manager__meta">运行中 0 / 上限 2 · 有效并发 2</div>
                   <div class="node-manager__meta">最近领取：—</div>
                 </td>
                 <td>
                   <div class="node-manager__actions">
-                    <button class="btn-link btn info">轮换 Token</button>
+                    <button class="btn-link btn warn">轮换 Token</button>
                     <button class="btn-link btn">复制配置</button>
                     <button class="btn-link btn">编辑</button>
+                    <button class="btn-link btn warn">排空</button>
+                    <button class="btn-link btn warn">禁用</button>
                     <button class="btn-link btn danger">删除</button>
                   </div>
                 </td>

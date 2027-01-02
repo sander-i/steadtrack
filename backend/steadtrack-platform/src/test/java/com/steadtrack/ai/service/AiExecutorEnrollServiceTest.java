@@ -100,6 +100,7 @@ class AiExecutorEnrollServiceTest {
                 .contains("win-runner-01")
                 .contains("steadtrack.enroll.code")
                 .contains("steadtrack.enroll.agents")
+                .contains("capabilities.hostname", "os.hostname()")
                 .contains("steadtrack.enabled")
                 .contains("steadtrack.base_url");
     }
@@ -222,7 +223,10 @@ class AiExecutorEnrollServiceTest {
                 .isEqualTo("https://steadtrack.example.com/api/v1/ai/executor/enroll/daemon.sh");
         assertThat(guide.daemonPs1Endpoint())
                 .isEqualTo("https://steadtrack.example.com/api/v1/ai/executor/enroll/daemon.ps1");
-        assertThat(guide.steps()).isNotEmpty();
+        assertThat(guide.requestSchema().get("capabilities").toString())
+                .contains("白名单 13 字段", "platform/hostname");
+        assertThat(guide.steps()).anySatisfy(step -> assertThat(step)
+                .contains("capabilities.hostname", "os.hostname()", "agents[]", "255"));
     }
 
     @Test

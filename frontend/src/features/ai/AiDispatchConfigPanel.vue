@@ -963,7 +963,7 @@ function refresh(): void {
             <div class="agent-pool-callout__info">
               <div class="agent-pool-callout__title">执行器节点与接入码管理</div>
               <div class="agent-pool-callout__desc">
-                当前已配置 {{ executorConfig.configuredNodeCount }} 个节点；节点在线状态、手动上/下线、接入码与节点维护统一在「Agent 池」管理。
+                当前已配置 {{ executorConfig.configuredNodeCount }} 个节点。请前往「Agent 池」查看节点状态、执行强制下线或取消手动覆盖，也可在该页管理接入码和节点。
               </div>
             </div>
             <el-button
