@@ -1,0 +1,11 @@
+# 规则ID | 路径通配 | 理由
+SEC-12 | .env.example | 环境变量模板文件，仅含占位值
+SEC-01 | backend/steadtrack-integration-core/src/main/java/com/steadtrack/integration/core/credential/HostCredentialSigner.java | 去除 PEM 头标记的字符串常量替换，非真实私钥
+SEC-17 | commit:2c7d088a | 历史提交仅为 HostCredentialSigner 去除 PEM 头标记的字符串常量，非真实私钥
+SEC-14 | docs/architecture.md | Java 模块内部包名 com.steadtrack.stats.internal..，非内网域名
+SEC-10 | backend/steadtrack-integration-core/src/test/java/com/steadtrack/integration/core/audit/SecretRedactorTest.java | URL 脱敏单元测试夹具，非真实凭据
+SEC-10 | backend/steadtrack-platform/src/test/java/com/steadtrack/ai/service/AiErrorFingerprintTest.java | 错误指纹脱敏单元测试夹具，非真实凭据
+SEC-10 | backend/steadtrack-platform/src/test/java/com/steadtrack/release/ReleaseRunServiceTest.java | 发布日志脱敏单元测试夹具，非真实凭据
+SEC-13 | backend/steadtrack-bootstrap/src/test/java/com/steadtrack/ai/AiJobBugLinkIT.java | 路径归一化测试夹具（通用虚拟用户名 alice/devuser/ops），非真实本机路径
+SEC-13 | backend/steadtrack-platform/src/test/java/com/steadtrack/ai/service/AiErrorFingerprintTest.java | 路径归一化测试夹具（通用虚拟用户名），非真实本机路径
+SEC-13 | backend/steadtrack-platform/src/test/java/com/steadtrack/ai/service/AiJobBugLinkServiceTest.java | 路径归一化测试夹具（通用虚拟用户名），非真实本机路径

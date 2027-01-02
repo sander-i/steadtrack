@@ -1,6 +1,6 @@
 # OpenCode 可执行 Prompt：Regent 接入完善与 Agent 池分组（SteadTrack 平台侧，2027-01-01）
 
-适用仓库：`D:\Project\10-own\public\steadtrack`（后端 `backend/`、前端 `frontend/`、文档 `docs/`）
+适用仓库：`<steadtrack-repo>`（后端 `backend/`、前端 `frontend/`、文档 `docs/`）
 设计依据：`docs/2027-01-01-Regent接入完善-steadtrack改造方案.md`
 
 执行方式：
@@ -32,7 +32,7 @@
 允许修改：`backend/steadtrack-platform/src/main/java/com/steadtrack/ai/service/AiExecutorCapabilityParser.java`、`backend/steadtrack-platform/src/main/java/com/steadtrack/ai/service/AiExecutorEnrollService.java`、`backend/steadtrack-platform/src/test/java/com/steadtrack/ai/service/AiRegentCapabilityAndPromptTest.java`、`docs/ai-executor-regent-protocol.md`
 禁止修改：其它后端/前端文件、数据库迁移、部署配置、`HANDOFF.md`
 
-验证：`docker run --rm -v "D:/Project/10-own/public/steadtrack/backend:/build" -v "C:/Users/Administrator/.m2:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-platform -am "-Dtest=AiRegentCapabilityAndPromptTest" "-Dsurefire.failIfNoSpecifiedTests=false" test`
+验证：`docker run --rm -v "<steadtrack-repo>/backend:/build" -v "<M2_REPO>:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-platform -am "-Dtest=AiRegentCapabilityAndPromptTest" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 
 ---
 
@@ -56,8 +56,8 @@
 禁止修改：其它后端/前端文件、数据库迁移、部署配置、`HANDOFF.md`
 
 验证：
-- 单测：`docker run --rm -v "D:/Project/10-own/public/steadtrack/backend:/build" -v "C:/Users/Administrator/.m2:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-platform -am "-Dtest=AiConfigServiceRuntimeOverrideTest" "-Dsurefire.failIfNoSpecifiedTests=false" test`
-- 测试代码编译：`docker run --rm -v "D:/Project/10-own/public/steadtrack/backend:/build" -v "C:/Users/Administrator/.m2:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-bootstrap -am "-DskipTests" test-compile`
+- 单测：`docker run --rm -v "<steadtrack-repo>/backend:/build" -v "<M2_REPO>:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-platform -am "-Dtest=AiConfigServiceRuntimeOverrideTest" "-Dsurefire.failIfNoSpecifiedTests=false" test`
+- 测试代码编译：`docker run --rm -v "<steadtrack-repo>/backend:/build" -v "<M2_REPO>:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-bootstrap -am "-DskipTests" test-compile`
 - `AiRuntimeConfigAndManualOverrideIT` 依赖宿主 Docker/Testcontainers，至少保证编译通过与断言审阅，不强制实跑。
 
 ---

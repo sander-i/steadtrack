@@ -1,10 +1,10 @@
 # 2027-01-01 Regent 接入完善与 Agent 池分组改造方案 · SteadTrack 平台侧
 
 状态：**定稿**（2027-01-01）  
-适用范围：SteadTrack 平台仓库 `D:\Project\10-own\public\steadtrack`（`backend/`、`frontend/`、`docs/`）  
+适用范围：SteadTrack 平台仓库 `<steadtrack-repo>`（`backend/`、`frontend/`、`docs/`）  
 配套文档：
 - 总览与分工：`docs/2027-01-01-Regent接入完善与Agent池分组改造方案.md`
-- regent 侧改造方案（regent 仓库）：`D:\Project\10-own\public\regent\docs\2027-01-01-Regent接入完善-regent改造方案.md`
+- regent 侧改造方案（regent 仓库）：`<regent-repo>\docs\2027-01-01-Regent接入完善-regent改造方案.md`
 - 平台侧 OpenCode 任务：`docs/2027-01-01-Regent接入完善-OpenCode任务Prompt.md`
 - 协议基准：`docs/ai-executor-regent-protocol.md`
 - 上一期方案：`docs/2026-12-31-平台对接regent改造方案与任务拆分.md`（T-01~T-30）
@@ -242,7 +242,7 @@
 - `npx eslint <changed files> --max-warnings=0`
 
 平台后端（本机默认 Java 17 不满足项目要求，用 JDK 21 容器；PowerShell 需给每个 `-D` 参数单独加引号）：
-- `docker run --rm -v "D:/Project/10-own/public/steadtrack/backend:/build" -v "C:/Users/Administrator/.m2:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-platform -am "-Dtest=AiRegentCapabilityAndPromptTest,AiConfigServiceRuntimeOverrideTest" "-Dsurefire.failIfNoSpecifiedTests=false" test`
+- `docker run --rm -v "<steadtrack-repo>/backend:/build" -v "<M2_REPO>:/root/.m2" -w /build maven:3.9-eclipse-temurin-21 mvn -q -pl steadtrack-platform -am "-Dtest=AiRegentCapabilityAndPromptTest,AiConfigServiceRuntimeOverrideTest" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 - 测试代码编译：`mvn -q -pl steadtrack-bootstrap -am "-DskipTests" test-compile`（同上容器参数）
 - 集成测试 `AiRuntimeConfigAndManualOverrideIT` 依赖宿主 Docker/Testcontainers，需在有 Docker 的宿主机环境运行；至少保证编译通过并审阅断言。
 
@@ -254,7 +254,7 @@ regent 侧命令见 regent 仓库方案文档。
 
 目标主机：`root@[PII_acaf03]`（密钥 `~/.ssh/id_ed25519`）  
 部署目录：`/opt/steadtrack/deploy/host`，compose 项目名必须为 `steadtrack`（切勿漏 `-p steadtrack`，否则会误建 `host` 项目）。  
-入口：`https://st.internal`（宿主 nginx 443 → `127.0.0.1:27444`）。  
+入口：`https://steadtrack.example.com`（宿主 nginx 443 → `127.0.0.1:27444`）。  
 当前线上镜像：`ci-20270101-1709-iter`（api/web）；可回滚旧镜像：`ci-20261231-2232-iter`；数据库 Flyway 当前 v35（本轮无新迁移）。
 
 执行步骤：

@@ -710,7 +710,7 @@ class HotConfigAndConcurrencyTests(unittest.TestCase):
                     return (
                         "https://gitlab.example.com/example-group/steadtrack.git"
                         if repo == repo_a
-                        else "https://gitlab.example.com/private-domain/other.git"
+                        else "https://gitlab.example.com/example-group/other.git"
                     )
                 return ""
 
@@ -739,7 +739,7 @@ class HotConfigAndConcurrencyTests(unittest.TestCase):
             other_done = threading.Event()
 
             def run_other():
-                git.ensure_repo("OTHER", "https://gitlab.example.com/private-domain/other.git")
+                git.ensure_repo("OTHER", "https://gitlab.example.com/example-group/other.git")
                 other_done.set()
 
             t_other = threading.Thread(target=run_other)

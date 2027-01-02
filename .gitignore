@@ -74,3 +74,6 @@ logs/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---- 开源自检报告 ----
+oss-preflight-reports/

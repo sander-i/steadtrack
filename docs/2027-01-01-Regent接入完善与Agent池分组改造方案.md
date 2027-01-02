@@ -9,8 +9,8 @@
 |---|---|---|
 | SteadTrack 平台侧改造方案 | `docs/2027-01-01-Regent接入完善-steadtrack改造方案.md`（本仓库） | W-A 平台侧（白名单 13 字段）、W-B、W-C、W-D、W-E；aggregate 路由现状；本地验证命令；OpenWrt 部署回滚；平台侧 DoD |
 | SteadTrack 平台侧 OpenCode 任务 | `docs/2027-01-01-Regent接入完善-OpenCode任务Prompt.md`（本仓库） | ST-01 ~ ST-06，可按任务逐条交给 OpenCode 执行 |
-| regent 侧改造方案 | `D:\Project\10-own\public\regent\docs\2027-01-01-Regent接入完善-regent改造方案.md` | W-A regent 侧：心跳 `capabilities` 顶层 `hostname` 上报 |
-| regent 侧 OpenCode 任务 | `D:\Project\10-own\public\regent\docs\2027-01-01-Regent接入完善-OpenCode任务Prompt.md` | RG-01，一条任务，单独开一个会话 |
+| regent 侧改造方案 | `<regent-repo>\docs\2027-01-01-Regent接入完善-regent改造方案.md` | W-A regent 侧：心跳 `capabilities` 顶层 `hostname` 上报 |
+| regent 侧 OpenCode 任务 | `<regent-repo>\docs\2027-01-01-Regent接入完善-OpenCode任务Prompt.md` | RG-01，一条任务，单独开一个会话 |
 
 设计依据：
 - 已确认的预览页：`docs/previews/agent-pool-regent-preview.html` / `agent-pool-regent-preview.png`，已发布预览：`https://4mvbapaqrpu89.doubao.link/app/app_17n0gr1jw33`
