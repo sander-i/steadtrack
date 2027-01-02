@@ -47,6 +47,7 @@ class AiConfigServiceRuntimeOverrideTest {
     private final AiRepository repository = mock(AiRepository.class);
     private final AiExecutorRegistry executorRegistry = mock(AiExecutorRegistry.class);
     private final AiAuditService auditService = mock(AiAuditService.class);
+    private final AiTargetNodePinReconciler pinReconciler = mock(AiTargetNodePinReconciler.class);
     private final AiProperties properties = new AiProperties();
     private AiConfigService service;
 
@@ -62,6 +63,7 @@ class AiConfigServiceRuntimeOverrideTest {
         service = new AiConfigService(properties, repository, executorRegistry, auditService,
                 mock(AiJobViewService.class), mock(AiPrecheckFingerprint.class),
                 mock(PermissionService.class), mock(WorkItemQueryService.class));
+        service.setPinReconciler(pinReconciler);
     }
 
     @Test
@@ -160,7 +162,7 @@ class AiConfigServiceRuntimeOverrideTest {
     }
 
     @Test
-    void manualOverridePersistsAuditsAndReturnsRegistryResponse() {
+    void forceOfflinePersistsAuditsReconcilesPinsAndReturnsRegistryResponse() {
         OffsetDateTime now = OffsetDateTime.now();
         ExecutorNode before = new ExecutorNode(3L, "worker-02", "ONLINE", Map.of(), now, 0, true);
         ExecutorNode after = new ExecutorNode(3L, "worker-02", "ONLINE", Map.of(), now, 0, true,
@@ -177,8 +179,22 @@ class AiConfigServiceRuntimeOverrideTest {
 
         assertThat(response).isSameAs(mapped);
         verify(repository).updateNodeManualOverride(3L, "OFFLINE", 1L, "drain node");
-        verify(auditService).appendGlobalConfigEvent(eq("AI_EXECUTOR_NODE_OVERRIDE_UPDATED"),
-                eq("管理员强制设置执行器节点「worker-02」下线"), any());
+        verify(auditService).appendGlobalConfigEvent("AI_EXECUTOR_NODE_OVERRIDE_UPDATED",
+                "管理员强制设置执行器节点「worker-02」下线",
+                Map.of("actorId", 1L, "nodeId", 3L, "nodeName", "worker-02",
+                        "manualOverride", "OFFLINE", "heartbeatStatus", "ONLINE", "reason", "drain node"));
+        verify(pinReconciler).reconcileForNode(eq("worker-02"), eq("NODE_MANUAL_OFFLINE"),
+                eq("NODE_MANUAL_OFFLINE"), anyString());
+    }
+
+    @Test
+    void onlineOverrideIsRejectedBeforeNodeAccessAuditOrPinReconciliation() {
+        assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
+                new NodeManualOverrideRequest(" onLine ", null), ADMIN))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("强制上线已移除");
+
+        verifyNoInteractions(repository, auditService, pinReconciler, executorRegistry);
     }
 
     @Test
@@ -188,11 +204,6 @@ class AiConfigServiceRuntimeOverrideTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.AI_PERMISSION_DENIED));
-
-        assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
-                new NodeManualOverrideRequest("ONLINE", null), ADMIN))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("强制上线");
 
         assertThatThrownBy(() -> service.updateNodeManualOverride(3L,
                 new NodeManualOverrideRequest("BUSY", null), ADMIN))
@@ -219,7 +230,7 @@ class AiConfigServiceRuntimeOverrideTest {
                         .isEqualTo(ErrorCode.AI_JOB_STATE_CONFLICT));
         verify(repository, never()).updateNodeManualOverride(anyLong(), anyString(), anyLong(),
                 any());
-        verify(auditService, never()).appendGlobalConfigEvent(anyString(), anyString(), any());
+        verifyNoInteractions(auditService, pinReconciler);
     }
 
     @Test
@@ -239,8 +250,11 @@ class AiConfigServiceRuntimeOverrideTest {
 
         assertThat(response).isSameAs(mapped);
         verify(repository).clearNodeManualOverride(3L);
-        verify(auditService).appendGlobalConfigEvent(eq("AI_EXECUTOR_NODE_OVERRIDE_CLEARED"),
-                eq("取消执行器节点「worker-02」手动覆盖，恢复心跳自检"), any());
+        verify(auditService).appendGlobalConfigEvent("AI_EXECUTOR_NODE_OVERRIDE_CLEARED",
+                "取消执行器节点「worker-02」手动覆盖，恢复心跳自检",
+                Map.of("actorId", 1L, "nodeId", 3L, "nodeName", "worker-02",
+                        "previousManualOverride", "OFFLINE", "heartbeatStatus", "OFFLINE"));
+        verifyNoInteractions(pinReconciler);
     }
 
     @Test

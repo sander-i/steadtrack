@@ -228,6 +228,12 @@ describe('AiExecutorNodeManager', () => {
     )
 
     const legacyRow = wrapper.get('[data-test="ai-node-manager-row"][data-node-id="node-legacy"]')
+    expect(legacyRow.attributes('data-kind')).toBe('LEGACY')
+    expect(legacyRow.attributes('style')).toContain('var(--v3-ink-3)')
+    expect(legacyRow.find('[data-test="ai-node-manager-regent-mode"]').exists()).toBe(false)
+    expect(legacyRow.get('[data-test="ai-node-manager-protocol"]').attributes('data-type')).toBe(
+      'info',
+    )
     expect(legacyRow.get('[data-test="ai-node-manager-protocol"]').text()).toBe('LEGACY')
     expect(legacyRow.get('[data-test="ai-node-manager-protocol"]').attributes('data-protocol')).toBe(
       'LEGACY',
@@ -431,7 +437,7 @@ describe('AiExecutorNodeManager', () => {
         id: 'node-per-agent',
         name: 'regent-win-7f3a9c2e-claude',
         apiProtocol: 'REGENT',
-        capabilities: { agentId: 'claude', stages: ['CODING'], platform: 'win32' },
+        capabilities: { agentId: 'claude', stages: ['CODING'], platform: 'win32', agents: [] },
         agents: [],
       }),
       makeExecutorNode({
@@ -483,6 +489,9 @@ describe('AiExecutorNodeManager', () => {
 
     const perRow = wrapper.get('[data-test="ai-node-manager-row"][data-node-id="node-per-agent"]')
     const perProtocol = perRow.get('[data-test="ai-node-manager-protocol"]')
+    expect(perRow.attributes('style')).toContain('var(--v3-brand)')
+    expect(perProtocol.attributes('data-type')).toBe('primary')
+    expect(perProtocol.classes()).toContain('protocol-tag--per-agent')
     expect(perProtocol.attributes('data-protocol')).toBe('REGENT')
     expect(perProtocol.attributes('data-kind')).toBe('PER_AGENT')
     expect(perProtocol.classes()).not.toContain('protocol-tag--aggregate')
@@ -490,6 +499,9 @@ describe('AiExecutorNodeManager', () => {
 
     const aggRow = wrapper.get('[data-test="ai-node-manager-row"][data-node-id="node-aggregate"]')
     const aggProtocol = aggRow.get('[data-test="ai-node-manager-protocol"]')
+    expect(aggRow.attributes('style')).toContain('#0F766E')
+    expect(aggProtocol.attributes('data-protocol')).toBe('REGENT')
+    expect(aggProtocol.attributes('data-type')).toBe('primary')
     expect(aggProtocol.text()).toBe('REGENT')
     expect(aggProtocol.attributes('data-kind')).toBe('AGGREGATE')
     expect(aggProtocol.classes()).toContain('protocol-tag--aggregate')

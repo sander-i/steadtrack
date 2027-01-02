@@ -1274,7 +1274,7 @@ public class AiRepository {
                 .stream().findFirst();
     }
 
-    /** 新增执行器节点：初始状态 OFFLINE，等待心跳或手动覆盖上线。 */
+    /** 新增执行器节点的初始状态为 OFFLINE，收到心跳后上线。 */
     public ExecutorNode insertExecutorNode(String name, String tokenHash,
             Map<String, Object> capabilities) {
         return insertExecutorNode(name, tokenHash, capabilities, 1, null, "Asia/Shanghai",
@@ -1470,7 +1470,7 @@ public class AiRepository {
                 appliedConfigJson, id);
     }
 
-    /** 管理员手动强制节点上线/下线；仅在有该节点时返回更新后的记录。 */
+    /** 写入管理员的强制下线记录。历史 ONLINE 覆盖仅保留读取兼容。 */
     public Optional<ExecutorNode> updateNodeManualOverride(long id, String status, long actorId,
             String reason) {
         return jdbc.query(

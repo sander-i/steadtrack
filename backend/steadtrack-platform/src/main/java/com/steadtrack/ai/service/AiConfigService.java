@@ -463,11 +463,11 @@ public class AiConfigService {
     public ExecutorNodeResponse updateNodeManualOverride(long nodeId,
             NodeManualOverrideRequest request, SteadTrackPrincipal principal) {
         requireFeatureEnabled();
-        requireSystemAdmin(principal, "无权限：仅系统管理员可手动设置执行器节点上下线");
+        requireSystemAdmin(principal, "无权限：仅系统管理员可将执行器节点强制下线");
         String status = request == null || request.status() == null
                 ? "" : request.status().trim().toUpperCase(Locale.ROOT);
         if ("ONLINE".equals(status)) {
-            throw new BadRequestException("强制上线功能已移除，离线节点只能通过自身心跳恢复在线");
+            throw new BadRequestException("强制上线已移除，离线节点只能通过自身心跳恢复在线");
         }
         if (!"OFFLINE".equals(status)) {
             throw new BadRequestException("手动节点状态仅支持 OFFLINE（强制下线）");
@@ -484,7 +484,7 @@ public class AiConfigService {
                 .orElseThrow(() -> new NotFoundException("执行器节点不存在：" + nodeId));
         if ("DISABLED".equalsIgnoreCase(existing.status())) {
             throw new BusinessException(ErrorCode.AI_JOB_STATE_CONFLICT,
-                    "已禁用节点不可手动上下线");
+                    "已禁用节点不可强制下线");
         }
         ExecutorNode updated = repository.updateNodeManualOverride(nodeId, status,
                         principal.userId(), reason)

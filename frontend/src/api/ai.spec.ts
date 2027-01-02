@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 const { requestMock } = vi.hoisted(() => ({ requestMock: vi.fn() }))
 
@@ -16,6 +16,7 @@ import {
   approveAiRelease,
   assignAiJobNode,
   cancelAiJob,
+  clearAiExecutorNodeManualOverride,
   createAiExecutorNode,
   createAiIdempotencyKey,
   deleteAiExecutorNode,
@@ -36,6 +37,7 @@ import {
   retryAiJob,
   rotateAiExecutorNodeToken,
   runAiPrecheck,
+  setAiExecutorNodeManualOverride,
   takeoverAiJob,
   transferAiJobNode,
   triggerAiJob,
@@ -135,6 +137,21 @@ describe('AI 自动化 API 契约', () => {
       data: payload,
       ...SILENT,
     })
+  })
+
+  it('节点覆盖仅可写入 OFFLINE，取消覆盖使用 DELETE', async () => {
+    expectTypeOf(setAiExecutorNodeManualOverride).parameter(1).toEqualTypeOf<'OFFLINE'>()
+    const url = '/ai-config/executor-nodes/node%2F1/manual-override'
+    await setAiExecutorNodeManualOverride('node/1', 'OFFLINE', '  维护  ')
+    expect(requestMock).toHaveBeenLastCalledWith({
+      url,
+      method: 'PUT',
+      data: { status: 'OFFLINE', reason: '维护' },
+      ...SILENT,
+    })
+
+    await clearAiExecutorNodeManualOverride('node/1')
+    expect(requestMock).toHaveBeenLastCalledWith({ url, method: 'DELETE', ...SILENT })
   })
 
   it('执行器节点创建 / 更新 / 删除：路径编码、请求体与静默错误码', async () => {

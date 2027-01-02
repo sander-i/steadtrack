@@ -662,22 +662,16 @@ function nodeMaxConcurrency(node: AiExecutorNode): number {
   return Number.isFinite(value) && value >= 1 ? Math.trunc(value) : 1
 }
 
-function nodeProtocol(node: AiExecutorNode): AiExecutorApiProtocol {
-  return String(node.apiProtocol ?? '').trim().toUpperCase() === 'REGENT' ? 'REGENT' : 'LEGACY'
+function nodeProtocol(kind: AiNodeKind): AiExecutorApiProtocol {
+  return kind === 'LEGACY' ? 'LEGACY' : 'REGENT'
 }
 
-function nodeProtocolTagType(node: AiExecutorNode): 'primary' | 'info' {
-  return nodeProtocol(node) === 'REGENT' ? 'primary' : 'info'
-}
-
-function nodeKind(node: AiExecutorNode): AiNodeKind {
-  return aiNodeKind(node)
-}
-
-function nodeRegentMode(node: AiExecutorNode): string | null {
-  const kind = aiNodeKind(node)
-  return kind === 'LEGACY' ? null : AI_NODE_KIND_META[kind].label
-}
+const nodeRows = computed(() =>
+  displayNodes.value.map((node) => {
+    const kind = aiNodeKind(node)
+    return { node, kind, protocol: nodeProtocol(kind), meta: AI_NODE_KIND_META[kind] }
+  }),
+)
 
 function nodeAgentClass(node: AiExecutorNode): string {
   return (node.agentClass ?? '').trim() || '—'
@@ -1119,7 +1113,7 @@ function openEdit(node: AiExecutorNode): void {
     deliveryStrategy: rc.deliveryStrategy ?? '',
     workRootPolicy: rc.workRootPolicy ?? '',
     credentialRef: rc.credentialRef ?? '',
-    apiProtocol: nodeProtocol(node),
+    apiProtocol: nodeProtocol(aiNodeKind(node)),
     agentClass: (node.agentClass ?? '') as '' | AiExecutorAgentClass,
   }
   editingId.value = node.id
@@ -2339,10 +2333,12 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
         </thead>
         <tbody>
           <tr
-            v-for="node in displayNodes"
+            v-for="{ node, kind, protocol, meta } in nodeRows"
             :key="node.id"
             data-test="ai-node-manager-row"
             :data-node-id="node.id"
+            :data-kind="kind"
+            :style="{ '--node-kind-color': meta.color }"
           >
             <td class="node-manager__node">
               <div class="node-manager__name">{{ nodeName(node) }}</div>
@@ -2357,23 +2353,23 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
               <div class="node-manager__protocol-row">
                 <el-tag
                   size="small"
-                  :type="nodeProtocolTagType(node)"
-                  :effect="nodeProtocol(node) === 'REGENT' ? 'dark' : 'plain'"
-                  :class="{ 'protocol-tag--aggregate': nodeKind(node) === 'AGGREGATE' }"
+                  :type="protocol === 'REGENT' ? 'primary' : 'info'"
+                  :effect="protocol === 'REGENT' ? 'dark' : 'plain'"
+                  :class="`protocol-tag--${meta.key}`"
                   data-test="ai-node-manager-protocol"
-                  :data-protocol="nodeProtocol(node)"
-                  :data-kind="nodeKind(node)"
+                  :data-protocol="protocol"
+                  :data-kind="kind"
                 >
-                  {{ nodeProtocol(node) }}
+                  {{ protocol }}
                 </el-tag>
                 <span
-                  v-if="nodeRegentMode(node)"
+                  v-if="protocol === 'REGENT'"
                   class="node-manager__regent-mode"
-                  :class="nodeKind(node) === 'AGGREGATE' ? 'is-aggregate' : 'is-per-agent'"
+                  :class="`is-${meta.key}`"
                   data-test="ai-node-manager-regent-mode"
-                  :data-kind="nodeKind(node)"
+                  :data-kind="kind"
                 >
-                  {{ nodeRegentMode(node) }}
+                  {{ meta.label }}
                 </span>
                 <span class="node-manager__agent-class" data-test="ai-node-manager-agent-class-value">
                   class: {{ nodeAgentClass(node) }}
@@ -2701,9 +2697,15 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
   gap: 6px;
 }
 
+.node-manager__protocol .protocol-tag--legacy.el-tag {
+  --el-tag-text-color: var(--node-kind-color);
+  --el-tag-border-color: color-mix(in srgb, var(--node-kind-color) 35%, transparent);
+}
+
+.node-manager__protocol .protocol-tag--per-agent.el-tag,
 .node-manager__protocol .protocol-tag--aggregate.el-tag {
-  --el-tag-bg-color: #0f766e;
-  --el-tag-border-color: #0f766e;
+  --el-tag-bg-color: var(--node-kind-color);
+  --el-tag-border-color: var(--node-kind-color);
   --el-tag-text-color: #fff;
 }
 
@@ -2717,16 +2719,12 @@ async function removeNode(node: AiExecutorNode): Promise<void> {
   font-weight: 650;
   line-height: 16px;
   white-space: nowrap;
-}
-
-.node-manager__regent-mode.is-per-agent {
-  background: var(--el-color-primary-light-9, #ecf5ff);
-  color: var(--el-color-primary, #409eff);
+  color: var(--node-kind-color);
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .node-manager__regent-mode.is-aggregate {
-  background: rgba(15, 118, 110, 0.12);
-  color: #0f766e;
+  background: color-mix(in srgb, currentColor 10%, white);
 }
 
 .node-manager__agent + .node-manager__agent {

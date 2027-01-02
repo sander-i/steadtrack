@@ -681,6 +681,8 @@ describe('AiDispatchConfigPanel', () => {
 
       const entry = wrapper.get('[data-test="ai-dispatch-agent-pool-entry"]')
       expect(entry.text()).toContain(`当前已配置 ${modeCase.configuredNodeCount} 个节点`)
+      expect(entry.text()).toContain('强制下线')
+      expect(entry.text()).not.toMatch(/强制上线|上\/下线/)
       const button = wrapper.get('[data-test="ai-dispatch-goto-agents"]')
       expect(button.text()).toContain('前往 Agent 池管理节点')
 

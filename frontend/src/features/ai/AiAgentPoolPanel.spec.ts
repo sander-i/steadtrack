@@ -415,7 +415,7 @@ describe('AiAgentPoolPanel', () => {
     expect(wrapper.find('[data-test="ai-agent-pool-body"]').exists()).toBe(false)
   })
 
-  it('手动覆盖展示：生效状态、原始心跳自检、覆盖信息分开展示', () => {
+  it('分开展示生效状态与心跳，历史 ONLINE 覆盖可查看和取消', async () => {
     const config = makeGlobalConfig({
       executorNodes: [
         makeExecutorNode({
@@ -473,6 +473,15 @@ describe('AiAgentPoolPanel', () => {
     expect(row2.find('[data-test="ai-agent-pool-node-override-reason"]').exists()).toBe(false)
     expect(row2.find('[data-test="ai-agent-pool-force-online"]').exists()).toBe(false)
     expect(row2.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(true)
+    mocks.clearAiExecutorNodeManualOverride.mockResolvedValueOnce(
+      makeExecutorNode({ id: 'node-2', name: 'worker-02', status: 'OFFLINE', online: false }),
+    )
+    await row2.get('[data-test="ai-agent-pool-cancel-override"]').trigger('click')
+    await settle()
+    expect(mocks.clearAiExecutorNodeManualOverride).toHaveBeenCalledWith('node-2')
+    expect(mocks.setAiExecutorNodeManualOverride).not.toHaveBeenCalled()
+    expect(row2.find('[data-test="ai-agent-pool-node-override"]').exists()).toBe(false)
+    expect(row2.get('[data-test="ai-agent-pool-node-status"]').text()).toBe('离线')
   })
 
   it('已移除强制上线：即使节点离线且无覆盖也不渲染强制上线按钮', () => {
@@ -481,6 +490,8 @@ describe('AiAgentPoolPanel', () => {
       agentPoolSummary: makeAgentPoolSummary({ total: 2, online: 1, offline: 1, activeJobs: 1 }),
     })
     const wrapper = mountPanel({ config })
+    expect(wrapper.get('.panel__sub').text()).toContain('强制下线')
+    expect(wrapper.text()).not.toMatch(/强制上线|上\/下线/)
     const offlineRow = wrapper.get('[data-test="ai-agent-pool-row"][data-node-id="node-2"]')
     expect(offlineRow.find('[data-test="ai-agent-pool-force-online"]').exists()).toBe(false)
     expect(offlineRow.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(true)
@@ -548,6 +559,39 @@ describe('AiAgentPoolPanel', () => {
     expect(wrapper.emitted('changed')?.[1]?.[0]).toEqual(restored)
   })
 
+  it.each([
+    {
+      override: null,
+      action: 'force-offline',
+      request: mocks.setAiExecutorNodeManualOverride,
+      message: '强制下线失败，请稍后重试',
+    },
+    {
+      override: 'OFFLINE' as const,
+      action: 'cancel-override',
+      request: mocks.clearAiExecutorNodeManualOverride,
+      message: '取消手动覆盖失败，请稍后重试',
+    },
+  ])('接口未返回错误详情时提示「$message」并保留原覆盖', async ({
+    override,
+    action,
+    request,
+    message,
+  }) => {
+    const config = makeGlobalConfig({
+      executorNodes: [makeExecutorNode({ manualOverride: override })],
+    })
+    request.mockRejectedValueOnce(new Error())
+    const wrapper = mountPanel({ config })
+    await wrapper.get(`[data-test="ai-agent-pool-${action}"]`).trigger('click')
+    await settle()
+
+    expect(wrapper.get('[data-test="ai-agent-pool-action-error"]').text()).toBe(message)
+    expect(wrapper.find('[data-test="ai-agent-pool-node-override"]').exists()).toBe(override !== null)
+    expect(wrapper.emitted('changed')).toBeUndefined()
+    expect(mocks.success).not.toHaveBeenCalled()
+  })
+
   it('操作失败展示节点内联错误，不更新本地节点；7001 降级为未启用占位', async () => {
     const config = makeGlobalConfig({
       executorNodes: makeExecutorNodes(),
@@ -585,7 +629,10 @@ describe('AiAgentPoolPanel', () => {
 
   it('非管理员或 editable=false 时只读：无操作按钮、展示只读提示，节点管理不可维护', () => {
     const nonAdmin = mountPanel({ config: makeGlobalConfig({ editable: false }) })
-    expect(nonAdmin.find('[data-test="ai-agent-pool-readonly"]').exists()).toBe(true)
+    const hint = nonAdmin.get('[data-test="ai-agent-pool-readonly"]').text()
+    expect(hint).toContain('强制下线')
+    expect(hint).toContain('取消手动覆盖')
+    expect(hint).not.toMatch(/强制上线|上\/下线/)
     expect(nonAdmin.find('[data-test="ai-agent-pool-force-online"]').exists()).toBe(false)
     expect(nonAdmin.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(false)
     expect(nonAdmin.find('[data-test="ai-agent-pool-cancel-override"]').exists()).toBe(false)
@@ -611,7 +658,7 @@ describe('AiAgentPoolPanel', () => {
     expect(serverReadonly.find('[data-test="ai-node-manager-create"]').exists()).toBe(false)
   })
 
-  it('原始状态 DISABLED 的节点无法手动覆盖，不渲染强制按钮', () => {
+  it('原始状态 DISABLED 的节点无法强制下线，不渲染强制按钮', () => {
     const config = makeGlobalConfig({
       executorNodes: [
         makeExecutorNode({
@@ -630,7 +677,7 @@ describe('AiAgentPoolPanel', () => {
     expect(wrapper.find('[data-test="ai-agent-pool-force-offline"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="ai-agent-pool-cancel-override"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="ai-agent-pool-node-disabled-hint"]').text()).toContain(
-      '节点已禁用',
+      '节点已禁用，无法强制下线',
     )
     expect(wrapper.get('[data-test="ai-agent-pool-node-heartbeat-status"]').text()).toBe(
       '心跳自检：已禁用',
@@ -1429,7 +1476,22 @@ describe('AiAgentPoolPanel', () => {
     expect(wrapper.get('[data-test="ai-node-enroll-inline"]').text()).toContain('STEADTRACK-USED…')
   })
 
-  it('Agent 池按 LEGACY / per-agent / aggregate 分组展示，并用不同色标区分 REGENT 形态', async () => {
+  it('仅展示非空分组，空 agents 数组与单 agent 节点在同一组并保留原顺序', () => {
+    const config = makeGlobalConfig({
+      executorNodes: [
+        makeExecutorNode({ id: 'empty', apiProtocol: 'REGENT', capabilities: { agents: [] } }),
+        makeExecutorNode({ id: 'solo', apiProtocol: 'REGENT', capabilities: { agentId: 'a' } }),
+      ],
+    })
+    const wrapper = mountPanel({ config })
+    expect(wrapper.findAll('.agent-group')).toHaveLength(1)
+    const group = wrapper.get('[data-test="ai-agent-pool-group-per-agent"]')
+    expect(group.get('.agent-group__count').text()).toBe('2 个节点')
+    const rows = group.findAll('[data-test="ai-agent-pool-row"]')
+    expect(rows.map((row) => row.attributes('data-node-id'))).toEqual(['empty', 'solo'])
+  })
+
+  it('Agent 池按 LEGACY / per-agent / aggregate 分组展示，并用不同色标区分 REGENT 形态', () => {
     const config = makeGlobalConfig({
       executorNodes: [
         makeExecutorNode({
@@ -1453,7 +1515,9 @@ describe('AiAgentPoolPanel', () => {
           id: 'node-aggregate',
           name: 'regent-win-9c04ab71',
           apiProtocol: 'REGENT',
+          activeJobs: 4,
           capabilities: {
+            maxConcurrency: 4,
             stages: ['CODING', 'TESTING'],
             platform: 'win32',
             hostname: 'win',
@@ -1463,7 +1527,7 @@ describe('AiAgentPoolPanel', () => {
             ],
           },
         }),
-      ],
+      ].reverse(),
       agentPoolSummary: makeAgentPoolSummary({ total: 3, online: 3, offline: 0, activeJobs: 0 }),
     })
     const wrapper = mountPanel({ config })
@@ -1477,10 +1541,20 @@ describe('AiAgentPoolPanel', () => {
     expect(groups[0]!.get('[data-test="ai-agent-pool-group-title"]').text()).toBe('LEGACY')
     expect(groups[1]!.get('[data-test="ai-agent-pool-group-title"]').text()).toBe('per-agent')
     expect(groups[2]!.get('[data-test="ai-agent-pool-group-title"]').text()).toBe('aggregate')
-    expect(groups[0]!.findAll('[data-test="ai-agent-pool-row"]')).toHaveLength(1)
-    expect(groups[1]!.findAll('[data-test="ai-agent-pool-row"]')).toHaveLength(1)
-    expect(groups[2]!.findAll('[data-test="ai-agent-pool-row"]')).toHaveLength(1)
+    const colors = ['var(--v3-ink-3)', 'var(--v3-brand)', '#0F766E']
+    groups.forEach((group, index) => {
+      expect(group.get('.agent-group__count').text()).toBe('1 个节点')
+      expect(group.get('.agent-group__desc').text()).not.toBe('')
+      expect(group.findAll('[data-test="ai-agent-pool-row"]')).toHaveLength(1)
+      const row = group.get('[data-test="ai-agent-pool-row"]')
+      const chip = row.get('[data-test="ai-agent-pool-node-kind"]')
+      expect(chip.attributes('data-kind')).toBe(group.attributes('data-kind'))
+      expect(group.get('[data-test="ai-agent-pool-group-title"]').classes()).toEqual(chip.classes())
+      expect(group.attributes('style')).toContain(colors[index])
+      expect(row.get('.slot-ring circle[stroke]').attributes('stroke')).toBe(colors[index])
+    })
     expect(groups[2]!.text()).toContain('单个节点聚合多个 agent')
+    expect(groups[2]!.get('.slot-ring__pct.is-busy').text()).toBe('100%')
 
     const legacyKind = wrapper.get(
       '[data-test="ai-agent-pool-row"][data-node-id="node-legacy"] [data-test="ai-agent-pool-node-kind"]',
